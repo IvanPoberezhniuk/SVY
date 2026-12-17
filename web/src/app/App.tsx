@@ -12,6 +12,7 @@ import { ChromeContext, type Island } from '@/shared/hooks/chrome';
 
 import { ConnectOverlay } from '@/features/connect';
 import { Hud } from '@/features/hud';
+import { KeyGateHost } from '@/features/owner-key';
 import { useMapPrefs } from '@/features/map';
 import { cx } from '@/shared/lib/cx';
 import { ModalHost, Toaster } from '@/shared/ui';
@@ -91,6 +92,7 @@ export function App() {
       </div>
       <Toaster />
       <ModalHost />
+      <KeyGateHost />
     </ChromeContext>
   );
 }

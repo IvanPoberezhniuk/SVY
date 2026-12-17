@@ -1,0 +1,145 @@
+// The owner-key popover (keyGate.ts): placed by Floating UI next to the
+// button that asked, closed by Escape or a press outside it. Holds a drop
+// zone for a .svykey (FileDropZone: drop or press to pick) and the
+// passphrase. The private key only goes to memory and this phone's
+// localStorage (encrypted), never to the payload (CLAUDE.md rule 2).
+
+import {
+  autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole,
+} from '@floating-ui/react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+import { api } from '@/core/api';
+import { loadKeyFileLocal, parseKeyFile, type KeyFile } from '@/core/crypto/keyfile';
+import { errMsg } from '@/shared/lib/errors';
+import { Button, FileDropZone, Icon, PasswordField, Text } from '@/shared/ui';
+import { theme } from '@/theme';
+
+import { gateState, onGate, settleGate, type GateRequest } from './keyGate';
+import { importKey, unlockStored } from './ownerKey';
+import { useProgressLabel } from './useProgressLabel';
+import s from './KeyGate.module.css';
+
+const GAP = parseInt(theme.space[4], 10);
+const EDGE = parseInt(theme.space[4], 10);
+
+export function KeyGateHost() {
+  const req = useSyncExternalStore(onGate, gateState);
+  return req ? <KeyPopover key={req.id} req={req} /> : null;
+}
+
+function KeyPopover({ req }: { req: GateRequest }) {
+  const { refs: { setFloating }, floatingStyles, context } = useFloating({
+    open: true,
+    onOpenChange: (open) => { if (!open) settleGate(req.id, false); },
+    elements: { reference: req.anchor },
+    placement: req.placement ?? 'bottom-end',
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(GAP), flip({ padding: EDGE }), shift({ padding: EDGE })],
+  });
+  const { getFloatingProps } = useInteractions([useDismiss(context), useRole(context, { role: 'dialog' })]);
+  const title = req.mode === 'unlock' ? 'Unlock owner key' : 'Owner key for recording';
+
+  return (
+    <FloatingPortal>
+      <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
+        <div ref={setFloating} style={floatingStyles} className={s.panel} aria-label={title} {...getFloatingProps()}>
+          <KeyForm req={req} title={title} />
+        </div>
+      </FloatingFocusManager>
+    </FloatingPortal>
+  );
+}
+
+function KeyForm({ req, title }: { req: GateRequest; title: string }) {
+  const local = req.needFile ? null : loadKeyFileLocal();
+  const [file, setFile] = useState<{ file: File; doc: KeyFile } | null>(null);
+  const [pass, setPass] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const btn = useProgressLabel(req.mode === 'unlock' ? 'Unlock' : 'Use key');
+  const passRef = useRef<HTMLInputElement>(null);
+
+  // Sending this phone's public key needs no passphrase; anything that
+  // unlocks the private key (or checks a dropped file) does.
+  const needPass = req.mode === 'unlock' || file !== null;
+  const ready = (file !== null || local !== null) && (!needPass || pass !== '');
+
+  const takeFile = (f: File): void => {
+    void f.text().then((text) => {
+      try {
+        setFile({ file: f, doc: parseKeyFile(text) });
+        setError(null);
+        passRef.current?.focus();
+      } catch (e) {
+        setFile(null);
+        setError(`${f.name}: ${errMsg(e)}`);
+      }
+    });
+  };
+
+  // Start in the passphrase when there is a key to unlock, else on the drop zone.
+  const startInPass = local !== null && req.mode === 'unlock';
+  useEffect(() => {
+    if (startInPass) passRef.current?.focus();
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const submit = async (): Promise<void> => {
+    if (!ready || btn.busy) return;
+    setError(null);
+    try {
+      await btn.run(req.mode === 'unlock' ? 'unlocking' : 'checking', async (p) => {
+        const doc = file ? await importKey(file.file, pass, p) : local;
+        if (!doc) throw new Error('drop a .svykey key file');
+        if (!file && req.mode === 'unlock') await unlockStored(pass, p);
+        if (req.mode === 'payload') await api.setKey(doc.pub);
+      });
+      settleGate(req.id, true);
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  };
+
+  const replaces = file && local && file.doc.kid !== local.kid;
+
+  return (
+    <form className={s.form} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <div className={s.head}>
+        <Icon name="lock" />
+        <strong>{title}</strong>
+      </div>
+      {req.note && <Text as="p" tone="caution" className={s.text}>{req.note}</Text>}
+      {!req.note && req.mode === 'payload' && (
+        <Text as="p" tone="muted" className={s.text}>The payload has no owner key, so it cannot seal a session.</Text>
+      )}
+      {local && !file && (
+        <Text as="p" tone="muted" className={s.text}>
+          {'Key on this phone: '}
+          <code>{local.kid}</code>
+        </Text>
+      )}
+      <FileDropZone accept=".svykey,application/json" onFile={takeFile} disabled={btn.busy} filled={file !== null}
+        autoFocus={!startInPass} aria-label="key file: drop a .svykey here or press to choose">
+        {(over) => (
+          <>
+            <Icon name={file ? 'check' : 'folder'} className={file ? s.picked : undefined} />
+            {file
+              ? <span><strong>{file.file.name}</strong><br />{`key ${file.doc.kid}`}</span>
+              : <span>{over ? 'Drop the key file' : local ? 'Or drop another .svykey, or press to choose' : 'Drop your .svykey here, or press to choose'}</span>}
+          </>
+        )}
+      </FileDropZone>
+      {replaces && <Text as="p" tone="caution" className={s.text}>Replaces the key file on this phone.</Text>}
+      {needPass && (local || file) && (
+        <PasswordField ref={passRef} label="Passphrase" size="small" fullWidth autoComplete="current-password"
+          value={pass} onChange={(e) => setPass(e.target.value)} />
+      )}
+      {error && <Text as="p" tone="err" role="alert" className={s.text}>{error}</Text>}
+      <div className={s.actions}>
+        <Button size="small" onClick={() => settleGate(req.id, false)}>Cancel</Button>
+        <Button size="small" type="submit" variant="primary" disabled={!ready || btn.busy}>{btn.label}</Button>
+      </div>
+    </form>
+  );
+}

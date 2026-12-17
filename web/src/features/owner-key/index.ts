@@ -1,2 +1,3 @@
+export { KeyGateHost } from './KeyGateHost';
 export { OwnerKeyCard } from './OwnerKeyCard';
-export { useEnsureUnlocked } from './useEnsureUnlocked';
+export { useKeyGate } from './useKeyGate';

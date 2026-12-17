@@ -8,3 +8,4 @@
 @media (min-width: 900px) {
   .page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
 }
+.anchor { display: inline-flex; }

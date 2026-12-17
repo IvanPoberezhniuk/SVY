@@ -1,0 +1,39 @@
+// Promise-based key popover for components (see keyGate.ts):
+//
+//   const gate = useKeyGate();
+//   if (!(await gate.unlock(e.currentTarget))) return;
+//
+// Resolves at once when the key is already there. A request still open when
+// its component unmounts is cancelled.
+
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+
+import { loadKeyFileLocal } from '@/core/crypto/keyfile';
+import { unlockedKey } from '@/core/keys';
+
+import { openGate, settleGate, type GateOptions } from './keyGate';
+
+type Ask = (anchor: HTMLElement, opts?: Omit<GateOptions, 'mode' | 'anchor'>) => Promise<boolean>;
+
+export function useKeyGate(): { unlock: Ask; payload: Ask } {
+  const owned = useRef(new Set<number>());
+  useEffect(() => {
+    const ids = owned.current;
+    return () => {
+      ids.forEach((id) => settleGate(id, false));
+      ids.clear();
+    };
+  }, []);
+  const ask = useCallback((opts: GateOptions): Promise<boolean> => {
+    const { id, result } = openGate(opts);
+    owned.current.add(id);
+    return result.finally(() => owned.current.delete(id));
+  }, []);
+  return useMemo(() => ({
+    unlock: (anchor, o) => (unlockedKey() && !o?.needFile ? Promise.resolve(true) : ask({ ...o, mode: 'unlock', anchor })),
+    payload: (anchor, o) => ask({ ...o, mode: 'payload', anchor }),
+  }), [ask]);
+}
+
+/** True if this phone holds a key file (unlocking then needs only the passphrase). */
+export const hasLocalKey = (): boolean => loadKeyFileLocal() !== null;

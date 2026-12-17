@@ -1,12 +1,12 @@
 // Sealed sessions: list, download, decrypt on the phone, view, export, delete.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { api, type SessionInfo } from '@/core/api';
 import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/crypto/session';
 import { bytesStr } from '@/core/format';
 import { unlockedKey } from '@/core/keys';
-import { useEnsureUnlocked } from '@/features/owner-key';
+import { useKeyGate } from '@/features/owner-key';
 import { download } from '@/shared/lib/download';
 import { errMsg } from '@/shared/lib/errors';
 import { Button, Card, FileButton, Icon, Row, Stack, Text, toast, useConfirm } from '@/shared/ui';
@@ -19,27 +19,37 @@ import s from './SessionsView.module.css';
 export function SessionsView({ active }: { active: boolean }) {
   const { list, refresh } = useSessions(active);
   const [viewing, setViewing] = useState<{ title: string; session: Session } | null>(null);
-  const ensureUnlocked = useEnsureUnlocked();
+  const gate = useKeyGate();
+  const fileAnchor = useRef<HTMLSpanElement>(null);
 
-  const open = async (title: string, data: Uint8Array): Promise<void> => {
+  // `anchor`: the button pressed; the key popover opens next to it when the
+  // key is locked, missing, or not the one the session is sealed to.
+  const open = async (title: string, data: Uint8Array, anchor: HTMLElement | null): Promise<void> => {
     try {
       parseHeader(data);
     } catch (e) {
       toast(errMsg(e), 'err');
       return;
     }
-    if (!(await ensureUnlocked())) return;
-    const key = unlockedKey();
-    if (!key) return;
-    try {
-      setViewing({ title, session: openSession(data, key.priv) });
-    } catch (e) {
-      toast(e instanceof WrongKeyError ? e.message : `cannot open: ${errMsg(e)}`, 'err');
+    if (!anchor || !(await gate.unlock(anchor))) return;
+    for (;;) {
+      const key = unlockedKey();
+      if (!key) return;
+      try {
+        setViewing({ title, session: openSession(data, key.priv) });
+        return;
+      } catch (e) {
+        if (!(e instanceof WrongKeyError)) {
+          toast(`cannot open: ${errMsg(e)}`, 'err');
+          return;
+        }
+        if (!(await gate.unlock(anchor, { note: e.message, needFile: true }))) return;
+      }
     }
   };
 
   const openFile = (f: File | undefined): void => {
-    if (f) void f.arrayBuffer().then((b) => open(f.name, new Uint8Array(b)));
+    if (f) void f.arrayBuffer().then((b) => open(f.name, new Uint8Array(b), fileAnchor.current));
   };
 
   return (
@@ -52,15 +62,17 @@ export function SessionsView({ active }: { active: boolean }) {
             {list.kind === 'error' && <Text as="p" tone="err">{`Cannot list sessions: ${list.message}`}</Text>}
             {list.kind === 'ok' && list.sessions.length === 0 && <Text as="p" tone="muted">No sessions on the payload.</Text>}
             {list.kind === 'ok' && list.sessions.map((si) => (
-              <SessionRow key={si.id} info={si} onOpen={(d) => void open(sessionFileName(si.id), d)} onDeleted={() => void refresh()} />
+              <SessionRow key={si.id} info={si} onOpen={(d, at) => void open(sessionFileName(si.id), d, at)} onDeleted={() => void refresh()} />
             ))}
           </div>
         </Card>
         <Card title="Open a downloaded file">
-          <FileButton accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
-            <Icon name="folder" />
-            Open .svy file
-          </FileButton>
+          <span ref={fileAnchor} className={s.anchor}>
+            <FileButton accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
+              <Icon name="folder" />
+              Open .svy file
+            </FileButton>
+          </span>
         </Card>
       </div>
       {viewing && <SessionViewer title={viewing.title} session={viewing.session} onClose={() => setViewing(null)} />}
@@ -68,7 +80,7 @@ export function SessionsView({ active }: { active: boolean }) {
   );
 }
 
-function SessionRow({ info, onOpen, onDeleted }: { info: SessionInfo; onOpen: (d: Uint8Array) => void; onDeleted: () => void }) {
+function SessionRow({ info, onOpen, onDeleted }: { info: SessionInfo; onOpen: (d: Uint8Array, anchor: HTMLElement) => void; onDeleted: () => void }) {
   const fetchBytes = (): Promise<Uint8Array<ArrayBuffer>> => api.sessionBytes(info.id, info.bytes);
   const fail = (e: unknown): void => toast(errMsg(e), 'err');
   const confirm = useConfirm();
@@ -93,7 +105,10 @@ function SessionRow({ info, onOpen, onDeleted }: { info: SessionInfo; onOpen: (d
         <Text tone="muted">{`${bytesStr(info.bytes)}${info.open ? ' · recording' : ''}`}</Text>
       </Stack>
       <Row className={s.actions}>
-        <Button size="small" variant="primary" onClick={() => void fetchBytes().then(onOpen, fail)}>
+        <Button size="small" variant="primary" onClick={(e) => {
+          const at = e.currentTarget;
+          void fetchBytes().then((d) => onOpen(d, at), fail);
+        }}>
           <Icon name="lock" />View
         </Button>
         <Button iconOnly aria-label="download"

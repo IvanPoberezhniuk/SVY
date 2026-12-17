@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { api } from '@/core/api';
 import { ApTable } from '@/features/ap-table';
 import { MapSettings, SvyMap, type MapHandle } from '@/features/map';
+import { useKeyGate } from '@/features/owner-key';
 import { store, useStatus } from '@/store';
 import { overlaps, useChrome } from '@/shared/hooks/chrome';
 import { errMsg } from '@/shared/lib/errors';
@@ -46,6 +47,7 @@ export function LiveView() {
   const [moving, setMoving] = useState(false);
   const [count, setCount] = useState('');
   const confirm = useConfirm();
+  const gate = useKeyGate();
 
   // md and up: the panel spans the height between the window edges, and
   // only steps below the HUD / above the tab bar if it would run under one.
@@ -126,8 +128,12 @@ export function LiveView() {
     setSelected(bssid);
     openDrawer(true);
   };
-  const toggleRec = async (): Promise<void> => {
+  const toggleRec = async (fab: HTMLElement): Promise<void> => {
     if (recording && !(await confirm({ title: 'Close session', message: 'Close the current session?', confirmLabel: 'Close session' }))) return;
+    // No owner key on the payload: it cannot seal a session. Ask for one in
+    // a popover left of the FAB, then record. (A BLE status has no kid.)
+    const noKey = status?.rec.state === 'no_key' || (status !== null && !status.partial && status.rec.kid === null);
+    if (!recording && noKey && !(await gate.payload(fab, { placement: 'left-end' }))) return;
     void switchAct('rec', !recording, () => api.record(!recording), recording ? 'session closed' : 'new session');
   };
   const clearTable = async (): Promise<void> => {
@@ -163,7 +169,7 @@ export function LiveView() {
             className={cx(s.fab, s.recFab, fabState('rec', recording, s.blink))}
             aria-label="record on/off"
             aria-busy={fabUi.rec === 'busy'}
-            onClick={() => void toggleRec()}
+            onClick={(e) => void toggleRec(e.currentTarget)}
           >
             <Icon name="record" />
           </button>

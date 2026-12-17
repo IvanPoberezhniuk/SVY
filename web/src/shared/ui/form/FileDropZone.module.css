@@ -1,0 +1,15 @@
+/* Dashed box; accent and solid while a file is dragged over it. */
+.zone {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-5); border: 1px dashed var(--color-border); border-radius: var(--radius-md);
+  color: var(--color-text-dim); font-size: var(--fs-sm); overflow-wrap: anywhere; cursor: pointer; outline: 0;
+  transition: border-color var(--motion-hover) var(--motion-ease), background-color var(--motion-hover) var(--motion-ease),
+    color var(--motion-hover) var(--motion-ease);
+}
+@media (hover: hover) { .zone:not(.disabled):hover { border-color: var(--color-text-dim); } }
+.zone:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.active { border-color: var(--color-accent); border-style: solid; background: var(--color-selection); color: var(--color-accent); }
+.filled { border-style: solid; color: var(--color-text); }
+.disabled { opacity: var(--opacity-disabled); cursor: default; }
+
+@media (prefers-reduced-motion: reduce) { .zone { transition: none; } }

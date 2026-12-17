@@ -5,6 +5,7 @@ export { Dots } from './Dots';
 export { fadeClass } from './fade';
 export { Checkbox, type CheckboxProps } from './form/Checkbox';
 export { FileButton, type FileButtonProps } from './form/FileButton';
+export { FileDropZone, type FileDropZoneProps } from './form/FileDropZone';
 export { FormControlLabel, type FormControlLabelProps } from './form/FormControlLabel';
 export { FormGroup, type FormGroupProps } from './form/FormGroup';
 export type { FieldMargin, FieldSize } from './form/formLogic';
