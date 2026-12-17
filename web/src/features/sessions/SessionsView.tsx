@@ -55,7 +55,18 @@ export function SessionsView({ active }: { active: boolean }) {
   return (
     <div className={s.view}>
       <div className={s.page}>
-        <Card title="Sessions" actions={<Button size="small" onClick={() => void refresh()}>Refresh</Button>}>
+        <Card title="Sessions" actions={(
+          <Row className={s.actions}>
+            <span ref={fileAnchor} className={s.anchor}>
+              <FileButton iconOnly accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
+                <Icon name="upload" />
+              </FileButton>
+            </span>
+            <Button iconOnly aria-label="refresh" onClick={() => void refresh()}>
+              <Icon name="refresh" />
+            </Button>
+          </Row>
+        )}>
           <Text as="p" tone="muted">Files on the payload are encrypted. They are decrypted here, on the phone, with your owner key.</Text>
           <div className={s.list}>
             {list.kind === 'unavailable' && <Text as="p" tone="muted">{list.reason}</Text>}
@@ -65,14 +76,6 @@ export function SessionsView({ active }: { active: boolean }) {
               <SessionRow key={si.id} info={si} onOpen={(d, at) => void open(sessionFileName(si.id), d, at)} onDeleted={() => void refresh()} />
             ))}
           </div>
-        </Card>
-        <Card title="Open a downloaded file">
-          <span ref={fileAnchor} className={s.anchor}>
-            <FileButton accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
-              <Icon name="folder" />
-              Open .svy file
-            </FileButton>
-          </span>
         </Card>
       </div>
       {viewing && <SessionViewer title={viewing.title} session={viewing.session} onClose={() => setViewing(null)} />}
@@ -105,11 +108,14 @@ function SessionRow({ info, onOpen, onDeleted }: { info: SessionInfo; onOpen: (d
         <Text tone="muted">{`${bytesStr(info.bytes)}${info.open ? ' · recording' : ''}`}</Text>
       </Stack>
       <Row className={s.actions}>
-        <Button size="small" variant="primary" onClick={(e) => {
+        <span className={s.lock} role="img" aria-label="encrypted" title="encrypted">
+          <Icon name="lock" />
+        </span>
+        <Button iconOnly aria-label="view" onClick={(e) => {
           const at = e.currentTarget;
           void fetchBytes().then((d) => onOpen(d, at), fail);
         }}>
-          <Icon name="lock" />View
+          <Icon name="eye" />
         </Button>
         <Button iconOnly aria-label="download"
           onClick={() => void fetchBytes().then((d) => download(sessionFileName(info.id), d, 'application/octet-stream'), fail)}>
