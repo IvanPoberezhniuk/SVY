@@ -1,0 +1,30 @@
+menu "SVY survey payload"
+
+    config SVY_LINK_BAUD
+        int "USB link baud rate (UART0 / CH343)"
+        default 921600
+        help
+            docs/link-protocol.md. The host must use the same rate.
+
+    config SVY_BLE_DEFAULT_PASSKEY
+        int "Default BLE pairing passkey (6 digits)"
+        range 0 999999
+        default 246810
+
+    config SVY_SURVEY_SLOTS
+        int "Live AP table hash slots (power of two; 3/4 usable)"
+        range 1024 32768
+        default 16384
+        help
+            16384 slots = 12288 APs, about 1.6 MB of PSRAM.
+
+    config SVY_SEAL_SELFTEST
+        bool "Run the session-format crypto self-test at boot"
+        default y
+        help
+            Seals chunk 0 of Tests/vectors with the fixed vector key and
+            compares it byte for byte with what tools/svy.py produced.
+            Proves the PSA ECDH/HKDF/GCM path matches the Python and JS
+            readers. Costs ~100 ms at boot.
+
+endmenu

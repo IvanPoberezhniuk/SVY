@@ -1,0 +1,9 @@
+/* Reusable animated fade: put .fade on the element, add .out to push it back
+   (opacity.faded) and take it out of pointer input; remove .out to bring it
+   back. Both directions animate over motion.fade. */
+.fade { transition: opacity var(--motion-fade) ease; }
+.out { opacity: var(--opacity-faded); pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade { transition: none; }
+}

@@ -1,0 +1,7 @@
+.root { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; }
+/* The input stays in the label (a press opens the picker) and in the tab
+   order (Enter/Space open it), but is not seen. */
+.label { position: relative; }
+.label:has(.native:focus-visible) { outline: 2px solid var(--color-accent); outline-offset: 1px; background-color: var(--color-bg-hover); }
+.native { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-dim); font-size: var(--fs-sm); }

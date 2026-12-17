@@ -1,0 +1,199 @@
+// Design tokens: the ONLY place colours, sizes and timings are defined.
+// Mirrors connectionApp src/ui/Theme.h (amber CRT/HUD look).
+//
+// CSS reads them as custom properties (see cssVars.ts: theme.colors.textDim
+// -> var(--color-text-dim)); canvas and MapLibre code import `theme` directly.
+
+export const theme = {
+  colors: {
+    bgWindow: '#2d2d2d',
+    bgBase: '#1e1e1e',
+    bgAlt: '#353535',
+    bgTooltip: '#262626',
+    /** Background of a clickable control under the pointer. */
+    bgHover: '#444444',
+    border: '#3a3a3a',
+    text: '#ffbf4f',
+    textDim: '#bd8c28',
+    textMuted: '#8c6928',
+    accent: '#ffb000',
+    ok: '#00e633',
+    warn: '#ffcc00',
+    caution: '#ff8c00',
+    err: '#ff4444',
+    /** Resting colour of a destructive icon (turns `err` on hover). */
+    iconIdle: '#8a8a8a',
+    hudStrip: 'rgba(0, 0, 0, 0.51)',
+    drawer: 'rgba(20, 20, 20, 0.84)',
+    scrim: 'rgba(0, 0, 0, 0.37)',
+    selection: 'rgba(255, 176, 0, 0.15)',
+    strike: 'rgba(140, 105, 40, 0.5)',
+    /** Map marker outline / selection ring. */
+    markerRing: '#ffffff',
+    markerEdge: '#000000',
+    /** "You are here" when GPS is not `fix`. */
+    markerStale: '#777777',
+  },
+  font: {
+    mono: 'ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Roboto Mono", monospace',
+  },
+  fontSize: {
+    xxs: '10px',
+    xs: '11px',
+    sm: '12px',
+    md: '13px',
+    base: '14px',
+    lg: '16px',
+  },
+  space: {
+    1: '2px',
+    2: '4px',
+    3: '6px',
+    4: '8px',
+    5: '10px',
+    6: '12px',
+    7: '16px',
+    8: '24px',
+  },
+  /** Rounded design, to go with the pill-shaped HUD and tab bar islands. */
+  radius: {
+    /** Small marks: badges, key caps, progress bar (fully round at 6px). */
+    sm: '6px',
+    /** Controls: buttons, inputs, channel chips, inset boxes. */
+    md: '12px',
+    /** Containers: panels, cards, dialogs, map frames. */
+    lg: '20px',
+    round: '50%',
+    /** Fully rounded ends (pill / capsule). */
+    pill: '999px',
+  },
+  size: {
+    /** Minimum touch target. */
+    hit: '44px',
+    fab: '48px',
+    /** Border of a pickable card (connect options). */
+    borderStrong: '2px',
+    bigButton: '56px',
+    icon: '22px',
+    /** Icon inside an icon-only button. */
+    iconSm: '20px',
+    /** Icon-only button: iconSm + 2 x space-4 inner padding. Its hit area is
+     *  still `hit` (an invisible ring around it). */
+    iconButton: '36px',
+    /** HUD status icon: the height of its two text rows (fs-md + fs-xs lines). */
+    iconHud: '32px',
+    /** One tab of the bottom tab bar when it is an island (md and up). */
+    tab: '160px',
+    dot: '10px',
+    /** Live view AP table panel width (md and up). */
+    sidePanel: '460px',
+    /** Max width of page content (MUI Container lg). */
+    content: '1200px',
+    /** Max width of page content from xl (MUI Container xl). */
+    contentWide: '1536px',
+    /** Connect dialog max width. */
+    dialog: '760px',
+    /** Confirm/prompt modal max width (shared/ui/modal). */
+    modal: '420px',
+    /** Text field / select height (shared/ui/form): the touch target. */
+    input: '44px',
+    /** `size="small"` text field / select (dense panels, table filter). */
+    inputSmall: '36px',
+    /** Select popup list, before it scrolls (less when the screen is short). */
+    menuMaxHeight: '320px',
+    /** Checkbox square. */
+    control: '20px',
+    /** Switch track. */
+    switchWidth: '40px',
+    switchHeight: '24px',
+  },
+  zIndex: {
+    map: 500,
+    fab: 600,
+    drawer: 700,
+    viewer: 800,
+    hud: 1000,
+    overlay: 1000,
+    /** HUD and tab bar wrappers: above the connect overlay and the views,
+     *  which run under them from md (the bars float over the map). */
+    chrome: 1100,
+    /** Select popup list (portalled to body): above the bars, under toasts. */
+    popover: 1500,
+    toast: 2000,
+  },
+  map: {
+    /** 3D building extrusion colour on the dark / light vector style. */
+    buildingDark: 'rgb(34,37,43)',
+    buildingLight: '#ddd6ce',
+    /**
+     * Dark vector map: OpenFreeMap's stock roads sit a few grey levels above
+     * black. Same lift as connectionApp MapRenderer::applyDarkContrast():
+     * cool blue-grey roads, brighter towards motorways; blue water, green parks.
+     */
+    darkWater: 'rgb(18,27,40)',
+    darkWaterway: 'rgb(30,44,62)',
+    darkPark: 'rgb(20,28,22)',
+    darkBuilding: 'rgb(22,23,26)',
+    darkBuildingEdge: 'rgb(42,44,50)',
+    darkPath: 'rgb(58,60,66)',
+    darkRoadMinor: 'rgb(78,80,88)',
+    darkRoadMajorCasing: 'rgb(62,64,72)',
+    darkRoadMajor: 'rgb(112,115,124)',
+    darkRoadMajorSubtle: 'rgb(90,92,100)',
+    darkMotorwayCasing: 'rgb(70,72,80)',
+    darkMotorway: 'rgb(140,143,152)',
+    darkMotorwaySubtle: 'rgb(100,102,110)',
+    darkRail: 'rgb(64,64,68)',
+    darkRailMinor: 'rgb(56,56,60)',
+    /** Map label text and halo, per vector theme; satellite uses its own pair. */
+    labelDarkText: '#f2f2f2',
+    labelDarkHalo: '#000000',
+    labelLightText: '#111111',
+    labelLightHalo: '#ffffff',
+    labelSatText: '#ffffff',
+    labelSatHalo: '#000000',
+    labelHaloWidth: 1.6,
+    /** 3D view: camera tilt (degrees) and terrain height exaggeration. */
+    pitch3d: 60,
+    terrainExaggeration: 1.2,
+    /** Turns MapLibre's dark control icons (zoom, compass) amber like `text`. */
+    ctrlIconFilter: 'invert(1) sepia(1) saturate(3) hue-rotate(-12deg)',
+    /** Width of the map settings panel left of the FABs. */
+    settingsPanel: '260px',
+  },
+  motion: {
+    /** Live dot: 0.5 - 0.5*cos(2π·phase) over 1.6 s (Theme::pulsePhase). */
+    pulse: '1.6s',
+    fast: '0.2s',
+    /** Fade in/out (shared/ui/fade). */
+    fade: '0.25s',
+    /** Hover/press feedback on anything clickable. */
+    hover: '0.18s',
+    /** Easing for hover/press feedback. */
+    ease: 'ease-in-out',
+    /** Lifetime of a FAB's result label (live view): in, hold, fade out. */
+    hint: '2.4s',
+    /** Scan FAB: half a glow pulse (swell or fade) while a scan on/off command runs... */
+    blink: '0.5s',
+    /** ...for at least this long (ms), whatever the answer. */
+    blinkMinMs: 3000,
+  },
+  opacity: {
+    /** An item pushed back while another is picked (shared/ui/fade). */
+    faded: 0.35,
+    /** A disabled control (buttons, fields, checkboxes). */
+    disabled: 0.35,
+  },
+} as const;
+
+export type Theme = typeof theme;
+export type ColorToken = keyof Theme['colors'];
+
+/** Signal strength -> marker colour (map legend). */
+export function rssiColor(rssi: number): string {
+  const c = theme.colors;
+  if (rssi >= -60) return c.ok;
+  if (rssi >= -72) return c.warn;
+  if (rssi >= -82) return c.caution;
+  return c.err;
+}

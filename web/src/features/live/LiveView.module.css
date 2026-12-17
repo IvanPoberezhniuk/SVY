@@ -1,0 +1,102 @@
+.live {
+  position: absolute; inset: 0; overflow: hidden;
+  /* Panel header: an icon button with space-4 above and below. */
+  --header-h: calc(var(--size-icon-button) + 2 * var(--space-4));
+}
+
+/* Floating action buttons */
+/* Bottom right; below md they sit above the closed drawer handle (an open
+   drawer covers them). */
+.fabs { position: absolute; right: var(--space-5); bottom: calc(var(--header-h) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-5); z-index: var(--z-fab); }
+.fab {
+  width: var(--size-fab); height: var(--size-fab); border-radius: var(--radius-round);
+  border: 1px solid var(--color-border); background: var(--color-drawer); color: var(--color-text-dim);
+  display: grid; place-items: center; cursor: pointer;
+}
+.fab[disabled] { opacity: .35; cursor: default; }
+/* Active: coloured 2px ring (border-box, so the button keeps its size). */
+.on { color: var(--color-ok); border: var(--size-border-strong) solid var(--color-ok); }
+/* Map settings FAB while its panel is open. */
+.open { color: var(--color-accent); border: var(--size-border-strong) solid var(--color-accent); }
+/* Scan and record FABs, turning on: a ring (green; red for record) whose glow swells and
+   fades smoothly while the command runs (at least motion.blinkMinMs), then a
+   steady glow while on, or a red ring if the command failed. */
+.blink {
+  color: var(--blink-color, var(--color-ok)); border: var(--size-border-strong) solid var(--blink-color, var(--color-ok));
+  animation: fab-blink var(--motion-blink) ease-in-out infinite alternate;
+}
+@keyframes fab-blink {
+  from { box-shadow: 0 0 0 transparent; border-color: color-mix(in srgb, var(--blink-color, var(--color-ok)) 35%, transparent); }
+  to   { box-shadow: 0 0 var(--space-6) color-mix(in srgb, var(--blink-color, var(--color-ok)) 80%, transparent); border-color: var(--blink-color, var(--color-ok)); }
+}
+/* The record FAB blinks red. */
+.recFab { --blink-color: var(--color-err); }
+.glow { box-shadow: 0 0 var(--space-5) color-mix(in srgb, var(--color-ok) 60%, transparent); }
+.fail { color: var(--color-err); border: var(--size-border-strong) solid var(--color-err); box-shadow: 0 0 var(--space-4) color-mix(in srgb, var(--color-err) 45%, transparent); }
+@media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+/* Recording: the record FAB keeps blinking red (.blink) for the whole session. */
+
+/* Result of a FAB press: a pill label left of the button. It slides in from
+   the button, holds, then fades out drifting left; animationend removes it. */
+.slot { position: relative; }
+.hint {
+  position: absolute; right: calc(100% + var(--space-4)); top: 50%;
+  padding: var(--space-3) var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--color-drawer); backdrop-filter: blur(4px);
+  color: var(--color-text); font-size: var(--fs-sm); white-space: nowrap; pointer-events: none;
+  animation: fab-hint var(--motion-hint) var(--motion-ease) forwards;
+}
+.hintErr { color: var(--color-err); border-color: var(--color-err); }
+@keyframes fab-hint {
+  0%   { opacity: 0; transform: translate(var(--space-6), -50%); }
+  10%  { opacity: 1; transform: translate(0, -50%); }
+  75%  { opacity: 1; transform: translate(0, -50%); }
+  100% { opacity: 0; transform: translate(calc(-1 * var(--space-7)), -50%); }
+}
+/* Reduced motion: no sliding, only the fade out. */
+@keyframes fab-hint-fade {
+  0%, 75% { opacity: 1; transform: translateY(-50%); }
+  100%    { opacity: 0; transform: translateY(-50%); }
+}
+@media (prefers-reduced-motion: reduce) { .hint { animation-name: fab-hint-fade; } }
+
+/* AP table drawer */
+.drawer {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-drawer);
+  background: var(--color-drawer); border-top: 1px solid var(--color-border); backdrop-filter: blur(4px);
+  max-height: calc(var(--header-h) + 2px); transition: max-height var(--motion-fast) ease; display: flex; flex-direction: column;
+  /* Always its full open height; max-height clips it down to the header
+     when closed. So the open drawer never shrinks with the filter result. */
+  height: 60%;
+}
+.open { max-height: 60%; }
+.drawerTop { display: flex; align-items: center; gap: var(--space-4); height: var(--header-h); flex: none; padding-right: var(--space-4); }
+.handle {
+  flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-6);
+  background: none; border: 0; color: var(--color-text); font: inherit; text-transform: uppercase; letter-spacing: .05em; cursor: pointer;
+}
+.table { flex: 1; min-height: 0; }
+.count { white-space: nowrap; font-size: var(--fs-sm); }
+/* While the drawer opens or closes, hide the table's scrollbars (scrolling
+   still works); they would otherwise flash as the height animates. */
+.moving * { scrollbar-width: none; }
+
+/* md and up: the table is a floating panel at the bottom left, as wide as
+   its columns; open, it can grow to full height (zoom is top right, FABs
+   bottom right). */
+@media (min-width: 900px) {
+  /* The FAB column (right edge) never meets the centred islands. The panel
+     clears one only where it would run under it: --panel-top/bottom (set by
+     LiveView from the islands' positions) are its height, else 0. */
+  .fabs { bottom: var(--space-5); }
+  .drawer {
+    right: auto; left: var(--space-5); bottom: calc(var(--panel-bottom, 0px) + var(--space-5));
+    /* As wide as the table needs (no sideways scroll), at least the side
+       panel, and never under the FAB column on the right. */
+    width: max-content; min-width: var(--size-side-panel);
+    max-width: calc(100% - var(--size-fab) - 3 * var(--space-5));
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden;
+  }
+  .drawer { height: calc(100% - var(--panel-top, 0px) - var(--panel-bottom, 0px) - 2 * var(--space-5)); }
+  .open { max-height: calc(100% - var(--panel-top, 0px) - var(--panel-bottom, 0px) - 2 * var(--space-5)); }
+}

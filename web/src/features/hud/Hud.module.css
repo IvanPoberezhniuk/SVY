@@ -1,0 +1,56 @@
+/* Status cells, then the link button at the right edge. From sm (600px) the
+   cells are centred: 1fr | cells | 1fr, the link sits in the right 1fr. */
+.hud {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
+  padding: var(--space-2) var(--space-3); padding-top: max(var(--space-2), env(safe-area-inset-top));
+  background: var(--color-hud-strip); border-bottom: 1px solid var(--color-border);
+  position: relative; z-index: var(--z-hud);
+}
+.offline { opacity: .75; }
+.status { display: flex; min-width: 0; }
+.cell { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); min-width: 0; border-right: 1px solid var(--color-border); }
+.cell:last-child { border-right: 0; }
+.linkCell { display: flex; align-items: center; justify-content: flex-end; }
+.v { font-weight: 700; white-space: nowrap; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: var(--fs-xs); color: var(--color-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Default colour at zero specificity, so a tone class (ok, err...) wins
+   whatever order the CSS modules load in. */
+.icon { display: inline-flex; }
+:where(.icon) { color: var(--color-text-dim); }
+/* A status icon is as tall as the two text rows beside it (value + sub). */
+.cell > .icon { --size-icon: var(--size-icon-hud); }
+/* Scanner running: the radar icon pulses like the live dot did (svy-pulse). */
+.pulse { animation: svy-pulse var(--motion-pulse) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+.link { background: none; border: 0; padding: var(--space-3); cursor: pointer; min-width: var(--size-hit); justify-content: center; }
+.storage { width: 96px; gap: var(--space-2); }
+
+@media (max-width: 599.95px) {
+  .cell { padding: var(--space-1) var(--space-2); }
+  .v { font-size: var(--fs-sm); }
+  .storage { width: 48px; }
+}
+
+@media (min-width: 600px) {
+  .hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  /* Fixed text columns (ch of the 14px base font), sized for the longest
+     value of each cell, so the bar keeps one width whatever it shows:
+     disconnected, "NO FIX 12sat 1.2" vs "FIX 9sat", "#123 12345 rec"... */
+  .gpsText { width: 16ch; }
+  .scanText { width: 10ch; }
+  .recText { width: 11ch; }
+  .status { grid-column: 2; }
+  .linkCell { grid-column: 3; }
+}
+
+/* md and up: a pill-shaped island, as wide as its cells + the link button, centred,
+   with rounded corners and a gap above (the tab bar below does the same). */
+@media (min-width: 900px) {
+  .hud {
+    grid-template-columns: auto auto; align-self: center; backdrop-filter: blur(4px); width: max-content; max-width: calc(100% - 2 * var(--space-5));
+    margin-top: max(var(--space-4), env(safe-area-inset-top)); margin-bottom: var(--space-4);
+    padding: var(--space-2) var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  }
+  .status { grid-column: 1; }
+  .linkCell { grid-column: 2; border-left: 1px solid var(--color-border); padding-left: var(--space-2); }
+}

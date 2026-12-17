@@ -1,0 +1,20 @@
+/build/
+__pycache__/
+*.py[cod]
+
+# ESP-IDF generated state (defaults and partition table are committed).
+firmware/build/
+firmware/.cache/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Web UI
+web/node_modules/
+web/dist/
+
+# Never commit private keys produced by tools/svy.py keygen.
+*.svykey
+*.priv.json
+# ...except the published test-vector key (fixed scalar, documented passphrase).
+!Tests/vectors/v1_owner.svykey

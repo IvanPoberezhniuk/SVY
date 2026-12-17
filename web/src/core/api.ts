@@ -1,0 +1,106 @@
+// Typed client for docs/api.md over the current link (src/link): USB
+// (Web Serial) for everything, BLE for status/control only.
+
+import type { ApRow } from './survey/aggregate';
+import { device } from './link/connection';
+
+export type GpsStatus = 'not_present' | 'no_fix' | 'fix' | 'stale';
+export type RecState = 'off' | 'recording' | 'no_key' | 'no_time' | 'full' | 'error';
+
+export interface Status {
+  fw: string;
+  uptime_ms: number;
+  heap_free: number;
+  psram_free: number;
+  gps: {
+    status: GpsStatus; has_position: boolean; lat: number; lon: number; alt_m: number;
+    sats: number; hdop: number | null; speed_kmh: number; course_deg: number;
+    utc: string | null; time_valid: boolean; sentences: number; errors: number; overflows: number;
+  };
+  scan: {
+    run: boolean; mode: 'passive' | 'active'; channel: number; sweeps: number; obs: number;
+    last_sweep_ms: number; errors: number; overflow: number;
+  };
+  survey: { aps: number; seq: number; capacity: number; dropped: number; full: boolean };
+  rec: { state: RecState; session: number; records: number; bytes: number; chunks: number; kid: string | null };
+  storage: { total: number; used: number };
+  link: { usb: boolean; rx_frames: number; rx_errors: number };
+  ble: { on: boolean; connected: boolean };
+  /** Set when the status came over BLE: only the 20-byte subset is real. */
+  partial?: boolean;
+}
+
+export interface LiveApsPage { seq: number; next: number; more: boolean; aps: (ApRow & { seq: number })[] }
+export interface TrackPage { seq: number; pts: [number, number, number, number][] }
+export interface SessionInfo { id: number; bytes: number; open: boolean }
+
+export interface Config {
+  scan_mode: 'passive' | 'active';
+  dwell_ms: number;
+  channels: number[];
+  autostart: boolean;
+}
+
+export type ConfigUpdate = Partial<Config> & { ble_passkey?: number };
+
+export interface KeyInfo { set: boolean; kid: string | null; pub: string | null }
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, detail: string) {
+    super(detail || code);
+  }
+}
+
+const dec = new TextDecoder();
+
+async function raw(method: string, path: string, body?: unknown, timeoutMs?: number) {
+  const d = device();
+  if (d === null) throw new ApiError(0, 'offline', 'not connected: connect over USB or Bluetooth');
+  let r;
+  try {
+    r = await d.request(method, path, body, timeoutMs);
+  } catch (e) {
+    throw new ApiError(0, 'offline', e instanceof Error ? e.message : String(e));
+  }
+  if (r.status >= 400) {
+    let code = `http_${r.status}`;
+    let detail = '';
+    try {
+      const e = JSON.parse(dec.decode(r.data)) as { error?: string; detail?: string };
+      code = e.error ?? code;
+      detail = e.detail ?? '';
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(r.status, code, detail);
+  }
+  return r;
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await raw(method, path, body);
+  return JSON.parse(dec.decode(r.data)) as T;
+}
+
+export const api = {
+  status: () => call<Status>('GET', '/api/status'),
+  liveAps: (since: number, limit = 200) => call<LiveApsPage>('GET', `/api/live/aps?since=${since}&limit=${limit}`),
+  liveTrack: (since: number) => call<TrackPage>('GET', `/api/live/track?since=${since}`),
+  sessions: () => call<{ sessions: SessionInfo[] }>('GET', '/api/sessions'),
+  /** Sealed file bytes. ~91 KB/s over USB: the timeout grows with the size. */
+  async sessionBytes(id: number, bytes = 0): Promise<Uint8Array<ArrayBuffer>> {
+    return (await raw('GET', `/api/sessions/${id}`, undefined, 30000 + Math.ceil(bytes / 65536) * 1000)).data;
+  },
+  deleteSession: (id: number) => call<{ ok: boolean }>('DELETE', `/api/sessions/${id}`),
+  scan: (run: boolean) => call<{ ok: boolean }>('POST', '/api/scan', { run }),
+  record: (run: boolean) => call<{ ok: boolean }>('POST', '/api/record', { run }),
+  mark: () => call<{ ok: boolean }>('POST', '/api/mark', {}),
+  surveyClear: () => call<{ ok: boolean }>('POST', '/api/survey/clear', {}),
+  config: () => call<Config>('GET', '/api/config'),
+  setConfig: (c: ConfigUpdate) => call<{ ok: boolean }>('POST', '/api/config', c),
+  key: () => call<KeyInfo>('GET', '/api/key'),
+  setKey: (pubB64: string) => call<KeyInfo>('POST', '/api/key', { pub: pubB64 }),
+};
+
+/** Connection state shown in the HUD. */
+export type Link = 'usb' | 'ble' | 'mock' | 'connecting' | 'down';

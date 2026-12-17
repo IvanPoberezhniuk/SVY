@@ -1,0 +1,65 @@
+/* Views above a bottom tab bar at every size. Each tab is an icon with its
+   label to the right; tabs share the width equally up to a cap, so on wide
+   screens the group stays centred. The selected tab sits on an amber pill
+   that slides to the tab you pick. Breakpoints: theme/breakpoints.ts. */
+.body {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  /* --inset-top / --inset-bottom (set inline by App): how much of a view's
+     top/bottom the floating bars cover; 0px below md (bars in the flow). */
+}
+.top, .bottom { flex: none; display: flex; flex-direction: column; }
+.main { flex: 1; position: relative; overflow: hidden; }
+.view { position: absolute; inset: 0; }
+
+.nav {
+  display: flex; justify-content: center;
+  background: var(--color-bg-window); border-top: 1px solid var(--color-border);
+  padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+}
+/* Equal columns, so the pill moves by whole tab widths: --i is the selected
+   tab, --n the number of tabs (set inline). */
+.tabs {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  width: 100%; max-width: calc(var(--n) * 240px);
+}
+.pill {
+  position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n));
+  transform: translateX(calc(var(--i) * 100%));
+  background: var(--color-accent); border-radius: var(--radius-pill);
+  transition: transform var(--motion-fade) var(--motion-ease);
+}
+.tabs a {
+  position: relative; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-2); min-height: calc(var(--size-hit) - 2 * var(--space-2));
+  color: var(--color-text-muted); text-decoration: none; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em;
+  white-space: nowrap; border-radius: var(--radius-pill);
+  transition: color var(--motion-fade) var(--motion-ease);
+}
+@media (hover: hover) {
+  .tabs a:not(.active):hover { color: var(--color-text-dim); }
+}
+.tabs a.active { color: var(--color-bg-base); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) {
+  .pill, .tabs a { transition: none; }
+}
+
+/* md and up: the tab bar is a pill-shaped island, as wide as its tabs,
+   centred, with a gap below (the HUD above does the same). */
+@media (min-width: 900px) {
+  .nav {
+    align-self: center; width: max-content; max-width: calc(100% - 2 * var(--space-5));
+    margin: var(--space-4) 0 max(var(--space-4), env(safe-area-inset-bottom));
+    padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  }
+  .tabs { width: calc(var(--n) * var(--size-tab)); max-width: 100%; }
+
+  /* The bars float over the views, which fill the window (the map runs
+     edge to edge under them). Only the islands catch the pointer. */
+  .body { position: relative; }
+  .main { position: absolute; inset: 0; }
+  .top, .bottom { position: absolute; left: 0; right: 0; z-index: var(--z-chrome); pointer-events: none; }
+  .top { top: 0; }
+  .bottom { bottom: 0; }
+  .top > *, .bottom > * { pointer-events: auto; }
+}

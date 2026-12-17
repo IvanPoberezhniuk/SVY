@@ -1,0 +1,9 @@
+.card {
+  background: var(--color-bg-window); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  margin: var(--space-5); padding: var(--space-6);
+}
+.head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
+.head h2 { margin: 0; }
+.row { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; margin-top: var(--space-4); }
+.col { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+.stack { display: flex; flex-direction: column; min-width: 0; }

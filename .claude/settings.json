@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(. C:\\esp\\v6.0.2\\esp-idf\\export.ps1*)",
+      "PowerShell(idf.py -C firmware *)",
+      "PowerShell(idf.py -C \"F:\\work\\gpsAndWifi\\firmware\" *)",
+      "PowerShell(.\\tools\\test-host.ps1*)",
+      "PowerShell(python tools/svy.py *)",
+      "PowerShell(yarn --cwd web *)",
+      "Bash(yarn --cwd web *)",
+      "PowerShell(cmake *)",
+      "Bash(ls*)",
+      "Bash(grep*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "PowerShell(git status*)",
+      "WebSearch",
+      "WebFetch"
+    ],
+    "deny": [
+      "PowerShell(espefuse*burn*)",
+      "Bash(espefuse*burn*)",
+      "PowerShell(idf.py*efuse-burn*)",
+      "Bash(idf.py*efuse-burn*)"
+    ]
+  }
+}

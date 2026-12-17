@@ -1,0 +1,50 @@
+---
+name: svy-gps
+description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA parser (svy_nmea.c, GGA/RMC/date), GPS status/staleness, UTC→unix time, the fix ring buffer, or position interpolation for Wi-Fi sightings.
+---
+
+# SVY GPS
+
+## Facts
+
+- Module: HGLRC M100-5883, 115200 baud, 10 Hz, NMEA + UBX interleaved (UGV bench measurement 2026-11-21).
+  Talkers GP/GN/GL/GA/GB/GQ.
+- Framing ported from `F:\ugv\controller\firmware\esp32\components\ugv_gps\ugv_nmea.c`:
+  it rejects bad checksums and aborts a line on a non-printable byte (UBX).
+  Field parsing uses vendored **minmea** (`firmware/components/minmea`, WTFPL,
+  commit c43c9e7, unmodified), only `minmea_scan` with its fixed-point
+  `minmea_float`, so the parser stays pure C and integer only. Range checks
+  (minutes < 60, hemisphere letters, time/date limits) are ours, on top.
+  On no fix it keeps the last position. Decided 2026-12-17 (user).
+
+## Current design
+
+| File | Role | Pure? |
+|---|---|---|
+| `svy_nmea.c/.h` | byte-wise parser; GGA (pos, alt, sats, hdop, quality), RMC (pos, speed, course, **date ddmmyy**) | yes |
+| `svy_gps.c/.h` | status (NOT_PRESENT/NO_FIX/FIX/STALE, stale after 2 s), fix ring (64 entries ≈ 6.4 s at 10 Hz), `svy_gps_position_at()`, `svy_time_to_unix()` | yes |
+| `svy_gps_uart.c` | UART1 driver install, `gps` task, feeds the parser under a mutex, pushes a ring entry per completed epoch | ESP |
+
+- **Epoch:** one fix entry is pushed when a GGA with a valid fix arrives. RMC
+  fills speed/course/date for the next push. The ring entry timestamp is the
+  `uptime_ms` when the GGA's last byte was received. The UART latency
+  (≈ 60 B × 87 µs ≈ 5 ms) is ignored.
+- **Interpolation:** for a time `t`, find fixes `a.t ≤ t ≤ b.t` with
+  `b.t - a.t ≤ 1000 ms` and interpolate lat/lon/alt linearly (int64 math).
+  If `t` is after the newest fix by ≤ 500 ms, extrapolate nothing: return the newest
+  with `POS_VALID` but not `POS_INTERP`. Older than that → no valid position.
+- **Unix time:** from RMC date + GGA/RMC hhmmss via days-from-civil. It is valid only after
+  an RMC with status A and a date. GPS time is UTC; the NMEA output already applies leap seconds.
+
+## Failure behavior
+
+- No bytes or no valid sentences → `NOT_PRESENT`. Scanning continues without position.
+- No sentence for 2 s → `STALE`, treated as no fix. The last position is kept for display only.
+- Fix lost → `NO_FIX`. Sightings are recorded without `POS_VALID`.
+- UART overflow → flush the driver FIFO, count it, continue (the parser resyncs on `$`).
+
+## Tests (`Tests/esp32/test_nmea.c`, `test_gps.c`)
+
+The reference sentences from the UGV tests, plus: RMC date parse, a 2000-02-29 leap
+day, the unix conversion of known instants, interpolation midway between fixes, a gap > 1 s
+(no position), a ring wrap, and uptime wrap.

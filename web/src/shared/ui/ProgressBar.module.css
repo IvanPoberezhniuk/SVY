@@ -1,0 +1,3 @@
+.bar { display: block; height: 6px; background: var(--color-bg-alt); border-radius: var(--radius-sm); overflow: hidden; min-width: 40px; }
+.fill { display: block; height: 100%; background: var(--color-text-dim); }
+.caution { background: var(--color-caution); }

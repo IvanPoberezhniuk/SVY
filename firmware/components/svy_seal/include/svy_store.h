@@ -1,0 +1,43 @@
+#ifndef SVY_STORE_H
+#define SVY_STORE_H
+
+/* Sealed session files on LittleFS (partition "storage", mounted at /svy),
+ * named /svy/NNNNNN.svy. Files only ever receive ciphertext from svy_seal.
+ *
+ * Failure behaviour: if mounting fails the partition is NOT formatted
+ * automatically when it holds data we cannot read; it is formatted only when
+ * it has never been formatted (fresh flash). Callers see
+ * svy_store_mounted() == false and the recorder reports `error`. */
+
+#include "esp_err.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#define SVY_STORE_BASE "/svy"
+#define SVY_STORE_MAX_LIST 64u
+
+typedef struct {
+    uint32_t id;
+    uint32_t bytes;
+} svy_store_entry_t;
+
+esp_err_t svy_store_mount(void);
+bool svy_store_mounted(void);
+void svy_store_usage(size_t *total, size_t *used);
+uint8_t svy_store_used_pct(void);
+
+void svy_store_path(uint32_t id, char *buf, size_t size);
+/* Creates a new file; fails if it exists. */
+esp_err_t svy_store_create(uint32_t id, FILE **out);
+/* Writes all bytes, then fflush + fsync so the data survives a power cut. */
+esp_err_t svy_store_append(FILE *f, const uint8_t *data, size_t len);
+void svy_store_close(FILE *f);
+
+/* Lists up to `max` sessions, newest id first. Returns the count. */
+uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max);
+esp_err_t svy_store_delete(uint32_t id);
+
+#endif /* SVY_STORE_H */

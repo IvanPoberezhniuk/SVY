@@ -1,0 +1,15 @@
+{
+ "svy": "key",
+ "v": 1,
+ "kid": "2e5b8ac35f136e07",
+ "pub": "BOaiTVp1ov14PY6f4q98giBNFT9UVU03kTHB4CDbtAU3pD3erikwnGWFPng0tu+U4hyqGBQBvAw1wiyhuUnLLe0=",
+ "kdf": {
+  "name": "scrypt",
+  "N": 32768,
+  "r": 8,
+  "p": 1,
+  "salt": "AAECAwQFBgcICQoLDA0ODw=="
+ },
+ "nonce": "AAECAwQFBgcICQoL",
+ "ct": "dwV7PhbKz1XLpL4qi3aLHD6N71ys1lLZUhOOQPBSX2SeDa6ctstpsg3pPglMkc8N"
+}

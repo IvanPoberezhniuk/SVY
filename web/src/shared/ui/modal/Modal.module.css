@@ -1,0 +1,20 @@
+/* Our confirm/prompt dialog (ModalHost). Native <dialog>: top layer, so no
+   z-index; ::backdrop dims the app behind it. */
+.modal {
+  width: min(100% - 2 * var(--space-5), var(--size-modal)); max-width: none; max-height: calc(100dvh - 2 * var(--space-5));
+  margin: auto; padding: 0; overflow-y: auto;
+  background: var(--color-bg-window); color: var(--color-text);
+  border: var(--size-border-strong) solid var(--color-border); border-radius: var(--radius-lg);
+  opacity: 0; transform: translateY(8px);
+  transition: opacity var(--motion-fast), transform var(--motion-fast);
+}
+.modal[open] { opacity: 1; transform: none; }
+@starting-style { .modal[open] { opacity: 0; transform: translateY(8px); } }
+.modal::backdrop { background: var(--color-scrim); }
+
+.body { padding: var(--space-7); }
+.message { color: var(--color-text-dim); white-space: pre-line; overflow-wrap: anywhere; }
+.input { margin-top: var(--space-4); }
+.actions { justify-content: flex-end; margin-top: var(--space-7); }
+
+@media (prefers-reduced-motion: reduce) { .modal { transition: none; } }

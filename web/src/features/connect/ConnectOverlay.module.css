@@ -1,0 +1,77 @@
+/* One card per link. xs: stacked; sm (600px) and up: side by side. */
+.overlay {
+  position: absolute; inset: 0; z-index: var(--z-overlay); overflow-y: auto;
+  background: var(--color-drawer); padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex;
+}
+/* margin:auto in a flex box centres both ways, and still scrolls from the
+   top when the dialog is taller than the screen (justify/align-center would
+   cut the top off). */
+.dialog { width: 100%; max-width: var(--size-dialog); margin: auto; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-6); }
+
+.option {
+  position: relative; display: flex; flex-direction: column;
+  background: var(--color-bg-window); border: var(--size-border-strong) solid var(--color-border); border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+/* Two classes so this list beats shared fade's `transition: opacity` whatever
+   the stylesheet order; it keeps the same opacity fade. */
+.options > .option { transition: border-color var(--motion-fast), opacity var(--motion-fade) ease; }
+/* Hover, keyboard focus and the picked card share the accent border; the
+   picked one keeps it while connecting or showing its error. */
+.option:not(.disabled):hover, .option:focus-within, .option.selected { border-color: var(--color-accent); }
+.disabled { opacity: .6; }
+
+.head { display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-hit); }
+.icon { display: inline-flex; color: var(--color-accent); }
+
+/* The title is the button; ::after stretches its hit area over the card. */
+.title {
+  font: inherit; font-size: var(--fs-lg); font-weight: 700; color: var(--color-accent);
+  text-transform: uppercase; letter-spacing: .04em; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+}
+.title::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.title:focus-visible { outline: none; }
+.title:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.title[disabled] { cursor: default; }
+
+.content { font-size: var(--fs-sm); }
+.summary { margin: var(--space-2) 0 var(--space-5); color: var(--color-text-dim); }
+.features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.features li { display: flex; gap: var(--space-4); align-items: flex-start; }
+.features li > svg { --size-icon: 16px; color: var(--color-ok); margin-top: 1px; }
+.lack { color: var(--color-text-muted); }
+.features li.lack > svg { color: var(--color-text-muted); }
+
+.steps {
+  margin: var(--space-6) 0 0; padding: var(--space-5) var(--space-5) var(--space-5) 28px;
+  background: var(--color-bg-base); border-radius: var(--radius-md); color: var(--color-text);
+  display: flex; flex-direction: column; gap: var(--space-3);
+}
+.steps li::marker { color: var(--color-accent); font-weight: 700; }
+.kbd, .code {
+  font: inherit; font-weight: 700; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border); background: var(--color-bg-alt); color: var(--color-accent);
+}
+.code { letter-spacing: .12em; }
+.footer { margin: var(--space-5) 0 0; color: var(--color-text-muted); font-size: var(--fs-xs); }
+/* Pinned to the card's bottom (margin-top:auto in the flex column), centred,
+   in the summary's size; "connecting…" also in its colour (.busy), errors
+   and the "needs HTTPS" note keep their tone colour. */
+.status {
+  margin: auto 0 0; padding-top: var(--space-5); min-height: 1lh;
+  font-size: var(--fs-sm); text-align: center;
+}
+.busy { color: var(--color-text-dim); transition: opacity var(--motion-fade) ease; }
+.hidden { opacity: 0; }
+
+.mock {
+  display: block; margin: var(--space-6) auto 0; background: none; border: 0; padding: var(--space-4);
+  font: inherit; font-size: var(--fs-xs); color: var(--color-text-muted); text-decoration: underline; cursor: pointer;
+}
+.mock:hover { color: var(--color-text-dim); }
+
+@media (min-width: 600px) {
+  .overlay { padding: var(--space-8); }
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

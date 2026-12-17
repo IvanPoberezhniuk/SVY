@@ -1,0 +1,33 @@
+.table { display: flex; flex-direction: column; min-height: 0; }
+.bar { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-3) var(--space-4); flex-wrap: wrap; }
+.filter { flex: 1; min-width: 160px; }
+.scroll { overflow: auto; flex: 1; min-height: 0; }
+.bounded { max-height: 50vh; }
+
+/* Fixed layout: the <col> widths (each column's widest value, see
+   columns.ts) and the inline width (their sum) set the table size, so it
+   never changes with the rows; it still fills a wider parent. */
+.table table { min-width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-sm); }
+.table th {
+  position: sticky; top: 0; background: var(--color-bg-window); color: var(--color-text-dim);
+  text-align: right; padding: var(--space-3); cursor: pointer; white-space: nowrap; font-weight: 600;
+}
+.table td {
+  padding: var(--space-3); border-top: 1px solid var(--color-border); text-align: right;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.table th.left, .table td.left { text-align: left; }
+.table tr { cursor: pointer; }
+.sel td { background: var(--color-selection); }
+.muted { color: var(--color-text-muted); }
+.table tr.empty { cursor: default; }
+.table tr.empty td { color: var(--color-text-muted); text-align: center; padding: var(--space-6) var(--space-3); }
+
+.secOpen { color: var(--color-err); }
+.secWeak { color: var(--color-caution); }
+.secOk { color: var(--color-text); }
+
+/* md and up the parent bounds the table (session viewer side-by-side). */
+@media (min-width: 900px) {
+  .bounded { max-height: none; }
+}

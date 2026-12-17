@@ -1,0 +1,13 @@
+.slot { position: relative; }
+
+/* Left of the FAB, bottom-aligned with it (like the FAB result labels). */
+.panel {
+  position: absolute; right: calc(100% + var(--space-4)); bottom: 0;
+  width: var(--map-settings-panel); max-width: calc(100vw - var(--size-fab) - 3 * var(--space-5));
+  display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6);
+  background: var(--color-drawer); backdrop-filter: blur(4px);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+}
+.row { display: flex; flex-direction: column; gap: var(--space-2); }
+.label { color: var(--color-text-dim); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em; }
+.note { margin: 0; color: var(--color-caution); font-size: var(--fs-sm); }

@@ -1,0 +1,104 @@
+/* MUI outlined field. The border is a <fieldset> whose <legend> holds an
+   invisible copy of the label: when the label shrinks onto the border the
+   legend opens to the label's width and cuts the notch. Legend text is
+   .75em (the label's shrink scale) and 1em tall; the fieldset starts half
+   of that (.375em) above the box, so the border line runs through the
+   middle of the shrunk label. */
+
+.root { display: inline-flex; flex-direction: column; position: relative; min-width: 0; vertical-align: top; }
+.fullWidth { display: flex; width: 100%; }
+.dense { margin: var(--space-2) 0 var(--space-4); }
+.normal { margin: var(--space-7) 0 var(--space-4); }
+
+.frame {
+  --frame-h: var(--size-input);
+  position: relative; display: flex; align-items: center; gap: var(--space-3);
+  min-height: var(--frame-h); padding: 0 var(--space-6);
+  border-radius: var(--radius-md); background: var(--color-bg-base); color: var(--color-text);
+  cursor: text;
+}
+.small { --frame-h: var(--size-input-small); }
+.flush { padding: 0; }
+.frame[data-disabled] { opacity: var(--opacity-disabled); cursor: default; }
+
+/* The control inside the frame (input, Select trigger). */
+.input {
+  font: inherit; color: inherit; background: none; border: 0; outline: 0; margin: 0; padding: 0;
+  min-width: 0; flex: 1; align-self: stretch; min-height: calc(var(--frame-h) - 2px);
+  /* Autofill detection (TextField): a 0-length animation runs when the
+     browser fills the field without an input event. */
+  animation-name: svy-autofill-cancel; animation-duration: 10ms;
+}
+.input:disabled { cursor: default; }
+.input::placeholder { color: var(--color-text-muted); opacity: 1; transition: opacity var(--motion-fast) var(--motion-ease); }
+/* MUI: with a label, the placeholder only shows once the label is out of the way. */
+.frame[data-label]:not([data-shrink]) .input::placeholder { opacity: 0; }
+.input[type=search]::-webkit-search-cancel-button,
+.input[type=search]::-webkit-search-decoration { appearance: none; }
+.input:-webkit-autofill {
+  animation-name: svy-autofill-start; animation-duration: 5000s;
+  -webkit-text-fill-color: var(--color-text); caret-color: var(--color-text);
+  box-shadow: 0 0 0 100px var(--color-bg-base) inset;
+}
+
+.label {
+  position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none;
+  max-width: calc(100% - 2 * var(--space-6)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--color-text-dim); transform-origin: top left;
+  transform: translate(var(--space-6), calc((var(--frame-h) - 1lh) / 2));
+  transition: transform var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease),
+    max-width var(--motion-fast) var(--motion-ease);
+}
+.frame[data-shrink] .label {
+  transform: translate(var(--space-6), calc(1lh * -0.375)) scale(.75);
+  max-width: calc(133% - 2.66 * var(--space-6));
+}
+.frame[data-focused] .label { color: var(--color-accent); }
+.frame[data-error] .label { color: var(--color-err); }
+
+.outline {
+  position: absolute; inset: -0.375em 0 0; margin: 0; padding: 0 var(--space-4);
+  pointer-events: none; border: 1px solid var(--color-border); border-radius: inherit;
+  min-width: 0; overflow: hidden; text-align: left;
+  transition: border-color var(--motion-hover) var(--motion-ease);
+}
+.legend {
+  float: unset; width: auto; display: block; overflow: hidden; padding: 0;
+  font-size: .75em; line-height: 1; height: 1em; white-space: nowrap;
+  visibility: hidden; max-width: .01px; transition: max-width 50ms ease-out;
+}
+.legend > span { display: inline-block; padding: 0 var(--space-2); opacity: 0; visibility: visible; }
+.legend > .noLabel { padding: 0; }
+.frame[data-shrink][data-label] .legend { max-width: 100%; transition: max-width 100ms ease-out 50ms; }
+
+@media (hover: hover) {
+  .frame:not([data-disabled], [data-focused], [data-error]):hover .outline { border-color: var(--color-text-dim); }
+}
+.frame[data-focused] .outline { border-color: var(--color-accent); border-width: 2px; }
+.frame[data-error] .outline { border-color: var(--color-err); }
+
+.adornment {
+  display: inline-flex; align-items: center; flex: none; white-space: nowrap;
+  color: var(--color-text-dim); font-size: var(--fs-sm); --size-icon: var(--size-icon-sm);
+}
+
+/* Round icon button inside a field (search clear, show passphrase). */
+.adornButton {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: min(var(--size-icon-button), calc(var(--frame-h) - 2 * var(--space-2)));
+  aspect-ratio: 1; margin-right: calc(-1 * var(--space-3)); padding: 0;
+  border: 0; border-radius: var(--radius-round); background: transparent; color: var(--color-text-dim);
+  cursor: pointer; --size-icon: var(--size-icon-sm);
+  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-hover) var(--motion-ease);
+}
+@media (hover: hover) {
+  .adornButton:hover { background-color: var(--color-bg-hover); color: var(--color-text); }
+}
+.adornButton:active { background-color: var(--color-bg-hover); }
+
+.helper { margin: var(--space-2) var(--space-6) 0; color: var(--color-text-muted); font-size: var(--fs-sm); }
+.helper[data-error] { color: var(--color-err); }
+
+@media (prefers-reduced-motion: reduce) {
+  .label, .legend, .outline, .input::placeholder, .adornButton { transition: none; }
+}

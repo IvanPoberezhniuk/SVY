@@ -1,0 +1,21 @@
+.group {
+  --btn-h: calc(var(--size-input) - 2 * var(--space-2) - 2px);
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); padding: var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-base);
+}
+.small { --btn-h: calc(var(--size-input-small) - 2 * var(--space-2) - 2px); }
+.fullWidth { display: grid; width: 100%; }
+
+.btn {
+  min-height: var(--btn-h); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-dim); font: inherit; cursor: pointer; white-space: nowrap;
+  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-hover) var(--motion-ease);
+}
+.btn:disabled { opacity: var(--opacity-disabled); cursor: default; }
+@media (hover: hover) {
+  .btn:not(.on, :disabled):hover { background: var(--color-bg-hover); color: var(--color-text); }
+}
+.btn:not(.on, :disabled):active { background: var(--color-bg-hover); }
+.on { background: var(--color-accent); color: var(--color-bg-base); }
+
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

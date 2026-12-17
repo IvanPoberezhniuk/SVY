@@ -1,0 +1,61 @@
+/* Base element styles. Tokens come from theme.ts (applied as CSS variables
+   by applyTheme); no literal colours here. Component styles live next to
+   their components as *.module.css. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-bg-base);
+  color: var(--color-text);
+  font: var(--fs-base)/1.4 var(--font-mono);
+}
+body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#root { display: flex; flex-direction: column; height: 100dvh; }
+[hidden] { display: none !important; }
+
+h2 { font-size: var(--fs-lg); margin: 0 0 var(--space-4); color: var(--color-accent); letter-spacing: .04em; text-transform: uppercase; }
+h3 { font-size: var(--fs-md); margin: var(--space-7) 0 var(--space-3); color: var(--color-text-dim); text-transform: uppercase; letter-spacing: .06em; }
+p { margin: var(--space-4) 0; }
+a { color: var(--color-accent); }
+
+/* Form controls are drawn by the components in shared/ui/form (TextField,
+   Select, Checkbox, ...); raw <input>/<select> are not used in features. */
+button:focus-visible, a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+details { margin-top: var(--space-5); border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
+summary { cursor: pointer; color: var(--color-text-dim); min-height: 32px; }
+
+@keyframes svy-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+/* Select's popup is portalled into the nearest dialog/panel. Its wrapper must
+   not take part in that panel's layout (a flex/grid gap would add space). */
+[data-floating-ui-portal] { display: contents; }
+
+/* TextField watches these (animationstart) to see browser autofill, which
+   fills a field without an input event. Global so the names stay unhashed. */
+@keyframes svy-autofill-start { from { opacity: 1; } to { opacity: 1; } }
+@keyframes svy-autofill-cancel { from { opacity: 1; } to { opacity: 1; } }
+
+/* MapLibre (maplibre-gl.css loads later, lazily: !important where its rules
+   would win). */
+.maplibregl-map { background: var(--color-bg-base); font-family: var(--font-mono); }
+/* Zoom +/- (and the compass in 3D): a vertical capsule (radius.pill) holding
+   round buttons, the same look as the HUD and tab bar islands and the canvas
+   map's zoom group. */
+.maplibregl-ctrl-group {
+  border: 1px solid var(--color-border) !important; box-shadow: none !important;
+  border-radius: var(--radius-pill) !important; background: var(--color-drawer) !important;
+  padding: var(--space-2) !important; display: flex !important; flex-direction: column !important; gap: var(--space-2) !important;
+}
+.maplibregl-ctrl-group button {
+  background-color: transparent !important; border: 0 !important; border-radius: var(--radius-round) !important;
+  width: var(--size-icon-button) !important; height: var(--size-icon-button) !important;
+  transition: background-color var(--motion-hover) var(--motion-ease);
+}
+.maplibregl-ctrl-group button + button { border-top: 0 !important; }
+/* The built-in icons are dark SVG images; tint them to the text colour. */
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: var(--map-ctrl-icon-filter); }
+@media (hover: hover) {
+  .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--color-bg-hover) !important; }
+}
+.maplibregl-ctrl-group button:not(:disabled):active { background-color: var(--color-bg-hover) !important; }
+.maplibregl-ctrl-group button:disabled .maplibregl-ctrl-icon { opacity: .35; }

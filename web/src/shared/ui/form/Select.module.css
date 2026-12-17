@@ -1,0 +1,37 @@
+/* Trigger fills the whole field (InputFrame flush), so a press anywhere on
+   it opens the list. */
+.trigger {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%;
+  padding: 0 var(--space-5) 0 var(--space-6); text-align: left; cursor: pointer;
+}
+.trigger:disabled { cursor: default; }
+.value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chevron {
+  --size-icon: var(--size-icon-sm); color: var(--color-text-dim); pointer-events: none;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.chevronOpen { transform: rotate(180deg); color: var(--color-accent); }
+
+.native { appearance: none; padding-right: calc(var(--space-5) + var(--size-icon-sm) + var(--space-3)); }
+.native option { background: var(--color-bg-base); color: var(--color-text); }
+.nativeChevron { position: absolute; right: var(--space-5); }
+
+.menu {
+  z-index: var(--z-popover); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  max-height: min(var(--size-menu-max-height), var(--menu-room, var(--size-menu-max-height)));
+  padding: var(--space-2); outline: 0;
+  background: var(--color-bg-window); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: 0 var(--space-4) var(--space-8) var(--color-scrim);
+}
+.item {
+  display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-hit);
+  padding: 0 var(--space-5); border-radius: var(--radius-sm); cursor: pointer; outline: 0;
+  color: var(--color-text);
+}
+.itemLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selected { background: var(--color-selection); color: var(--color-accent); }
+.active { background: var(--color-bg-hover); }
+.item[aria-disabled] { opacity: var(--opacity-disabled); cursor: default; }
+.check { --size-icon: var(--size-icon-sm); }
+
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

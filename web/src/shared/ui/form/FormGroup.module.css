@@ -1,0 +1,12 @@
+.root { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dense { margin: var(--space-2) 0 var(--space-4); }
+.normal { margin: var(--space-7) 0 var(--space-4); }
+
+/* float + clear: the reliable way to put space under a rendered <legend>. */
+.legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-3); color: var(--color-text-dim); font-size: var(--fs-sm); }
+.legend[data-error] { color: var(--color-err); }
+.items { clear: both; display: flex; flex-direction: column; }
+.row { flex-direction: row; flex-wrap: wrap; gap: var(--space-4); }
+
+.helper { margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--fs-sm); }
+.helper[data-error] { color: var(--color-err); }

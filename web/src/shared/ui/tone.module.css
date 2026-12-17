@@ -1,0 +1,7 @@
+.ok { color: var(--color-ok); }
+.warn { color: var(--color-warn); }
+.caution { color: var(--color-caution); }
+.err { color: var(--color-err); }
+.muted { color: var(--color-text-muted); }
+.accent { color: var(--color-accent); }
+.stale { color: var(--color-text-muted) !important; text-decoration: line-through; text-decoration-color: var(--color-strike); }

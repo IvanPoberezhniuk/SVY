@@ -1,0 +1,106 @@
+// Map settings: a FAB (the host passes its look) that opens a panel to its
+// left with view (2D/3D), map style (dark/light), base (plain/satellite) and
+// label language. Changes apply at once and are saved (mapPrefs).
+
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { cx } from '@/shared/lib/cx';
+import { Icon, MenuItem, Select, ToggleButton, ToggleButtonGroup } from '@/shared/ui';
+
+import { probeTiles } from './backends/tiles';
+import { LANG_OPTIONS, setMapPrefs, useMapPrefs, type LangPref, type MapPrefs } from './mapPrefs';
+import s from './MapSettings.module.css';
+
+interface Props {
+  /** Class of the host's FAB, and the one it adds while the panel is open. */
+  fabClass: string;
+  openClass: string;
+}
+
+type ChoiceKey = 'view' | 'theme' | 'base';
+
+interface Choice<K extends ChoiceKey> {
+  key: K;
+  label: string;
+  options: readonly { value: MapPrefs[K]; label: string }[];
+}
+
+const VIEW: Choice<'view'> = { key: 'view', label: 'View', options: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] };
+const THEME: Choice<'theme'> = { key: 'theme', label: 'Theme', options: [{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] };
+const BASE: Choice<'base'> = { key: 'base', label: 'Map', options: [{ value: 'plain', label: 'Plain' }, { value: 'satellite', label: 'Satellite' }] };
+
+export function MapSettings({ fabClass, openClass }: Props) {
+  const prefs = useMapPrefs();
+  const [open, setOpen] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const ids = useId();
+
+  useEffect(() => {
+    let alive = true;
+    void probeTiles().then((ok) => alive && setOffline(!ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Close on Escape or a press anywhere outside the FAB and the panel.
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e: PointerEvent): void => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent): void => {
+      // Escape in the open Labels list closes only the list.
+      if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('[role=listbox]')) setOpen(false);
+    };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', down);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  const segmented = <K extends ChoiceKey>(c: Choice<K>) => (
+    <div className={s.row}>
+      <span className={s.label} id={`${ids}-${c.key}`}>{c.label}</span>
+      <ToggleButtonGroup
+        fullWidth
+        aria-labelledby={`${ids}-${c.key}`}
+        value={prefs[c.key]}
+        onChange={(v) => setMapPrefs({ [c.key]: v } as Partial<MapPrefs>)}
+      >
+        {c.options.map((o) => <ToggleButton key={o.value} value={o.value}>{o.label}</ToggleButton>)}
+      </ToggleButtonGroup>
+    </div>
+  );
+
+  return (
+    <div ref={root} className={s.slot}>
+      {open && (
+        <div className={s.panel} role="dialog" aria-label="map settings">
+          {segmented(VIEW)}
+          {segmented(THEME)}
+          {segmented(BASE)}
+          <div className={s.row}>
+            <span className={s.label} aria-hidden="true">Labels</span>
+            <Select<LangPref> fullWidth aria-label="Labels" value={prefs.lang} onChange={(lang) => setMapPrefs({ lang })}>
+              {LANG_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+            </Select>
+          </div>
+          {offline && <p className={s.note}>Offline map: applies when the online map loads.</p>}
+        </div>
+      )}
+      <button
+        type="button"
+        className={cx(fabClass, open && openClass)}
+        aria-label="map settings"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="settings" />
+      </button>
+    </div>
+  );
+}
