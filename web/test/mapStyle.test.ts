@@ -4,7 +4,7 @@ import { DEFAULT_PREFS, parsePrefs, resolveLang, type MapPrefs } from '@/feature
 import { BUILDINGS_3D, buildStyle, DEM_SOURCE, labelExpr, OVERLAY_SOURCES, overlayData, type StyleJson } from '@/features/map/backends/style';
 import { GROUP_RADIUS_PX } from '@/features/map/types';
 import type { ApRow } from '@/core/survey/aggregate';
-import { RSSI_BANDS, rssiColor, theme } from '@/theme';
+import { rssiBands, rssiColor, theme } from '@/theme';
 
 describe('map prefs', () => {
   it('falls back to defaults on bad input', () => {
@@ -159,6 +159,6 @@ describe('rssi bands', () => {
   it('keeps the band edges', () => {
     const c = theme.colors;
     expect([-50, -60, -61, -72, -73, -82, -83, -95].map(rssiColor)).toEqual([c.ok, c.ok, c.warn, c.warn, c.caution, c.caution, c.err, c.err]);
-    expect(RSSI_BANDS.map((b) => b.min)).toEqual([-60, -72, -82]);
+    expect(rssiBands().map((b) => b.min)).toEqual([-60, -72, -82]);
   });
 });

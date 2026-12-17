@@ -1,3 +1,4 @@
+export { AccentPicker } from './AccentPicker';
 export { Button } from './Button';
 export { Card, CardSkeleton, Col, Row, Stack } from './Card';
 export { Dots } from './Dots';

@@ -1,5 +1,5 @@
 // MUI ToggleButtonGroup (exclusive): a capsule of equal buttons, the chosen
-// one an amber pill (as the tab bar's selected tab). Always one value: a
+// one an accent pill (as the tab bar's selected tab). Always one value: a
 // press on the chosen button keeps it.
 //   <ToggleButtonGroup value={view} onChange={setView} aria-label="View">
 //     <ToggleButton value="2d">2D</ToggleButton>

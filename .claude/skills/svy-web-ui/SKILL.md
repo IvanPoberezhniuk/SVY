@@ -41,7 +41,9 @@ src/
                        routes.ts, useHashRoute.ts (#live/#status/#sessions/#settings), boot.ts (?mock, OUI)
   theme/
     breakpoints.ts     MUI breakpoints (xs/sm/md/lg/xl) + media.up/down
-    theme.ts           design tokens: the ONLY place colours/sizes/z-index live
+    theme.ts           design tokens: the ONLY place colours/sizes/z-index live (amber = default)
+    accents.ts         colour themes (amber/blue/green/white/red/purple): tint overrides, themeFor()
+    current.ts         theme in use (localStorage svy.accent): get/set/useAccent, currentTheme, rssiColor
     cssVars.ts         theme -> :root CSS variables (--color-text-dim, --space-4, --z-drawer…)
     global.css         element defaults only
   core/                FRAMEWORK-FREE, vitest-covered
@@ -62,11 +64,13 @@ src/
     hud/ connect/ live/ map/ (SvyMap, MapSettings, mapPrefs + backends/maplibre.ts, style.ts, canvas.ts) ap-table/
     status/ (connection, GPS + hint, satellites: sky plot + C/N0 table from /api/gps/sky,
              scanner/recording, event timeline, device log); the HUD GPS cell links to #status
-    sessions/ settings/ (owner key, payload config) owner-key/
+    sessions/ settings/ (owner key, appearance, payload config) owner-key/
 ```
 
 - Styling: CSS modules (`*.module.css`, camelCase class names) using only
-  theme variables. Canvas and MapLibre code import `theme` / `rssiColor` from `@/theme`.
+  theme variables. Canvas and MapLibre code read `currentTheme()` / `rssiColor` from
+  `@/theme` when they draw (never a module-level copy of `theme.colors`), so a colour
+  theme change reaches them; SvyMap rebuilds the style on `useAccent()`.
 - `yarn verify` = tsc (TS 7) + eslint (runs on the TS 6 API, aliased as
   `typescript`) + vitest. `yarn lint` alone for ESLint.
 - `yarn dev` → `http://localhost:5173`; `?mock` connects the fake device
@@ -91,6 +95,14 @@ Defined in `web/src/theme/theme.ts` (`theme.colors.bgWindow` -> `var(--color-bg-
 --hud-strip:rgba(0,0,0,.51); --drawer:rgba(20,20,20,.84); --scrim:rgba(0,0,0,.37);
 --font: ui-monospace, "Cascadia Mono", Consolas, monospace;
 ```
+
+Colour themes (`web/src/theme/accents.ts`): Amber (the values above, default), Blue,
+Green, White, Red, Purple. Each overrides only text/textDim/textMuted/accent, the glass
+text, selection, strike, `map.ctrlIconFilter` and `map.compassIcon`. Status colours that
+the tint would hide move: Green `ok` -> cyan #3fd4d4, Red `err` -> magenta #ff4fd8 and
+its compass north -> white. Picked by `<AccentPicker>` in Settings > Appearance and the
+map settings panel. `test/theme.test.ts` checks contrast (text/accent >= 4.5:1,
+dim >= 3:1 on bg-base) for every theme: a new theme must pass it.
 
 - HUD style: a translucent top strip over the map with GPS icon + fix/sats/HDOP, scan dot,
   AP count, REC state, storage bar, and link dot. The live dot pulses with

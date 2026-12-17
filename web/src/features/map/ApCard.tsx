@@ -7,7 +7,7 @@ import { authName } from '@/core/format';
 import { apPos, type ApRow } from '@/core/survey/aggregate';
 import { vendorOf } from '@/core/survey/oui';
 import { Icon } from '@/shared/ui';
-import { rssiColor } from '@/theme';
+import { rssiColor, useAccent } from '@/theme';
 
 import s from './ApCard.module.css';
 
@@ -20,6 +20,7 @@ interface Props {
 const stop = (e: { stopPropagation(): void }): void => e.stopPropagation();
 
 export function ApCard({ ap, onClose }: Props) {
+  useAccent(); // re-render on a colour theme change (signal dot colour)
   const p = apPos(ap);
   const vendor = vendorOf(ap.bssid);
   const hidden = ap.hidden || !ap.ssid;

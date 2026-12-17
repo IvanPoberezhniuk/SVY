@@ -3,7 +3,7 @@
 
 import type { ApRow } from '@/core/survey/aggregate';
 import { Icon } from '@/shared/ui';
-import { rssiColor } from '@/theme';
+import { rssiColor, useAccent } from '@/theme';
 
 import s from './ApCard.module.css';
 
@@ -16,6 +16,7 @@ interface Props {
 const stop = (e: { stopPropagation(): void }): void => e.stopPropagation();
 
 export function GroupCard({ aps, onPick, onClose }: Props) {
+  useAccent(); // re-render on a colour theme change (signal dot colours)
   const rows = [...aps].sort((a, b) => b.rssi - a.rssi);
   return (
     <div className={s.card} role="dialog" aria-label="access points here" onPointerDown={stop} onWheel={stop} onClick={stop}>

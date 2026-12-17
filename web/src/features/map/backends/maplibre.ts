@@ -11,7 +11,7 @@
 import type * as MapLibre from 'maplibre-gl';
 
 import { apPos } from '@/core/survey/aggregate';
-import { theme } from '@/theme';
+import { currentTheme, theme } from '@/theme';
 
 import type { MapPrefs } from '../mapPrefs';
 import { boundsPoints, CARD_LIFT_PX, cardShift, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../types';
@@ -40,10 +40,10 @@ const MAX_PITCH = 70;
 /** Zoom levels above the min zoom over which the allowed tilt grows from 0 to MAX_PITCH. */
 const PITCH_RAMP = 3;
 
-const BLANK: StyleJson = {
+const blank = (): StyleJson => ({
   version: 8, sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': theme.colors.bgBase } }],
-};
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': currentTheme().colors.bgBase } }],
+});
 
 export class MapLibreBackend implements MapBackend {
   private map: MapLibre.Map;
@@ -64,7 +64,7 @@ export class MapLibreBackend implements MapBackend {
   constructor(private ml: typeof MapLibre, el: HTMLElement, private events: MapEvents) {
     this.map = new ml.Map({
       container: el,
-      style: BLANK as unknown as StyleSpec,
+      style: blank() as unknown as StyleSpec,
       center: [0, 0],
       zoom: 1,
       maxZoom: MAX_ZOOM,

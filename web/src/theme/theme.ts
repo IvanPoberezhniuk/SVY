@@ -1,8 +1,11 @@
 // Design tokens: the ONLY place colours, sizes and timings are defined.
-// Mirrors connectionApp src/ui/Theme.h (amber CRT/HUD look).
+// Mirrors connectionApp src/ui/Theme.h (amber CRT/HUD look). `theme` is the
+// default (amber) theme; accents.ts overrides its tint tokens for the other
+// colour themes and current.ts holds the one in use.
 //
 // CSS reads them as custom properties (see cssVars.ts: theme.colors.textDim
-// -> var(--color-text-dim)); canvas and MapLibre code import `theme` directly.
+// -> var(--color-text-dim)); canvas and MapLibre code read currentTheme()
+// when they draw, so a theme change reaches them too.
 
 export const theme = {
   colors: {
@@ -17,7 +20,7 @@ export const theme = {
     textDim: '#bd8c28',
     textMuted: '#8c6928',
     accent: '#ffb000',
-    /** Softer than a pure terminal green, to sit with the amber text. */
+    /** Softer than a pure terminal green, to sit with the tinted text. */
     ok: '#3fd45a',
     warn: '#ffcc00',
     caution: '#ff8c00',
@@ -169,7 +172,7 @@ export const theme = {
     /** 3D view: camera tilt (degrees) and terrain height exaggeration. */
     pitch3d: 60,
     terrainExaggeration: 1.2,
-    /** Turns MapLibre's dark control icons (zoom, compass) amber like `text`. */
+    /** Turns MapLibre's dark control icons (zoom, compass) the colour of `text`. */
     ctrlIconFilter: 'invert(1) sepia(1) saturate(3) hue-rotate(-12deg)',
     /** Compass needle (3D): MapLibre's stock needle, recoloured instead of
      *  tinted. Bright north half a strong red; dim south half the dark brown
@@ -205,19 +208,9 @@ export const theme = {
   },
 } as const;
 
-export type Theme = typeof theme;
+/** Literal token types widened to string/number, so other colour themes
+ *  (accents.ts) fit the same shape. */
+type Widen<T> = { readonly [G in keyof T]: { readonly [K in keyof T[G]]: T[G][K] extends string ? string : T[G][K] extends number ? number : T[G][K] } };
+
+export type Theme = Widen<typeof theme>;
 export type ColorToken = keyof Theme['colors'];
-
-/** Signal bands, strongest first: at or above `min` dBm gets `color`.
- *  Weaker than the last band is `err`. The MapLibre group colour reads the
- *  same table. */
-export const RSSI_BANDS: readonly { min: number; color: string }[] = [
-  { min: -60, color: theme.colors.ok },
-  { min: -72, color: theme.colors.warn },
-  { min: -82, color: theme.colors.caution },
-];
-
-/** Signal strength -> marker colour (map legend). */
-export function rssiColor(rssi: number): string {
-  return RSSI_BANDS.find((b) => rssi >= b.min)?.color ?? theme.colors.err;
-}

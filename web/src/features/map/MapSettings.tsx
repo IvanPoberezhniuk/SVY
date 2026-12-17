@@ -1,11 +1,12 @@
 // Map settings: a FAB (the host passes its look) that opens a panel to its
 // left with view (2D/3D), map style (dark/light), base (plain/satellite),
-// street names (show/hide) and label language. Changes apply at once and are saved (mapPrefs).
+// street names (show/hide), label language and the app colour theme. Changes
+// apply at once and are saved (mapPrefs, theme/current.ts).
 
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { cx } from '@/shared/lib/cx';
-import { Icon, MenuItem, Select, ToggleButton, ToggleButtonGroup } from '@/shared/ui';
+import { AccentPicker, Icon, MenuItem, Select, ToggleButton, ToggleButtonGroup } from '@/shared/ui';
 
 import { probeTiles } from './backends/tiles';
 import { LANG_OPTIONS, setMapPrefs, useMapPrefs, type LangPref, type MapPrefs } from './mapPrefs';
@@ -90,6 +91,10 @@ export function MapSettings({ fabClass, openClass }: Props) {
             <Select<LangPref> fullWidth menuMaxHeight="none" aria-label="Labels" value={prefs.lang} onChange={(lang) => setMapPrefs({ lang })}>
               {LANG_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
             </Select>
+          </div>
+          <div className={s.row}>
+            <span className={s.label} id={`${ids}-color`}>Color</span>
+            <AccentPicker compact aria-labelledby={`${ids}-color`} />
           </div>
           {offline && <p className={s.note}>Offline map: applies when the online map loads.</p>}
         </div>

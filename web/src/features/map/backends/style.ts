@@ -5,12 +5,12 @@
 // on plain JSON, no maplibre import, covered by vitest.
 
 import { apPos, type LatLon } from '@/core/survey/aggregate';
-import { RSSI_BANDS, rssiColor, theme } from '@/theme';
+import { currentTheme, rssiBands, rssiColor, theme } from '@/theme';
 
 import { resolveLang, type MapPrefs } from '../mapPrefs';
 import { GROUP_RADIUS_PX, MAX_ZOOM, type MapData } from '../types';
 
-const C = theme.colors;
+/** Map tokens that do not change with the colour theme. */
 const M = theme.map;
 
 export const STYLE_URL: Record<MapPrefs['theme'], string> = {
@@ -96,8 +96,8 @@ export function overlayData(d: MapData, selected: string | null): Overlay {
 
 /** Group colour: the band of its strongest AP (`best`), as rssiColor. */
 function bestColorExpr(): unknown[] {
-  const bands = [...RSSI_BANDS].reverse();
-  return ['step', ['get', 'best'], C.err, ...bands.flatMap((b) => [b.min, b.color])];
+  const bands = [...rssiBands()].reverse();
+  return ['step', ['get', 'best'], currentTheme().colors.err, ...bands.flatMap((b) => [b.min, b.color])];
 }
 
 /** Font for the group counts: the base style's own, so its glyphs exist. */
@@ -107,6 +107,7 @@ function countFont(base: StyleJson): unknown {
 
 function overlayLayers(font: unknown): StyleLayer[] {
   const S = OVERLAY_SOURCES;
+  const C = currentTheme().colors;
   const isGroup = ['has', 'point_count'];
   return [
     { id: 'svy-track', type: 'line', source: S.track, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.accent, 'line-width': 3, 'line-opacity': 0.8 } },

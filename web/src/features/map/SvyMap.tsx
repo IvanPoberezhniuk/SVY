@@ -13,6 +13,7 @@ import { apPos } from '@/core/survey/aggregate';
 
 import { Button } from '@/shared/ui';
 import { cx } from '@/shared/lib/cx';
+import { useAccent } from '@/theme';
 
 import { ApCard } from './ApCard';
 import { GroupCard } from './GroupCard';
@@ -41,6 +42,7 @@ type Kind = 'probing' | 'online' | 'canvas';
 export function SvyMap({ data, selected, onPick, variant = 'fill', ref }: Props) {
   const [kind, setKind] = useState<Kind>('probing');
   const prefs = useMapPrefs();
+  const accent = useAccent();
   const host = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement & HTMLCanvasElement>(null);
   const backend = useRef<MapBackend | null>(null);
@@ -135,6 +137,13 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', ref }: Props)
   useEffect(() => backend.current?.select(selected), [selected]);
   useEffect(() => backend.current?.setPrefs?.(prefs), [prefs]);
   useEffect(() => backend.current?.setCard(cardTarget, anchor), [cardTarget, anchor]);
+  // Colour theme change: the style (track, markers) and the marker colours
+  // baked into the overlay data are rebuilt; the canvas redraws.
+  const restyle = useEffectEvent(() => {
+    backend.current?.setPrefs?.(prefs);
+    backend.current?.set(data);
+  });
+  useEffect(() => restyle(), [accent]);
 
   // Both backends need to know when their box changes size
   // (drawer opens, tab becomes visible, window resizes).

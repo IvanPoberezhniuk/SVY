@@ -1,6 +1,6 @@
 /* Views above a bottom tab bar at every size. Each tab is a text label;
    below md the tabs share the bar's width equally up to a cap, from md they
-   are all as wide as the widest label. The selected tab sits on an amber pill
+   are all as wide as the widest label. The selected tab sits on an accent pill
    that slides to the tab you pick. Breakpoints: theme/breakpoints.ts. */
 .body {
   flex: 1; min-height: 0; display: flex; flex-direction: column;

@@ -3,12 +3,11 @@
 // overlap on screen are drawn as one numbered group (group.ts).
 
 import { apPos, type LatLon } from '@/core/survey/aggregate';
-import { rssiColor, theme } from '@/theme';
+import { currentTheme, rssiColor, theme } from '@/theme';
 
 import { groupPx, type PxGroup } from '../group';
 import { boundsPoints, CARD_LIFT_PX, cardShift, GROUP_RADIUS_PX, type MapBackend, type MapData, type MapEvents } from '../types';
 
-const C = theme.colors;
 const M_PER_DEG_LAT = 110574;
 /** Kept above the bottom 56 px, where the live view's drawer handle sits. */
 const SCALE_BAR_BOTTOM = 64;
@@ -251,6 +250,7 @@ export class CanvasBackend implements MapBackend {
     const g = c.getContext('2d');
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = currentTheme().colors;
     g.fillStyle = C.bgBase;
     g.fillRect(0, 0, w, hgt);
 

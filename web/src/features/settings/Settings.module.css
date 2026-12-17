@@ -8,13 +8,16 @@
 .chan > :last-child { flex: 1; padding-left: var(--space-3); text-align: right; font-variant-numeric: tabular-nums; }
 .page { max-width: var(--size-content); margin: 0 auto; }
 
-/* md: owner key on the left, the (tall) payload config on the right. */
+/* md: owner key and appearance on the left, the (tall) payload config on the
+   right. The second row takes the spare height, so appearance sits right
+   under the key. */
 .key { grid-area: key; }
+.look { grid-area: look; }
 .config { grid-area: config; }
 
 @media (min-width: 900px) {
   .page {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "key config"; align-items: start;
+    grid-template-areas: "key config" "look config"; grid-template-rows: auto 1fr; align-items: start;
   }
 }
