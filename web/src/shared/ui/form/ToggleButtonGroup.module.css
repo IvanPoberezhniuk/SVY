@@ -1,21 +1,34 @@
+/* Equal columns, so the accent pill moves by whole button widths (plus the
+   gap): --i is the chosen button, --n the number of buttons (set inline).
+   Same slide as the tab bar's pill (App.module.css). */
 .group {
   --btn-h: calc(var(--size-input) - 2 * var(--space-2) - 2px);
+  position: relative;
   display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); padding: var(--space-2);
   border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-base);
 }
 .small { --btn-h: calc(var(--size-input-small) - 2 * var(--space-2) - 2px); }
 .fullWidth { display: grid; width: 100%; }
 
+.pill {
+  position: absolute; top: var(--space-2); bottom: var(--space-2); left: var(--space-2);
+  width: calc((100% - 2 * var(--space-2) - (var(--n) - 1) * var(--space-2)) / var(--n));
+  transform: translateX(calc(var(--i) * (100% + var(--space-2))));
+  background: var(--color-accent); border-radius: var(--radius-pill);
+  transition: transform var(--motion-fade) var(--motion-ease);
+}
+
 .btn {
+  position: relative;
   min-height: var(--btn-h); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-pill);
   background: transparent; color: var(--color-text-dim); font: inherit; cursor: pointer; white-space: nowrap;
-  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-hover) var(--motion-ease);
+  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-fade) var(--motion-ease);
 }
 .btn:disabled { opacity: var(--opacity-disabled); cursor: default; }
 @media (hover: hover) {
   .btn:not(.on, :disabled):hover { background: var(--color-bg-hover); color: var(--color-text); }
 }
 .btn:not(.on, :disabled):active { background: var(--color-bg-hover); }
-.on { background: var(--color-accent); color: var(--color-bg-base); }
+.on { color: var(--color-bg-base); }
 
-@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pill, .btn { transition: none; } }
