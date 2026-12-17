@@ -39,6 +39,10 @@ export interface SelectProps<T extends Value> {
   margin?: FieldMargin;
   /** What the closed field shows; default: the chosen item's content. */
   renderValue?: (value: T) => ReactNode;
+  /** Popup height (px) before it scrolls; default theme.size.menuMaxHeight.
+   *  'none': as tall as its items, for a short fixed list. Either way it never
+   *  grows past the room left on screen (it scrolls then). */
+  menuMaxHeight?: number | 'none';
   /** Open the OS picker (plain <select>) instead of our list. */
   native?: boolean;
   id?: string;
@@ -70,7 +74,7 @@ function useIds(idProp: string | undefined, helper: boolean) {
 
 function ListboxSelect<T extends Value>({
   value, onChange, children, label, helperText, error, disabled, required, fullWidth, size = 'medium', margin = 'none',
-  renderValue, id: idProp, name, className, style, 'aria-label': ariaLabel, ref,
+  renderValue, menuMaxHeight, id: idProp, name, className, style, 'aria-label': ariaLabel, ref,
 }: SelectProps<T>) {
   const ids = useIds(idProp, !!helperText);
   const options = collectOptions<T>(children);
@@ -172,8 +176,10 @@ function ListboxSelect<T extends Value>({
           <FloatingFocusManager context={context} modal={false}>
             <div
               ref={setFloating}
-              style={floatingStyles}
-              className={s.menu}
+              style={typeof menuMaxHeight === 'number'
+                ? { ...floatingStyles, '--menu-max': `${menuMaxHeight}px` } as CSSProperties
+                : floatingStyles}
+              className={cx(s.menu, menuMaxHeight === 'none' && s.menuUncapped)}
               aria-labelledby={label ? ids.labelId : undefined}
               {...getFloatingProps()}
             >

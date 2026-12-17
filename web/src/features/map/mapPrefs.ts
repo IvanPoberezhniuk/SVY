@@ -1,5 +1,5 @@
 // Map display settings (Live FAB panel): 2D/3D view, dark/light map style,
-// plain/satellite base, label language. Kept in localStorage; both the Live
+// plain/satellite base, street names on/off, label language. Kept in localStorage; both the Live
 // and the session-viewer map follow them. Bad or blocked storage -> defaults.
 
 import { useSyncExternalStore } from 'react';
@@ -7,6 +7,8 @@ import { useSyncExternalStore } from 'react';
 export type MapView = '2d' | '3d';
 export type MapTheme = 'dark' | 'light';
 export type MapBase = 'plain' | 'satellite';
+/** Street-name labels; place names (cities, villages) and road numbers always show. */
+export type MapStreets = 'show' | 'hide';
 /** `auto` follows the browser language; `local` is each place's own name. */
 export type LangPref = 'auto' | 'local' | 'en' | 'uk' | 'de' | 'fr' | 'es' | 'pl';
 
@@ -14,6 +16,7 @@ export interface MapPrefs {
   view: MapView;
   theme: MapTheme;
   base: MapBase;
+  streets: MapStreets;
   lang: LangPref;
 }
 
@@ -28,7 +31,7 @@ export const LANG_OPTIONS: readonly { value: LangPref; label: string }[] = [
   { value: 'pl', label: 'Polski' },
 ];
 
-export const DEFAULT_PREFS: MapPrefs = { view: '2d', theme: 'dark', base: 'plain', lang: 'auto' };
+export const DEFAULT_PREFS: MapPrefs = { view: '2d', theme: 'dark', base: 'plain', streets: 'show', lang: 'auto' };
 
 const KEY = 'svy.mapPrefs';
 
@@ -48,6 +51,7 @@ export function parsePrefs(text: string | null): MapPrefs {
     view: pick(o.view, ['2d', '3d'], DEFAULT_PREFS.view),
     theme: pick(o.theme, ['dark', 'light'], DEFAULT_PREFS.theme),
     base: pick(o.base, ['plain', 'satellite'], DEFAULT_PREFS.base),
+    streets: pick(o.streets, ['show', 'hide'], DEFAULT_PREFS.streets),
     lang: pick(o.lang, LANG_OPTIONS.map((l) => l.value), DEFAULT_PREFS.lang),
   };
 }

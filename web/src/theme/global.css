@@ -35,6 +35,17 @@ summary { cursor: pointer; color: var(--color-text-dim); min-height: 32px; }
 @keyframes svy-autofill-start { from { opacity: 1; } to { opacity: 1; } }
 @keyframes svy-autofill-cancel { from { opacity: 1; } to { opacity: 1; } }
 
+/* Islands (floating controls over the map) share one look. App sets
+   data-map-light while the live map is light: a see-through dark over a
+   light map turns muddy grey with a hard edge, so they get a denser glass
+   with a stronger blur, borderless (the border stays as transparent, so
+   sizes do not change). */
+:root { --island-bg: var(--color-island); --island-border: var(--color-border); --island-blur: blur(4px); }
+[data-map-light] { --island-bg: var(--color-island-light); --island-border: transparent; --island-blur: blur(12px) saturate(1.2); }
+/* ...and its dim/muted text goes brighter (unselected tabs, table times,
+   counts): everything under data-map-light is an island (Live view only). */
+[data-map-light] { --color-text-dim: var(--color-text-dim-glass); --color-text-muted: var(--color-text-muted-glass); }
+
 /* MapLibre (maplibre-gl.css loads later, lazily: !important where its rules
    would win). */
 .maplibregl-map { background: var(--color-bg-base); font-family: var(--font-mono); }
@@ -42,8 +53,9 @@ summary { cursor: pointer; color: var(--color-text-dim); min-height: 32px; }
    round buttons, the same look as the HUD and tab bar islands and the canvas
    map's zoom group. */
 .maplibregl-ctrl-group {
-  border: 1px solid var(--color-border) !important; box-shadow: none !important;
-  border-radius: var(--radius-pill) !important; background: var(--color-drawer) !important;
+  border: 1px solid var(--island-border) !important; box-shadow: none !important;
+  border-radius: var(--radius-pill) !important; background: var(--island-bg) !important;
+  backdrop-filter: var(--island-blur);
   padding: var(--space-2) !important; display: flex !important; flex-direction: column !important; gap: var(--space-2) !important;
 }
 .maplibregl-ctrl-group button {
@@ -54,6 +66,9 @@ summary { cursor: pointer; color: var(--color-text-dim); min-height: 32px; }
 .maplibregl-ctrl-group button + button { border-top: 0 !important; }
 /* The built-in icons are dark SVG images; tint them to the text colour. */
 .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: var(--map-ctrl-icon-filter); }
+/* The compass needle keeps its stock shape but has its own colours (red
+   north, dim south): no tint. */
+.maplibregl-ctrl-group .maplibregl-ctrl-compass .maplibregl-ctrl-icon { background-image: var(--map-compass-icon) !important; filter: none; }
 @media (hover: hover) {
   .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--color-bg-hover) !important; }
 }

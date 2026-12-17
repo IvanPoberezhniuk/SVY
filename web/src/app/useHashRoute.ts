@@ -1,4 +1,4 @@
-// Hash router (#live, #sessions, #settings): works on any static host.
+// Hash router (#live, #status, #sessions, #settings): works on any static host.
 
 import { useSyncExternalStore } from 'react';
 

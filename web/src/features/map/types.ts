@@ -16,8 +16,47 @@ export interface MapBackend {
   setPrefs?(p: MapPrefs): void;
   fit(): void;
   select(bssid: string | null): void;
+  /** Element to pin above the AP `anchor` (info card or group list), or
+   *  null for none. */
+  setCard(el: HTMLElement | null, anchor: string | null): void;
   resize(): void;
   destroy(): void;
+}
+
+/** Info card bottom edge above the AP centre, px: the selected marker
+ *  (radius 9 + ring 3) plus the card's 7 px arrow and a 2 px gap. */
+export const CARD_LIFT_PX = 21;
+
+/** Margin kept between a newly opened card and the map edge, px. The top is
+ *  wider: the HUD island covers it. */
+const CARD_EDGE_PX = 12;
+const CARD_TOP_PX = 64;
+
+/** How far, px, to move the map content so a card at `card` fits in `box`:
+ *  positive x/y moves it right/down. Zero when it already fits. */
+export function cardShift(card: DOMRect, box: DOMRect): [number, number] {
+  const left = box.left + CARD_EDGE_PX - card.left;
+  const right = box.right - CARD_EDGE_PX - card.right;
+  const dx = left > 0 ? left : right < 0 ? right : 0;
+  const dy = Math.max(0, box.top + CARD_TOP_PX - card.top);
+  return [dx, dy];
+}
+
+/** Markers closer than this on screen, px, merge into one numbered group.
+ *  Groups are drawn up to 13 px in radius (16 past 100 APs), so two groups
+ *  closer than about 24 px would still overlap each other. */
+export const GROUP_RADIUS_PX = 24;
+
+/** Deepest map zoom. Groups still exist here, so APs at one spot stay one
+ *  numbered circle; clicking it lists them (onGroup). */
+export const MAX_ZOOM = 20;
+
+/** Map backend callbacks into React. */
+export interface MapEvents {
+  /** An AP marker was clicked. */
+  onPick(bssid: string): void;
+  /** A group that cannot split any further (APs at one spot) was clicked. */
+  onGroup(bssids: string[]): void;
 }
 
 export function boundsPoints(d: MapData, apPos: (ap: ApRow) => LatLon | null): LatLon[] {

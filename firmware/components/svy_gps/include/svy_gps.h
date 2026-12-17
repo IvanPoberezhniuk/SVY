@@ -80,6 +80,9 @@ typedef struct {
     /* Time anchor: unix time at uptime anchor_ms (from an active RMC). */
     bool time_valid;
     uint32_t anchor_ms;
+    /* Uptime of the last GSV/GSA (sky view), for its age. */
+    bool sky_seen;
+    uint32_t sky_ms;
     uint32_t anchor_unix_s;
     uint16_t anchor_unix_ms;
 } svy_gps_t;

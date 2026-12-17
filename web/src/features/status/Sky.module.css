@@ -1,0 +1,56 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-4); align-items: start; }
+/* md+: plot over summary in a fixed left column (wide enough for the longest
+   summary row on one line), satellite list on the right. The page is capped at
+   1200 px, so the card is never wide enough for plot | summary | list. */
+@media (min-width: 900px) { .layout { grid-template-columns: 406px minmax(0, 1fr); } }
+/* Plot + summary and the satellite list each sit in an inset card (darker than the outer card). */
+.panel { background: var(--color-bg-base); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); }
+.top { display: grid; grid-template-columns: 1fr; gap: var(--space-5); align-items: start; }
+@media (min-width: 600px) and (max-width: 899.95px) { .top { grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); } }
+.side { min-width: 0; }
+
+.plot { width: 100%; max-width: 300px; aspect-ratio: 1; display: block; margin: 0 auto; }
+.ring { fill: none; stroke: var(--color-border); stroke-width: 1; }
+.axis { fill: var(--color-text-dim); font-size: 11px; }
+.elev { fill: var(--color-text-muted); font-size: 8px; }
+.label { fill: currentColor; font-size: 8px; }
+.used { fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
+.notUsed { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.faint { opacity: .5; }
+
+.systems { border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.systems { margin-top: var(--space-3); }
+.systems th, .systems td { padding: var(--space-1) var(--space-3); text-align: right; white-space: nowrap; }
+.systems th:first-child, .systems td:first-child { text-align: left; }
+.systems th { color: var(--color-text-dim); font-weight: 400; border-bottom: 1px solid var(--color-border); }
+.legend { font-size: var(--fs-xs); }
+
+/* Satellite list: shared/ui/Table on the inset surface. */
+/* No inset padding: the header band spans the card edge to edge (clipped to its corners). */
+.scroll { max-height: 360px; padding: 0; }
+/* md+: both inset cards are as tall as the row. The plot column sets the height;
+   the list does not add to it (height 0) and scrolls inside when longer. */
+@media (min-width: 900px) {
+  .layout { align-items: stretch; }
+  .scroll { max-height: none; height: 0; min-height: 100%; }
+}
+/* C/N0 column: the value, then its bar filling the rest of the cell. */
+.barCol { width: 35%; min-width: 100px; }
+.cno { display: flex; align-items: center; gap: var(--space-4); }
+.cnoValue { flex: none; min-width: 2ch; text-align: right; }
+.cno .bar { flex: 1; }
+.bar { display: block; height: 6px; background: var(--color-bg-alt); border-radius: 3px; overflow: hidden; }
+.fill { display: block; height: 100%; background: currentColor; }
+
+/* Loading skeleton height for the whole card. 600+: header 71 + left inset
+   card (padding + border 26, plot 300, gap 10, summary 106, systems table ~60, legend ~47) + bottom 13;
+   the list beside it (md+) or under a short top row (sm) is no taller.
+   Phone: plot, summary and list stacked. */
+.cardSkeleton { --card-h: 912px; }
+@media (min-width: 600px) { .cardSkeleton { --card-h: 636px; } }
+
+.count {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

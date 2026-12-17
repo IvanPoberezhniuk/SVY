@@ -1,5 +1,5 @@
 export { Button } from './Button';
-export { Card, Col, Row, Stack } from './Card';
+export { Card, CardSkeleton, Col, Row, Stack } from './Card';
 export { Dots } from './Dots';
 export { fadeClass } from './fade';
 export { Checkbox, type CheckboxProps } from './form/Checkbox';
@@ -19,7 +19,9 @@ export type { ConfirmOptions, PromptOptions } from './modal/modal';
 export { useConfirm, usePrompt } from './modal/useModal';
 export { KeyValue, type KvItem } from './KeyValue';
 export { ProgressBar } from './ProgressBar';
+export { Skeleton, type SkeletonProps, type SkeletonShape } from './Skeleton';
 export { StatusDot } from './StatusDot';
+export { Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow } from './Table';
 export { Text } from './Text';
 export { staleClass, toneClass, type Tone } from './tone';
 export { toast } from './toast/toast';

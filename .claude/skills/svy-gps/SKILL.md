@@ -21,7 +21,7 @@ description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA pa
 
 | File | Role | Pure? |
 |---|---|---|
-| `svy_nmea.c/.h` | byte-wise parser; GGA (pos, alt, sats, hdop, quality), RMC (pos, speed, course, **date ddmmyy**) | yes |
+| `svy_nmea.c/.h` | byte-wise parser; GGA (pos, alt, sats, hdop, quality), RMC (pos, speed, course, **date ddmmyy**); GSV/GSA into `sky` (satellites in view, C/N0, used set, fix mode, PDOP/VDOP) for diagnostics | yes |
 | `svy_gps.c/.h` | status (NOT_PRESENT/NO_FIX/FIX/STALE, stale after 2 s), fix ring (64 entries ≈ 6.4 s at 10 Hz), `svy_gps_position_at()`, `svy_time_to_unix()` | yes |
 | `svy_gps_uart.c` | UART1 driver install, `gps` task, feeds the parser under a mutex, pushes a ring entry per completed epoch | ESP |
 
@@ -35,6 +35,13 @@ description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA pa
   with `POS_VALID` but not `POS_INTERP`. Older than that → no valid position.
 - **Unix time:** from RMC date + GGA/RMC hhmmss via days-from-civil. It is valid only after
   an RMC with status A and a date. GPS time is UTC; the NMEA output already applies leap seconds.
+
+- **Sky view (2026-12-17):** GSV is parsed by hand (variable field count, NMEA 4.10
+  signal ID last); message 1 of a (talker, signal) group replaces that group, an
+  `in_view = 0` GSV empties it. A run of consecutive GSA (one per system, system
+  ID in field 18, else talker or PRN range) replaces the used set. Up to 64
+  satellites (`dropped` counts more). Exposed as `GET /api/gps/sky`
+  (`svy_gps_get_sky()`), shown in the web Status view; never recorded.
 
 ## Failure behavior
 

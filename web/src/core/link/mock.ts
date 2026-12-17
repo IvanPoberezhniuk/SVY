@@ -4,7 +4,7 @@
 // Tests/vectors/v1_owner.svykey, passphrase "svy-test-passphrase").
 
 import type { ApRow } from '../survey/aggregate';
-import type { Status } from '../api';
+import type { GpsSkyRaw, Status } from '../api';
 import type { Device, DeviceEvents, Reply } from './device';
 import { jsonReply } from './device';
 import sessionUrl from '../../../../Tests/vectors/v1_session.svy?url';
@@ -74,7 +74,8 @@ class MockDevice implements Device {
     return {
       fw: '0.1.0-mock', uptime_ms: Date.now() - this.t0, heap_free: 81234, psram_free: 7012345,
       gps: { status: 'fix', has_position: true, lat: la, lon: lo, alt_m: 120.5, sats: 11, hdop: 0.8, speed_kmh: 41.5,
-        course_deg: 84.4, utc: new Date().toISOString().slice(0, 19) + 'Z', time_valid: true, sentences: Math.floor(t * 20), errors: 0, overflows: 0 },
+        course_deg: 84.4, utc: new Date().toISOString().slice(0, 19) + 'Z', time_valid: true, sentences: Math.floor(t * 20), errors: Math.floor(t / 3), overflows: 0,
+        err: { binary: Math.floor(t / 3), long: 0, checksum: 0, format: 0 }, last_bad: '' },
       scan: { run: this.scanRun, mode: this.cfg.scan_mode as 'passive', channel: 1 + (Math.floor(t * 8) % 13), sweeps: Math.floor(t / 2),
         obs: this.seq, last_sweep_ms: 1980, errors: 0, overflow: 0 },
       survey: { aps: this.aps.size, seq: this.seq, capacity: 12288, dropped: 0, full: false },
@@ -86,6 +87,23 @@ class MockDevice implements Device {
     };
   }
 
+  /** A fake sky: 18 satellites drifting slowly; 11 used (matches status.gps.sats). */
+  private sky(): GpsSkyRaw {
+    const t = (Date.now() - this.t0) / 1000;
+    const list: [number, number, number][] = [
+      [1, 3, 1], [1, 8, 1], [1, 14, 1], [1, 22, 1], [1, 27, 1], [1, 31, 1], [1, 46, 1],
+      [3, 5, 7], [3, 12, 7], [3, 26, 7], [4, 19, 1], [4, 30, 1], [4, 42, 1],
+      [2, 66, 1], [2, 75, 1], [2, 81, 1], [5, 2, 1], [3, 33, 7],
+    ];
+    const sats = list.map(([sys, prn, sig], i): GpsSkyRaw['sats'][number] => {
+      const el = Math.round(8 + ((i * 37 + t / 20) % 80));
+      const az = Math.round((i * 61 + t / 4) % 360);
+      const cno = i % 6 === 5 ? 0 : Math.round(18 + el / 3 + 3 * Math.sin(t / 3 + i));
+      return [sys, prn, sig, el, az, cno, i < 11 && cno > 0 ? 1 : 0];
+    });
+    return { seen: true, age_ms: 40, fix_mode: 3, pdop: 1.4, hdop: 0.8, vdop: 1.1, dropped: 0, sats };
+  }
+
   async request(method: string, path: string, body?: unknown): Promise<Reply> {
     await new Promise((r) => setTimeout(r, 30));
     const url = new URL(path, 'http://x');
@@ -93,6 +111,7 @@ class MockDevice implements Device {
     const b = (body ?? {}) as Record<string, unknown>;
     if (p === '/ping') return jsonReply(200, { ok: true });
     if (p === '/api/status') return jsonReply(200, this.status());
+    if (p === '/api/gps/sky') return jsonReply(200, this.sky());
     if (p === '/api/live/aps') {
       const since = Number(url.searchParams.get('since') ?? 0);
       const list = [...this.aps.values()].filter((a) => a.seq > since).sort((x, y) => x.seq - y.seq);

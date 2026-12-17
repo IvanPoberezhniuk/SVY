@@ -3,7 +3,7 @@
 
 import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
-import { Icon, ProgressBar, Stack, staleClass, toneClass, useConfirm } from '@/shared/ui';
+import { Icon, ProgressBar, Skeleton, Stack, staleClass, toneClass, useConfirm } from '@/shared/ui';
 
 import { gpsView, isOffline, linkView, recView, storagePct } from './hudModel';
 import s from './Hud.module.css';
@@ -19,8 +19,14 @@ export function Hud() {
     if (await confirm({ title: 'Disconnect', message: `Disconnect from ${name}?`, confirmLabel: 'Disconnect' })) void store.disconnect();
   };
 
+  // Until the ESP32 is connected and has sent a status, a skeleton covers the
+  // island. The cells stay mounted underneath (visibility: hidden), so the bar
+  // keeps its size and nothing remounts when the first status arrives.
+  const waiting = isOffline(link) || status === null;
+
   return (
-    <header className={cx(s.hud, isOffline(link) && s.offline)}>
+    <header className={cx(s.hud, waiting && s.waiting)} aria-busy={waiting}>
+      {waiting && <Skeleton shape="rounded" className={s.skeleton} />}
       <div className={s.status}>
         {status === null ? <EmptyCells /> : <HudCells status={status} />}
       </div>
@@ -39,20 +45,20 @@ function EmptyCells() {
   const muted = toneClass('muted');
   return (
     <>
-      <div className={s.cell}>
+      <a href="#status" className={cx(s.cell, s.cellLink)} title="GPS and connection details">
         <span className={cx(s.icon, muted)}><Icon name="gps" /></span>
         <Stack className={s.gpsText}>
           <span className={cx(s.v, muted)}>GPS —</span>
           <span className={s.sub}>no device</span>
         </Stack>
-      </div>
-      <div className={s.cell}>
+      </a>
+      <a href="#live" className={cx(s.cell, s.cellLink)} title="Map and list of access points">
         <span className={cx(s.icon, muted)}><Icon name="radarOff" /></span>
         <Stack className={s.scanText}>
           <span className={cx(s.v, muted)}>SCAN —</span>
           <span className={s.sub}>— APs</span>
         </Stack>
-      </div>
+      </a>
       <div className={s.cell}>
         <Stack className={s.recText}>
           <span className={cx(s.v, muted)}>REC —</span>
@@ -77,20 +83,20 @@ function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>
   const survey = status.survey;
   return (
     <>
-      <div className={s.cell}>
+      <a href="#status" className={cx(s.cell, s.cellLink)} title="GPS, satellites and connection details">
         <span className={cx(s.icon, toneClass(gps.tone))}><Icon name="gps" /></span>
         <Stack className={s.gpsText}>
           <span className={cx(s.v, toneClass(gps.tone))}>{gps.main}</span>
           <span className={cx(s.sub, gps.stale && staleClass)}>{gps.sub}</span>
         </Stack>
-      </div>
-      <div className={s.cell}>
+      </a>
+      <a href="#live" className={cx(s.cell, s.cellLink)} title="Map and list of access points">
         <span className={cx(s.icon, toneClass(scan.run ? 'ok' : 'muted'), scan.run && s.pulse)}><Icon name={scan.run ? 'radar' : 'radarOff'} /></span>
         <Stack className={s.scanText}>
           <span className={cx(s.v, toneClass(scan.run ? 'ok' : 'muted'))}>{scan.run ? 'SCANNING' : 'SCAN OFF'}</span>
           <span className={cx(s.sub, survey.full && toneClass('caution'))}>{`${survey.aps} APs${survey.full ? ' FULL' : ''}`}</span>
         </Stack>
-      </div>
+      </a>
       <div className={s.cell}>
         <Stack className={s.recText}>
           <span className={cx(s.v, toneClass(rec.tone))}>{rec.main}</span>

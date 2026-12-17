@@ -16,6 +16,10 @@ export interface Status {
     status: GpsStatus; has_position: boolean; lat: number; lon: number; alt_m: number;
     sats: number; hdop: number | null; speed_kmh: number; course_deg: number;
     utc: string | null; time_valid: boolean; sentences: number; errors: number; overflows: number;
+    /** Rejected lines by reason (firmware 2026-12-17+; absent before and over BLE). */
+    err?: { binary: number; long: number; checksum: number; format: number };
+    /** Start of the last sentence whose fields were rejected (err.format). */
+    last_bad?: string;
   };
   scan: {
     run: boolean; mode: 'passive' | 'active'; channel: number; sweeps: number; obs: number;
@@ -28,6 +32,19 @@ export interface Status {
   ble: { on: boolean; connected: boolean };
   /** Set when the status came over BLE: only the 20-byte subset is real. */
   partial?: boolean;
+}
+
+/** GET /api/gps/sky (USB only). Each satellite is
+ *  [system, prn, signal, elevation|null, azimuth|null, cno_dbhz, used 0|1]; see core/gnss.ts. */
+export interface GpsSkyRaw {
+  seen: boolean;
+  age_ms: number | null;
+  fix_mode: number;
+  pdop: number | null;
+  hdop: number | null;
+  vdop: number | null;
+  dropped: number;
+  sats: [number, number, number, number | null, number | null, number, number][];
 }
 
 export interface LiveApsPage { seq: number; next: number; more: boolean; aps: (ApRow & { seq: number })[] }
@@ -84,6 +101,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   status: () => call<Status>('GET', '/api/status'),
+  gpsSky: () => call<GpsSkyRaw>('GET', '/api/gps/sky'),
   liveAps: (since: number, limit = 200) => call<LiveApsPage>('GET', `/api/live/aps?since=${since}&limit=${limit}`),
   liveTrack: (since: number) => call<TrackPage>('GET', `/api/live/track?since=${since}`),
   sessions: () => call<{ sessions: SessionInfo[] }>('GET', '/api/sessions'),

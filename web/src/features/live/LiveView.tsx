@@ -182,7 +182,7 @@ export function LiveView() {
       <section
         ref={drawer}
         style={panelInsets}
-        className={cx(s.drawer, drawerOpen && s.open, moving && s.moving)}
+        className={cx(s.drawer, drawerOpen && s.drawerOpen, moving && s.moving)}
         onTransitionEnd={(e) => { if (e.target === e.currentTarget) setMoving(false); }}
       >
         <div className={s.drawerTop}>
@@ -191,11 +191,15 @@ export function LiveView() {
             <span>Access points</span>
           </button>
           <Text tone="muted" className={s.count}>{count}</Text>
-          <Button iconOnly variant="danger" aria-label="clear AP table" title="clear AP table" onClick={() => void clearTable()}>
-            <Icon name="trash" />
+          {/* Same toggle as the title; out of the tab order (the title has it). */}
+          <Button iconOnly tabIndex={-1} aria-hidden="true" onClick={() => openDrawer(!drawerOpen)}>
+            <Icon name="chevronDown" className={cx(s.chevron, !drawerOpen && s.chevronUp)} />
           </Button>
         </div>
         <ApTable className={s.table} rows={data.aps} selected={selected} onPick={setSelected} onCount={setCount} />
+        <Button iconOnly variant="danger" className={s.clear} aria-label="clear AP table" title="clear AP table" onClick={() => void clearTable()}>
+          <Icon name="trash" />
+        </Button>
       </section>
     </div>
   );

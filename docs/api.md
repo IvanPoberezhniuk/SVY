@@ -14,6 +14,7 @@ return `{"error":"<code>","detail":"..."}` with a 4xx/5xx status.
 |---|---|---|
 | GET | `/ping` | `{"ok":true}`; keeps the USB host attached |
 | GET | `/api/status` | device, GPS, scan, survey, recorder, storage status |
+| GET | `/api/gps/sky` | satellites in view, their signal and whether the fix uses them (diagnostics) |
 | GET | `/api/live/aps?since=<seq>&limit=<n>` | AP table entries changed after `seq` |
 | GET | `/api/live/track?since=<seq>` | 1 Hz track points of the live session |
 | GET | `/api/sessions` | list sealed session files |
@@ -38,7 +39,8 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
   "gps": { "status": "fix", "lat": 50.4501233, "lon": 30.5234567, "alt_m": 179.0,
            "sats": 11, "hdop": 0.8, "speed_kmh": 41.5, "course_deg": 84.4,
            "utc": "2026-12-16T10:12:33Z", "time_valid": true,
-           "sentences": 1234, "errors": 0 },
+           "sentences": 1234, "errors": 12, "overflows": 0,
+           "err": { "binary": 12, "long": 0, "checksum": 0, "format": 0 }, "last_bad": "" },
   "scan": { "run": true, "mode": "passive", "channel": 6, "sweeps": 42,
             "obs": 1890, "last_sweep_ms": 1980, "errors": 0 },
   "survey": { "aps": 312, "seq": 5521, "capacity": 8192, "full": false },
@@ -52,8 +54,33 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 
 - `gps.status`: `not_present` | `no_fix` | `fix` | `stale`. Outside `fix`, the position is the last known one,
   and the UI greys it out.
+- `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: normally
+  UBX binary interleaved with NMEA, expected), too long (`long`), bad or missing `*hh` (`checksum`),
+  or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
 - `rec.state`: `off` | `recording` | `no_key` (no owner key, so nothing is
   written) | `no_time` (waiting for the first GPS time, max 60 s, then it records anyway) | `full` | `error`.
+
+## `GET /api/gps/sky`
+
+Satellites the GPS module reports in its GSV (in view, signal) and GSA
+(used in the fix, DOPs) sentences. Diagnostics only: never recorded. The web
+Status view polls it once a second while it is open. About 1.6 KB for 64
+satellites, the most the firmware keeps (`dropped` counts the rest).
+
+```json
+{ "seen": true, "age_ms": 80, "fix_mode": 3, "pdop": 1.94, "hdop": 1.02, "vdop": 1.65, "dropped": 0,
+  "sats": [[1, 22, 1, 42, 67, 42, 1], [3, 5, 7, 40, 120, 31, 1], [2, 65, 1, null, null, 0, 0]] }
+```
+
+- `seen`: any GSV/GSA since boot. `false` with NMEA arriving = the module has them switched off.
+- `age_ms`: since the last GSV/GSA (`null` if never).
+- `fix_mode`: GSA mode, 0 unknown, 1 no fix, 2 = 2D, 3 = 3D. DOPs are `null` when unknown; 99.99 = no fix.
+- `sats[]`: `[system, prn, signal, elevation, azimuth, cno, used]`.
+  - `system`: NMEA 4.10 ID from the GSV talker: 1 GPS (PRN 33..64 = SBAS), 2 GLONASS, 3 Galileo, 4 BeiDou, 5 QZSS, 6 NavIC.
+  - `signal`: NMEA 4.10 signal ID (e.g. GPS 1 = L1 C/A, Galileo 7 = E1), 0 if the module does not send it.
+  - `elevation` (deg, -90..90) and `azimuth` (deg, 0..359): `null` when the field is empty.
+  - `cno`: signal, dB-Hz; 0 = in view from the almanac but not tracked.
+  - `used`: 1 if the last GSA run lists the PRN for that system.
 
 ## `GET /api/live/aps`
 

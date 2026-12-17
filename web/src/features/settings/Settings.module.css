@@ -1,35 +1,20 @@
-.view { position: absolute; inset: 0; overflow-y: auto; padding: var(--inset-top) 0 var(--inset-bottom); }
+.view { position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--inset-top) 0 var(--inset-bottom); }
 .chans {
-  display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, max-content);
+  /* Two equal columns as wide as the widest chip ("Channel 13"), so every chip is the same size. */
+  display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, 1fr); width: max-content;
   grid-template-rows: repeat(var(--chan-rows), auto); gap: var(--space-3) var(--space-5);
 }
-/* Same width for every channel: room for two digits, right-aligned (mono font, so 2ch). */
-.chanNum { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
-.log {
-  max-height: 280px; overflow: auto; margin: 0; font-size: var(--fs-xs); line-height: 1.35;
-  white-space: pre-wrap; word-break: break-all; color: var(--color-text-dim);
-}
+/* Label fills the chip and sits at its right edge; tabular digits keep the numbers aligned. */
+.chan > :last-child { flex: 1; padding-left: var(--space-3); text-align: right; font-variant-numeric: tabular-nums; }
 .page { max-width: var(--size-content); margin: 0 auto; }
 
-/* md: owner key and device info stacked on the left, the (tall) payload
-   config on the right, so neither column leaves a hole; log full width.
-   xl: three columns. */
+/* md: owner key on the left, the (tall) payload config on the right. */
 .key { grid-area: key; }
 .config { grid-area: config; }
-.device { grid-area: device; }
-.logArea { grid-area: log; }
 
 @media (min-width: 900px) {
   .page {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr auto;
-    grid-template-areas: "key config" "device config" "log log"; align-items: start;
-  }
-  .log { max-height: 360px; }
-}
-
-@media (min-width: 1536px) {
-  .page {
-    max-width: var(--size-content-wide); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto;
-    grid-template-areas: "key config device" "log log log";
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "key config"; align-items: start;
   }
 }

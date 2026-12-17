@@ -1,0 +1,41 @@
+.view { position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--inset-top) 0 var(--inset-bottom); }
+.page { max-width: var(--size-content); margin: 0 auto; }
+
+.conn { grid-area: conn; }
+.gps { grid-area: gps; }
+.skyArea { grid-area: sky; }
+.eventsArea { grid-area: events; }
+.logArea { grid-area: log; }
+
+.filter { margin-top: var(--space-4); }
+.actions { display: flex; gap: var(--space-3); }
+
+.log {
+  max-height: 280px; overflow: auto; scrollbar-gutter: stable; margin: var(--space-4) 0 0; font-size: var(--fs-xs); line-height: 1.35;
+  white-space: pre-wrap; word-break: break-all; color: var(--color-text-dim);
+}
+
+.events {
+  list-style: none; margin: var(--space-4) 0 0; padding: 0; max-height: 280px; overflow: auto; scrollbar-gutter: stable;
+  font-size: var(--fs-xs); line-height: 1.5;
+}
+.events li { display: flex; gap: var(--space-4); }
+.time { color: var(--color-text-muted); font-variant-numeric: tabular-nums; flex: none; }
+
+@media (min-width: 900px) {
+  .page {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+    grid-template-areas: "conn gps" "sky sky" "events log";
+  }
+  /* Connection and GPS side by side: same height, and at least the GPS card's
+     usual height (CARD_H.gps), so neither the row nor its skeletons jump as
+     rows come and go. The card (or its skeleton) fills the grid cell. */
+  .conn, .gps { align-self: stretch; display: flex; flex-direction: column; }
+  .conn > *, .gps > * { flex: 1 0 auto; min-height: 411px; }
+  /* Events and device log: one fixed height; the lists fill the card and
+     scroll inside it, so new lines never move the page. */
+  .eventsArea > *, .logArea > * { height: 480px; display: flex; flex-direction: column; }
+  .eventsArea .events, .logArea .log { flex: 1 1 0; min-height: 0; max-height: none; }
+}
+/* Satellites: at least its usual height (= its skeleton, Sky.module.css). */
+@media (min-width: 600px) { .skyArea > * { min-height: 610px; } }

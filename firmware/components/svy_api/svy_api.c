@@ -257,9 +257,17 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
     } else {
         svy_json_raw(j, ",\"utc\":null,\"time_valid\":false");
     }
-    svy_json_printf(j, ",\"sentences\":%lu,\"errors\":%lu,\"overflows\":%lu},",
+    svy_json_printf(j, ",\"sentences\":%lu,\"errors\":%lu,\"overflows\":%lu,"
+                       "\"err\":{\"binary\":%lu,\"long\":%lu,\"checksum\":%lu,\"format\":%lu},\"last_bad\":\"",
                     (unsigned long)g->sentences, (unsigned long)g->errors,
-                    (unsigned long)g->uart_overflows);
+                    (unsigned long)g->uart_overflows, (unsigned long)g->err_binary,
+                    (unsigned long)g->err_long, (unsigned long)g->err_checksum,
+                    (unsigned long)g->err_format);
+    /* last_bad is printable ASCII from the parser; drop JSON specials anyway. */
+    for (const char *c = g->last_bad; c < g->last_bad + sizeof(g->last_bad) && *c != '\0'; ++c) {
+        if (*c != '"' && *c != '\\') svy_json_printf(j, "%c", *c);
+    }
+    svy_json_raw(j, "\"},");
 
     const svy_scanner_stats_t *s = &st->scan;
     svy_json_printf(j, "\"scan\":{\"run\":%s,\"mode\":\"%s\",\"channel\":%u,\"sweeps\":%lu,\"obs\":%lu,"
@@ -300,6 +308,41 @@ static void h_status(svy_api_out_t *out)
     svy_json_t j;
     svy_json_init(&j, s_out, sizeof(s_out));
     svy_api_status_json(&st, &j);
+    send_json(out, &j);
+}
+
+static void json_dop(svy_json_t *j, const char *key, uint16_t centi)
+{
+    svy_json_printf(j, ",\"%s\":", key);
+    if (centi == 0xFFFFu) svy_json_raw(j, "null"); else svy_json_fixed(j, centi, 2u);
+}
+
+/* GET /api/gps/sky: satellites in view, for the Status view (docs/api.md).
+ * 64 satellites x ~24 B = ~1.6 KB, inside s_out. */
+static void h_gps_sky(svy_api_out_t *out)
+{
+    static svy_gps_sky_t sky;  /* ~600 B: keep it off the link task stack */
+    svy_gps_get_sky(svy_uptime_ms(), &sky);
+    svy_json_t j;
+    svy_json_init(&j, s_out, sizeof(s_out));
+    svy_json_printf(&j, "{\"seen\":%s,\"age_ms\":", sky.seen ? "true" : "false");
+    if (sky.seen) svy_json_printf(&j, "%lu", (unsigned long)sky.age_ms); else svy_json_raw(&j, "null");
+    svy_json_printf(&j, ",\"fix_mode\":%u", (unsigned)sky.fix_mode);
+    json_dop(&j, "pdop", sky.pdop_centi);
+    json_dop(&j, "hdop", sky.hdop_centi);
+    json_dop(&j, "vdop", sky.vdop_centi);
+    svy_json_printf(&j, ",\"dropped\":%lu,\"sats\":[", (unsigned long)sky.dropped);
+    for (uint8_t i = 0u; i < sky.count; ++i) {
+        const svy_nmea_sat_t *s = &sky.sats[i];
+        svy_json_printf(&j, "%s[%u,%u,%u,", i > 0u ? "," : "", (unsigned)s->system, (unsigned)s->prn,
+                        (unsigned)s->signal_id);
+        if (s->elevation_deg == SVY_SAT_NO_ELEVATION) svy_json_raw(&j, "null,");
+        else svy_json_printf(&j, "%d,", (int)s->elevation_deg);
+        if (s->azimuth_deg == SVY_SAT_NO_AZIMUTH) svy_json_raw(&j, "null,");
+        else svy_json_printf(&j, "%u,", (unsigned)s->azimuth_deg);
+        svy_json_printf(&j, "%u,%u]", (unsigned)s->cno_dbhz, (sky.used_mask >> i) & 1ULL ? 1u : 0u);
+    }
+    svy_json_raw(&j, "]}");
     send_json(out, &j);
 }
 
@@ -595,6 +638,8 @@ void svy_api_handle(const char *req, size_t len, svy_api_out_t *out)
         send_ok(out);
     } else if (get && strcmp(p, "/api/status") == 0) {
         h_status(out);
+    } else if (get && strcmp(p, "/api/gps/sky") == 0) {
+        h_gps_sky(out);
     } else if (get && strcmp(p, "/api/live/aps") == 0) {
         h_live_aps(&r, out);
     } else if (get && strcmp(p, "/api/live/track") == 0) {

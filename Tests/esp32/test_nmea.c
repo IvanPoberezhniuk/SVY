@@ -109,6 +109,9 @@ static void test_errors_and_resync(void)
     svy_nmea_push_byte(&p, '$');
     for (int i = 0; i < 200; ++i) svy_nmea_push_byte(&p, 'A');
     assert(p.error_count >= 4u);
+    /* Each rejection is counted by its reason. */
+    assert(p.err_checksum == 2u && p.err_binary == 1u && p.err_long == 1u && p.err_format == 0u);
+    assert(p.error_count == 4u);
 
     /* Bad hemisphere / out-of-range minutes rejected as no fix. */
     assert(feed_str(&p, sentence("GNGGA,120000.00,5060.00000,N,03000.00000,E,1,07,1.2,150.0,M,0,M,,"))
@@ -117,7 +120,7 @@ static void test_errors_and_resync(void)
     assert(p.fix.latitude_e7 == 500000000);
 
     /* Other sentence types are valid but unused. */
-    assert(feed_str(&p, sentence("GPGSV,3,1,11,01,40,083,46")) == SVY_NMEA_OTHER);
+    assert(feed_str(&p, sentence("GNVTG,,T,,M,0.0,N,0.0,K,N")) == SVY_NMEA_OTHER);
 }
 
 static void test_time_and_date(void)
@@ -150,6 +153,111 @@ static void test_time_and_date(void)
     assert(p.fix.utc_hhmmss == 101112u && p.fix.utc_ms == 250u);
 }
 
+static const svy_nmea_sat_t *find_sat(const svy_nmea_sky_t *sky, uint8_t system, uint16_t prn)
+{
+    for (uint8_t i = 0u; i < sky->count; ++i) {
+        if (sky->sats[i].system == system && sky->sats[i].prn == prn) return &sky->sats[i];
+    }
+    return NULL;
+}
+
+static void test_gsv(void)
+{
+    svy_nmea_parser_t p;
+    svy_nmea_init(&p);
+    /* minmea reference: 3 messages, 11 satellites, last one half empty. */
+    assert(feed_str(&p, "$GPGSV,3,1,11,03,03,111,00,04,15,270,00,06,01,010,00,13,06,292,00*74\r\n")
+           == SVY_NMEA_GSV);
+    assert(p.sky.count == 4u);
+    feed_str(&p, sentence("GPGSV,3,2,11,14,25,170,00,16,57,208,39,18,67,296,40,19,40,246,00"));
+    assert(feed_str(&p, "$GPGSV,3,3,11,22,42,067,42,24,14,311,43,27,05,244,00,,,,*4D\r\n") == SVY_NMEA_GSV);
+    assert(p.sky.count == 11u);
+    const svy_nmea_sat_t *s = find_sat(&p.sky, SVY_GNSS_GPS, 22u);
+    assert(s != NULL && s->elevation_deg == 42 && s->azimuth_deg == 67u && s->cno_dbhz == 42u);
+    s = find_sat(&p.sky, SVY_GNSS_GPS, 3u);
+    assert(s != NULL && s->cno_dbhz == 0u);       /* 00 = not tracked */
+
+    /* NMEA 4.10+: signal ID last, empty C/N0, decimal C/N0, other talkers. */
+    assert(feed_str(&p, sentence("GLGSV,1,1,02,65,30,045,,66,10,,31.5,1")) == SVY_NMEA_GSV);
+    s = find_sat(&p.sky, SVY_GNSS_GLONASS, 65u);
+    assert(s != NULL && s->cno_dbhz == 0u && s->signal_id == 1u);
+    s = find_sat(&p.sky, SVY_GNSS_GLONASS, 66u);
+    assert(s != NULL && s->azimuth_deg == SVY_SAT_NO_AZIMUTH && s->cno_dbhz == 31u);
+    feed_str(&p, sentence("GAGSV,1,1,01,05,,,22,7"));
+    s = find_sat(&p.sky, SVY_GNSS_GALILEO, 5u);
+    assert(s != NULL && s->elevation_deg == SVY_SAT_NO_ELEVATION && s->cno_dbhz == 22u && s->signal_id == 7u);
+    assert(p.sky.count == 14u);
+
+    /* A new first message replaces only its own group; none in view empties it. */
+    feed_str(&p, sentence("GPGSV,1,1,01,10,50,100,35"));
+    assert(p.sky.count == 4u && find_sat(&p.sky, SVY_GNSS_GPS, 22u) == NULL);
+    feed_str(&p, sentence("GLGSV,1,1,00,1"));
+    assert(p.sky.count == 2u && find_sat(&p.sky, SVY_GNSS_GLONASS, 65u) == NULL);
+
+    /* Message 1 lost: message 2 of the next cycle updates, never duplicates. */
+    feed_str(&p, sentence("GPGSV,2,1,05,10,50,100,35,11,40,200,30,12,30,300,25,13,20,040,20,1"));
+    feed_str(&p, sentence("GPGSV,2,2,05,14,10,010,15,1"));
+    assert(p.sky.count == 7u);
+    feed_str(&p, sentence("GPGSV,2,2,05,14,12,012,18,1"));    /* next cycle, no message 1 */
+    assert(p.sky.count == 7u);
+    s = find_sat(&p.sky, SVY_GNSS_GPS, 14u);
+    assert(s != NULL && s->elevation_deg == 12 && s->cno_dbhz == 18u);
+    feed_str(&p, sentence("GPGSV,1,1,00,1"));                    /* group empty again */
+    assert(p.sky.count == 2u);
+
+    /* Malformed counts are errors and change nothing. */
+    const uint32_t errors = p.error_count;
+    assert(feed_str(&p, sentence("GPGSV,1,2,01,10,50,100,35")) == SVY_NMEA_ERROR);
+    assert(feed_str(&p, sentence("GPGSV,1,1,01,10,50")) == SVY_NMEA_ERROR);
+    assert(p.error_count == errors + 2u && p.sky.count == 2u);
+    assert(p.err_format == 2u && strcmp(p.last_bad, "GPGSV,1,1,01,10,50") == 0);
+}
+
+static void test_gsv_overflow(void)
+{
+    svy_nmea_parser_t p;
+    svy_nmea_init(&p);
+    char body[128];
+    /* 20 messages x 4 = 80 satellites > SVY_NMEA_SKY_MAX. */
+    for (int m = 1; m <= 20; ++m) {
+        snprintf(body, sizeof(body), "GBGSV,20,%d,80,%d,10,010,20,%d,10,010,20,%d,10,010,20,%d,10,010,20,1",
+                 m, m * 4, m * 4 + 1, m * 4 + 2, m * 4 + 3);
+        assert(feed_str(&p, sentence(body)) == SVY_NMEA_GSV);
+    }
+    assert(p.sky.count == SVY_NMEA_SKY_MAX && p.sky.dropped == 80u - SVY_NMEA_SKY_MAX);
+}
+
+static void test_gsa(void)
+{
+    svy_nmea_parser_t p;
+    svy_nmea_init(&p);
+    assert(p.sky.fix_mode == 0u && p.sky.pdop_centi == 0xFFFFu);
+
+    /* u-blox NMEA 4.11: one GSA per constellation with the system ID. */
+    assert(feed_str(&p, sentence("GNGSA,A,3,10,16,18,,,,,,,,,,1.94,1.02,1.65,1")) == SVY_NMEA_GSA);
+    feed_str(&p, sentence("GNGSA,A,3,05,,,,,,,,,,,,1.94,1.02,1.65,3"));
+    assert(p.sky.fix_mode == 3u && p.sky.pdop_centi == 194u && p.sky.vdop_centi == 165u);
+    assert(p.sky.used_count == 4u);
+    assert(svy_nmea_sat_used(&p.sky, SVY_GNSS_GPS, 16u));
+    assert(svy_nmea_sat_used(&p.sky, SVY_GNSS_GALILEO, 5u));
+    assert(!svy_nmea_sat_used(&p.sky, SVY_GNSS_GPS, 5u));
+
+    /* Another sentence in between: the next GSA run starts a new set. */
+    feed_str(&p, sentence("GNGGA,101112.00,5000.00000,N,03000.00000,E,1,07,1.2,150.0,M,0,M,,"));
+    feed_str(&p, sentence("GNGSA,A,1,,,,,,,,,,,,,99.99,99.99,99.99,1"));
+    assert(p.sky.used_count == 0u && p.sky.fix_mode == 1u && p.sky.pdop_centi == 9999u);
+
+    /* Old NMEA: no system field; GN PRNs 65..96 are GLONASS, GP talker is GPS. */
+    feed_str(&p, sentence("GPGGA,1,,,,,0,00,,,M,,M,,"));
+    feed_str(&p, sentence("GNGSA,A,2,07,70,,,,,,,,,,,2.5,2.0,1.5"));
+    assert(p.sky.fix_mode == 2u && p.sky.pdop_centi == 250u);
+    assert(svy_nmea_sat_used(&p.sky, SVY_GNSS_GPS, 7u));
+    assert(svy_nmea_sat_used(&p.sky, SVY_GNSS_GLONASS, 70u));
+
+    assert(feed_str(&p, sentence("GNGSA,A,7,,,,,,,,,,,,,1,1,1")) == SVY_NMEA_ERROR);
+    assert(feed_str(&p, sentence("GNGSA,A,3,01")) == SVY_NMEA_ERROR);
+}
+
 int main(void)
 {
     test_reference_sentences();
@@ -157,6 +265,9 @@ int main(void)
     test_no_fix_keeps_last_position();
     test_errors_and_resync();
     test_time_and_date();
+    test_gsv();
+    test_gsv_overflow();
+    test_gsa();
     puts("all NMEA tests passed");
     return 0;
 }

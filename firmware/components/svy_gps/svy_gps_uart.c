@@ -21,6 +21,8 @@ static const char *TAG = "gps";
 #define GPS_TASK_STACK  4096
 #define GPS_TASK_PRIO   6
 
+_Static_assert(SVY_NMEA_SKY_MAX <= 64u, "svy_gps_sky_t.used_mask has 64 bits");
+
 static svy_gps_t s_gps;
 static SemaphoreHandle_t s_lock;
 static QueueHandle_t s_events;
@@ -120,7 +122,38 @@ void svy_gps_get_snapshot(uint32_t now_ms, svy_gps_snapshot_t *out)
     out->time_valid = svy_gps_unix_at(&s_gps, now_ms, &out->unix_s, &out->unix_ms);
     out->sentences = s_gps.parser.sentence_count;
     out->errors = s_gps.parser.error_count;
+    out->err_binary = s_gps.parser.err_binary;
+    out->err_long = s_gps.parser.err_long;
+    out->err_checksum = s_gps.parser.err_checksum;
+    out->err_format = s_gps.parser.err_format;
+    memcpy(out->last_bad, s_gps.parser.last_bad, sizeof(out->last_bad));
     out->uart_overflows = s_overflows;
+    xSemaphoreGive(s_lock);
+}
+
+void svy_gps_get_sky(uint32_t now_ms, svy_gps_sky_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->pdop_centi = out->hdop_centi = out->vdop_centi = 0xFFFFu;
+    if (s_lock == NULL) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const svy_nmea_sky_t *sky = &s_gps.parser.sky;
+    out->seen = s_gps.sky_seen;
+    out->age_ms = s_gps.sky_seen ? (uint32_t)(now_ms - s_gps.sky_ms) : 0u;
+    out->fix_mode = sky->fix_mode;
+    out->pdop_centi = sky->pdop_centi;
+    out->hdop_centi = s_gps.parser.fix.hdop_centi;
+    out->vdop_centi = sky->vdop_centi;
+    out->count = sky->count;
+    out->dropped = sky->dropped;
+    memcpy(out->sats, sky->sats, sizeof(sky->sats[0]) * sky->count);
+    for (uint8_t i = 0u; i < sky->count; ++i) {
+        if (svy_nmea_sat_used(sky, sky->sats[i].system, sky->sats[i].prn)) {
+            out->used_mask |= 1ULL << i;
+        }
+    }
     xSemaphoreGive(s_lock);
 }
 

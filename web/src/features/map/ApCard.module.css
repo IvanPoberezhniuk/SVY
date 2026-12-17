@@ -1,0 +1,47 @@
+/* Denser than the other islands (drawer glass): the card holds several lines
+   of text and must read over any map, light or satellite. */
+.card {
+  position: relative; width: max-content; min-width: 200px; max-width: 260px;
+  padding: var(--space-5) var(--space-6) var(--space-6); border-radius: var(--radius-md);
+  background: var(--color-drawer); backdrop-filter: var(--island-blur); border: 1px solid var(--color-border);
+  font: var(--fs-base)/1.4 var(--font-mono); color: var(--color-text);
+  cursor: default; user-select: text;
+}
+.head {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: 1px solid var(--color-border);
+}
+.ssid, .hidden { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-lg); }
+.ssid { color: var(--color-accent); }
+.hidden { color: var(--color-text-dim-glass); font-style: italic; }
+.close {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: var(--radius-round); background: transparent; color: var(--color-text-dim-glass); cursor: pointer;
+}
+.close:hover { background: var(--color-bg-hover); color: var(--color-text); }
+.close svg { width: 16px; height: 16px; }
+
+/* Label column on the left, values on the right, one fact per line. */
+.list { display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-6); row-gap: var(--space-2); margin: 0; }
+.list dt { font-size: var(--fs-sm); color: var(--color-text-dim-glass); align-self: center; }
+.list dd { margin: 0; text-align: right; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); }
+.dot { flex: none; width: 10px; height: 10px; border-radius: var(--radius-round); }
+
+/* GroupCard: APs that share one spot, one button per AP. */
+.title { flex: 1; font-size: var(--fs-lg); color: var(--color-accent); }
+.rows { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; }
+.row {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%;
+  padding: var(--space-3) var(--space-3); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer;
+}
+.row:hover { background: var(--color-bg-hover); }
+.rowName, .rowHidden { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowHidden { color: var(--color-text-dim-glass); font-style: italic; }
+.rowRssi { flex: none; color: var(--color-text-dim-glass); }
+
+/* Points down at the marker. */
+.arrow {
+  position: absolute; left: 50%; top: 100%; width: 14px; height: 8px; transform: translateX(-50%);
+  background: var(--color-drawer); clip-path: polygon(0 0, 100% 0, 50% 100%);
+}

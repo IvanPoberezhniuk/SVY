@@ -1,13 +1,14 @@
 // Builds the MapLibre style from an OpenFreeMap style JSON plus the map
 // prefs: label language, satellite hybrid, 3D buildings, terrain source and
-// the SVY overlay (track, APs, selection, marks, "you are here"). Pure: works
+// the SVY overlay (track, APs grouped where they overlap, selection, marks,
+// "you are here"). Pure: works
 // on plain JSON, no maplibre import, covered by vitest.
 
 import { apPos, type LatLon } from '@/core/survey/aggregate';
-import { rssiColor, theme } from '@/theme';
+import { RSSI_BANDS, rssiColor, theme } from '@/theme';
 
 import { resolveLang, type MapPrefs } from '../mapPrefs';
-import type { MapData } from '../types';
+import { GROUP_RADIUS_PX, MAX_ZOOM, type MapData } from '../types';
 
 const C = theme.colors;
 const M = theme.map;
@@ -20,11 +21,6 @@ export const STYLE_URL: Record<MapPrefs['theme'], string> = {
 export const SAT_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 /** AWS Terrain Tiles (Mapzen Terrarium encoding), keyless. */
 export const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-
-export const ATTRIBUTION: Record<MapPrefs['base'], string> = {
-  plain: '© OpenFreeMap © OpenStreetMap',
-  satellite: '© Esri, Maxar, Earthstar Geographics © OpenStreetMap',
-};
 
 export const DEM_SOURCE = 'svy-dem';
 export const BUILDINGS_3D = 'svy-buildings-3d';
@@ -58,13 +54,19 @@ export interface FeatureCollection { type: 'FeatureCollection'; features: Featur
 
 export interface Overlay {
   track: FeatureCollection;
+  /** Every AP with a position except the selected one; grouped by MapLibre. */
   aps: FeatureCollection;
+  /** The selected AP alone: never grouped, drawn above the groups. */
+  apSel: FeatureCollection;
   marks: FeatureCollection;
   here: FeatureCollection;
 }
 
 /** Overlay source ids, in draw order (last on top). */
-export const OVERLAY_SOURCES = { track: 'svy-track', aps: 'svy-aps', marks: 'svy-marks', here: 'svy-here' } as const;
+export const OVERLAY_SOURCES = { track: 'svy-track', aps: 'svy-aps', apSel: 'svy-ap-sel', marks: 'svy-marks', here: 'svy-here' } as const;
+/** Layers that draw groups of APs and a single AP (click targets). */
+export const GROUP_LAYER = 'svy-ap-groups';
+export const AP_LAYERS = ['svy-aps', 'svy-ap-sel'] as const;
 
 const fc = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features });
 /** [lat, lon] -> GeoJSON [lon, lat]. */
@@ -79,32 +81,74 @@ export function overlayData(d: MapData, selected: string | null): Overlay {
   for (const ap of d.aps) {
     const pos = apPos(ap);
     if (pos === null) continue;
-    const f = point(pos, { bssid: ap.bssid, color: rssiColor(ap.rssi), sel: ap.bssid === selected });
+    const f = point(pos, { bssid: ap.bssid, rssi: ap.rssi, color: rssiColor(ap.rssi) });
     if (ap.bssid === selected) sel = f;
     else aps.push(f);
   }
-  // The selected AP last, so it is drawn above the others.
-  if (sel) aps.push(sel);
   return {
     track: fc(d.track.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: d.track.map(ll) }, properties: {} }] : []),
     aps: fc(aps),
+    apSel: fc(sel ? [sel] : []),
     marks: fc((d.marks ?? []).map((p) => point(p))),
     here: fc(d.here ? [point(d.here.pos, { stale: d.here.stale })] : []),
   };
 }
 
-function overlayLayers(): StyleLayer[] {
+/** Group colour: the band of its strongest AP (`best`), as rssiColor. */
+function bestColorExpr(): unknown[] {
+  const bands = [...RSSI_BANDS].reverse();
+  return ['step', ['get', 'best'], C.err, ...bands.flatMap((b) => [b.min, b.color])];
+}
+
+/** Font for the group counts: the base style's own, so its glyphs exist. */
+function countFont(base: StyleJson): unknown {
+  return base.layers.find((l) => l.type === 'symbol' && l.layout?.['text-font'] !== undefined)?.layout?.['text-font'] ?? ['Noto Sans Regular'];
+}
+
+function overlayLayers(font: unknown): StyleLayer[] {
   const S = OVERLAY_SOURCES;
+  const isGroup = ['has', 'point_count'];
   return [
     { id: 'svy-track', type: 'line', source: S.track, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.accent, 'line-width': 3, 'line-opacity': 0.8 } },
     {
-      id: 'svy-aps', type: 'circle', source: S.aps,
+      id: 'svy-aps', type: 'circle', source: S.aps, filter: ['!', isGroup],
       paint: {
         'circle-color': ['get', 'color'],
         'circle-opacity': 0.9,
-        'circle-radius': ['case', ['get', 'sel'], 9, 5],
-        'circle-stroke-width': ['case', ['get', 'sel'], 3, 1],
-        'circle-stroke-color': ['case', ['get', 'sel'], C.markerRing, C.markerEdge],
+        'circle-radius': 5,
+        'circle-stroke-width': 1,
+        'circle-stroke-color': C.markerEdge,
+      },
+    },
+    {
+      id: GROUP_LAYER, type: 'circle', source: S.aps, filter: isGroup,
+      paint: {
+        'circle-color': bestColorExpr(),
+        'circle-opacity': 0.9,
+        'circle-radius': ['step', ['get', 'point_count'], 10, 10, 13, 100, 16],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': C.markerEdge,
+      },
+    },
+    {
+      id: 'svy-ap-count', type: 'symbol', source: S.aps, filter: isGroup,
+      layout: {
+        'text-field': ['get', 'point_count_abbreviated'],
+        'text-font': font,
+        'text-size': 12,
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: { 'text-color': C.markerEdge },
+    },
+    {
+      id: 'svy-ap-sel', type: 'circle', source: S.apSel,
+      paint: {
+        'circle-color': ['get', 'color'],
+        'circle-opacity': 0.9,
+        'circle-radius': 9,
+        'circle-stroke-width': 3,
+        'circle-stroke-color': C.markerRing,
       },
     },
     { id: 'svy-marks', type: 'circle', source: S.marks, paint: { 'circle-radius': 6, 'circle-opacity': 0, 'circle-stroke-width': 2, 'circle-stroke-color': C.text } },
@@ -155,6 +199,9 @@ const DARK_PAINT: Record<string, Record<string, string>> = {
 
 const usesName = (tf: unknown): boolean => JSON.stringify(tf).includes('"name');
 
+const isStreetName = (l: StyleLayer): boolean =>
+  l.type === 'symbol' && l['source-layer'] === 'transportation_name' && l.layout?.['text-field'] !== undefined && usesName(l.layout['text-field']);
+
 /**
  * The style to load: `base` is the fetched OpenFreeMap style (not changed),
  * `overlay` the current SVY data, so markers survive a style switch.
@@ -172,6 +219,9 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
     // The style's own 3D buildings are replaced by ours (shown only in 3D).
     if (src.type === 'fill-extrusion') continue;
     const l: StyleLayer = { ...src, layout: { ...src.layout } };
+    // Flat footprints at every zoom: liberty stops them at z14, where its
+    // (dropped) extrusion takes over, which left 2D without buildings.
+    if (l.type === 'fill' && l['source-layer'] === 'building') delete l.maxzoom;
     const dark = prefs.theme === 'dark' ? DARK_PAINT[l.id] : undefined;
     if (dark) l.paint = { ...l.paint, ...dark };
     const tf = l.layout?.['text-field'];
@@ -185,6 +235,10 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
         'text-halo-blur': 0,
       };
     }
+    // Street names live in OpenMapTiles' transportation_name layer; place
+    // names (cities, villages) are in `place` and stay. Road-number shields
+    // read `ref`, not a name, so they stay too.
+    if (prefs.streets === 'hide' && isStreetName(l)) l.layout = { ...l.layout, visibility: 'none' };
     // Satellite hybrid: imagery replaces area fills and the shaded relief;
     // roads, boundaries and labels stay on top.
     if (sat && (l.type === 'fill' || l.type === 'raster')) l.layout = { ...l.layout, visibility: 'none' };
@@ -221,11 +275,23 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
       [SAT_SOURCE]: { type: 'raster', tiles: [SAT_TILES], tileSize: 256, maxzoom: 19 },
       [DEM_SOURCE]: { type: 'raster-dem', tiles: [DEM_TILES], tileSize: 256, maxzoom: 15, encoding: 'terrarium' },
       [S.track]: geo(overlay.track),
-      [S.aps]: geo(overlay.aps),
+      // Markers that overlap on screen merge into a numbered group; groups
+      // exist up to the deepest zoom, so APs at one spot stay one circle.
+      [S.aps]: {
+        ...(geo(overlay.aps) as object),
+        cluster: true,
+        clusterRadius: GROUP_RADIUS_PX,
+        clusterMaxZoom: MAX_ZOOM,
+        // Tiles cut to one level past the groups, so the deepest zoom uses
+        // its own grouping, not an overzoomed coarser one.
+        maxzoom: MAX_ZOOM + 1,
+        clusterProperties: { best: ['max', ['get', 'rssi']] },
+      },
+      [S.apSel]: geo(overlay.apSel),
       [S.marks]: geo(overlay.marks),
       [S.here]: geo(overlay.here),
     },
-    layers: [...layers, ...overlayLayers()],
+    layers: [...layers, ...overlayLayers(countFont(base))],
   };
   if (prefs.view === '3d') out.terrain = terrainSpec();
   else delete out.terrain;

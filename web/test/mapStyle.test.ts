@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_PREFS, parsePrefs, resolveLang, type MapPrefs } from '@/features/map/mapPrefs';
-import { BUILDINGS_3D, buildStyle, DEM_SOURCE, labelExpr, overlayData, type StyleJson } from '@/features/map/backends/style';
+import { BUILDINGS_3D, buildStyle, DEM_SOURCE, labelExpr, OVERLAY_SOURCES, overlayData, type StyleJson } from '@/features/map/backends/style';
+import { GROUP_RADIUS_PX } from '@/features/map/types';
 import type { ApRow } from '@/core/survey/aggregate';
-import { theme } from '@/theme';
+import { RSSI_BANDS, rssiColor, theme } from '@/theme';
 
 describe('map prefs', () => {
   it('falls back to defaults on bad input', () => {
@@ -14,7 +15,7 @@ describe('map prefs', () => {
   });
 
   it('keeps valid fields', () => {
-    const p: MapPrefs = { view: '3d', theme: 'light', base: 'satellite', lang: 'uk' };
+    const p: MapPrefs = { view: '3d', theme: 'light', base: 'satellite', streets: 'hide', lang: 'uk' };
     expect(parsePrefs(JSON.stringify(p))).toEqual(p);
   });
 
@@ -37,7 +38,7 @@ const BASE: StyleJson = {
     { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
     { id: 'building-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building' },
     { id: 'shield', type: 'symbol', source: 'openmaptiles', layout: { 'text-field': ['to-string', ['get', 'ref']] } },
-    { id: 'city', type: 'symbol', source: 'openmaptiles', layout: { 'text-field': NAME_TF } },
+    { id: 'city', type: 'symbol', source: 'openmaptiles', layout: { 'text-field': NAME_TF, 'text-font': ['Noto Sans Bold'] } },
   ],
 };
 const ap = (bssid: string, lat: number, lon: number): ApRow => ({ bssid, rssi: -50, est: [lat, lon], best: null } as unknown as ApRow);
@@ -46,6 +47,17 @@ const ids = (s: StyleJson): string[] => s.layers.map((l) => l.id);
 const layer = (s: StyleJson, id: string) => s.layers.find((l) => l.id === id);
 
 describe('map style', () => {
+  it('draws flat building footprints at every zoom (liberty caps them at z14)', () => {
+    const base: StyleJson = {
+      ...BASE,
+      layers: [...BASE.layers, { id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', minzoom: 13, maxzoom: 14 }],
+    };
+    const b = layer(buildStyle(base, { ...DEFAULT_PREFS, theme: 'light' }, NO_OVERLAY, []), 'building');
+    expect(b?.minzoom).toBe(13);
+    expect(b?.maxzoom).toBeUndefined();
+    expect(base.layers.at(-1)?.maxzoom).toBe(14); // base style not changed
+  });
+
   it('relabels name layers only', () => {
     const s = buildStyle(BASE, { ...DEFAULT_PREFS, lang: 'en' }, NO_OVERLAY, []);
     expect(layer(s, 'city')?.layout?.['text-field']).toEqual(labelExpr('en'));
@@ -53,6 +65,23 @@ describe('map style', () => {
     expect(labelExpr('en')).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]);
     expect(labelExpr('uk')).toEqual(['coalesce', ['get', 'name:uk'], ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]);
     expect(buildStyle(BASE, { ...DEFAULT_PREFS, lang: 'local' }, NO_OVERLAY, []).layers.find((l) => l.id === 'city')?.layout?.['text-field']).toEqual(['get', 'name']);
+  });
+
+  it('hides street names only, keeping place names and road numbers', () => {
+    const base: StyleJson = {
+      ...BASE,
+      layers: [
+        ...BASE.layers,
+        { id: 'street', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', layout: { 'text-field': NAME_TF } },
+        { id: 'street-shield', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation_name', layout: { 'text-field': ['get', 'ref'] } },
+      ],
+    };
+    const vis = (streets: MapPrefs['streets'], id: string) =>
+      layer(buildStyle(base, { ...DEFAULT_PREFS, streets }, NO_OVERLAY, []), id)?.layout?.visibility;
+    expect(vis('hide', 'street')).toBe('none');
+    expect(vis('hide', 'street-shield')).toBeUndefined();
+    expect(vis('hide', 'city')).toBeUndefined();
+    expect(vis('show', 'street')).toBeUndefined();
   });
 
   it('gives labels a high-contrast colour and halo per theme', () => {
@@ -73,7 +102,7 @@ describe('map style', () => {
 
   it('does not change the fetched style', () => {
     const before = JSON.stringify(BASE);
-    buildStyle(BASE, { view: '3d', theme: 'dark', base: 'satellite', lang: 'uk' }, NO_OVERLAY, []);
+    buildStyle(BASE, { view: '3d', theme: 'dark', base: 'satellite', streets: 'hide', lang: 'uk' }, NO_OVERLAY, []);
     expect(JSON.stringify(BASE)).toBe(before);
   });
 
@@ -99,15 +128,37 @@ describe('map style', () => {
 
   it('draws the SVY overlay on top', () => {
     const s = buildStyle(BASE, DEFAULT_PREFS, NO_OVERLAY, []);
-    expect(ids(s).slice(-4)).toEqual(['svy-track', 'svy-aps', 'svy-marks', 'svy-here']);
+    expect(ids(s).slice(-7)).toEqual(['svy-track', 'svy-aps', 'svy-ap-groups', 'svy-ap-count', 'svy-ap-sel', 'svy-marks', 'svy-here']);
   });
 
-  it('builds overlay GeoJSON in lon/lat with the selected AP last', () => {
+  it('groups overlapping APs, coloured by the strongest, with the count in the base font', () => {
+    const s = buildStyle(BASE, DEFAULT_PREFS, NO_OVERLAY, []);
+    expect(s.sources[OVERLAY_SOURCES.aps]).toMatchObject({
+      type: 'geojson', cluster: true, clusterRadius: GROUP_RADIUS_PX, clusterProperties: { best: ['max', ['get', 'rssi']] },
+    });
+    expect(s.sources[OVERLAY_SOURCES.apSel]).not.toHaveProperty('cluster');
+    expect(layer(s, 'svy-ap-count')?.layout?.['text-font']).toEqual(['Noto Sans Bold']);
+    expect(layer(s, 'svy-aps')?.filter).toEqual(['!', ['has', 'point_count']]);
+    expect(layer(s, 'svy-ap-groups')?.paint?.['circle-color']).toEqual(
+      ['step', ['get', 'best'], theme.colors.err, -82, theme.colors.caution, -72, theme.colors.warn, -60, theme.colors.ok],
+    );
+  });
+
+  it('builds overlay GeoJSON in lon/lat with the selected AP kept out of the groups', () => {
     const o = overlayData({ aps: [ap('a', 50, 30), ap('b', 51, 31)], track: [[50, 30], [51, 31]], here: { pos: [50, 30], stale: true } }, 'a');
-    expect(o.aps.features.map((f) => f.properties.bssid)).toEqual(['b', 'a']);
-    expect(o.aps.features[1]?.properties.sel).toBe(true);
-    expect(o.aps.features[1]?.geometry.coordinates).toEqual([30, 50]);
+    expect(o.aps.features.map((f) => f.properties.bssid)).toEqual(['b']);
+    expect(o.aps.features[0]?.properties.rssi).toBe(-50);
+    expect(o.apSel.features.map((f) => f.properties.bssid)).toEqual(['a']);
+    expect(o.apSel.features[0]?.geometry.coordinates).toEqual([30, 50]);
     expect(o.track.features[0]?.geometry.type).toBe('LineString');
     expect(o.here.features[0]?.properties.stale).toBe(true);
+  });
+});
+
+describe('rssi bands', () => {
+  it('keeps the band edges', () => {
+    const c = theme.colors;
+    expect([-50, -60, -61, -72, -73, -82, -83, -95].map(rssiColor)).toEqual([c.ok, c.ok, c.warn, c.warn, c.caution, c.caution, c.err, c.err]);
+    expect(RSSI_BANDS.map((b) => b.min)).toEqual([-60, -72, -82]);
   });
 });

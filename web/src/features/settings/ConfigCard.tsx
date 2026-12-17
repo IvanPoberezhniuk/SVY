@@ -100,8 +100,9 @@ function ConfigForm({ config: c, onSaved }: { config: Config; onSaved: () => voi
           <FormControlLabel
             key={ch}
             variant="chip"
+            className={s.chan}
             control={<Checkbox checked={chans.has(ch)} onChange={() => toggleChan(ch)} />}
-            label={<span className={s.chanNum}>{ch}</span>}
+            label={`Channel ${ch}`}
           />
         ))}
       </FormGroup>

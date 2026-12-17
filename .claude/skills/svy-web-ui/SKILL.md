@@ -38,7 +38,7 @@ Layers import only "downward": theme, core -> store -> shared -> features -> app
 src/
   main.tsx             applyTheme() -> <App/> -> boot()
   app/                 shell: App.tsx (HUD, kept-alive views, tab bar, toaster),
-                       routes.ts, useHashRoute.ts (#live/#sessions/#settings), boot.ts (?mock, OUI)
+                       routes.ts, useHashRoute.ts (#live/#status/#sessions/#settings), boot.ts (?mock, OUI)
   theme/
     breakpoints.ts     MUI breakpoints (xs/sm/md/lg/xl) + media.up/down
     theme.ts           design tokens: the ONLY place colours/sizes/z-index live
@@ -60,7 +60,9 @@ src/
     lib/, hooks/       cx, download, errMsg, useThrottledValue
   features/            one folder per screen/widget, public API via index.ts
     hud/ connect/ live/ map/ (SvyMap, MapSettings, mapPrefs + backends/maplibre.ts, style.ts, canvas.ts) ap-table/
-    sessions/ settings/ owner-key/
+    status/ (connection, GPS + hint, satellites: sky plot + C/N0 table from /api/gps/sky,
+             scanner/recording, event timeline, device log); the HUD GPS cell links to #status
+    sessions/ settings/ (owner key, payload config) owner-key/
 ```
 
 - Styling: CSS modules (`*.module.css`, camelCase class names) using only
@@ -85,7 +87,7 @@ Defined in `web/src/theme/theme.ts` (`theme.colors.bgWindow` -> `var(--color-bg-
 ```css
 --bg-window:#2d2d2d; --bg-base:#1e1e1e; --bg-alt:#353535; --bg-tooltip:#262626;
 --border:#3a3a3a; --text:#ffbf4f; --text-dim:#bd8c28; --text-muted:#8c6928;
---accent:#ffb000; --ok:#00e633; --warn:#ffcc00; --caution:#ff8c00; --err:#ff4444;
+--accent:#ffb000; --ok:#3fd45a; --warn:#ffcc00; --caution:#ff8c00; --err:#ff4444;
 --hud-strip:rgba(0,0,0,.51); --drawer:rgba(20,20,20,.84); --scrim:rgba(0,0,0,.37);
 --font: ui-monospace, "Cascadia Mono", Consolas, monospace;
 ```
@@ -116,7 +118,7 @@ Defined in `web/src/theme/theme.ts` (`theme.colors.bgWindow` -> `var(--color-bg-
   - Live view, all sizes: map zoom top right, FABs bottom right (map settings last).
   - md (900+): Live AP table as a bottom-left panel
     (open by default, up to full height), session map and table side by side,
-    Settings in two columns (log spans both), Sessions list + file side by side.
+    Settings in two columns, Status in two columns (log spans both), Sessions list + file side by side.
   - lg (1200+): Sessions/Settings content capped at `size.content` (1200 px), centred.
 
 ## Maps

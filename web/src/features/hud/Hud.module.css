@@ -1,16 +1,40 @@
 /* Status cells, then the link button at the right edge. From sm (600px) the
-   cells are centred: 1fr | cells | 1fr, the link sits in the right 1fr. */
+   cells are centred: 1fr | cells | 1fr, the link sits in the right 1fr.
+   The island has no padding of its own: the cells carry it, so each cell is
+   the full height of the island and a hovered cell fills its whole segment. */
 .hud {
+  --hud-pad-y: var(--space-2); --cell-pad-x: var(--space-3);
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
-  padding: var(--space-2) var(--space-3); padding-top: max(var(--space-2), env(safe-area-inset-top));
+  padding: 0; padding-top: env(safe-area-inset-top);
   background: var(--color-hud-strip); border-bottom: 1px solid var(--color-border);
   position: relative; z-index: var(--z-hud);
 }
-.offline { opacity: .75; }
+/* Not connected / no status yet: the cells keep their layout but are hidden
+   (and leave the tab order), and the skeleton fills the island, border included. */
+.waiting { background: transparent; border-color: transparent; backdrop-filter: none; }
+.waiting > :not(.skeleton) { visibility: hidden; }
+.hud > .skeleton { position: absolute; inset: -1px; height: auto; border-radius: inherit; }
 .status { display: flex; min-width: 0; }
-.cell { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3); min-width: 0; border-right: 1px solid var(--color-border); }
+.cell {
+  display: flex; align-items: center; gap: var(--space-3); min-width: 0; border-right: 1px solid var(--color-border);
+  padding: calc(var(--hud-pad-y) + var(--space-1)) var(--cell-pad-x);
+}
+/* The first cell's round icon sits in the island's rounded end: its left
+   padding equals the top and bottom padding, so the gap is even all round. */
+.cell:first-child { padding-left: calc(var(--hud-pad-y) + var(--space-1)); }
 .cell:last-child { border-right: 0; }
-.linkCell { display: flex; align-items: center; justify-content: flex-end; }
+/* The GPS cell opens the Status view, the scan cell the Live view (map +
+   AP list). Each is a segment of the island, not a
+   button inside it: on hover its background fills the segment edge to edge. */
+.cellLink {
+  color: inherit; text-decoration: none; cursor: pointer;
+  transition: background-color var(--motion-hover) var(--motion-ease);
+}
+@media (hover: hover) { .cellLink:hover { background: var(--color-bg-hover); } }
+.cellLink:active, .cellLink:focus-visible { background: var(--color-bg-hover); }
+/* The link button fills its cell (the island's right end), like the cell
+   links: on hover its background fills the whole segment. */
+.linkCell { display: flex; align-items: stretch; justify-content: flex-end; }
 .v { font-weight: 700; white-space: nowrap; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; }
 .sub { font-size: var(--fs-xs); color: var(--color-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Default colour at zero specificity, so a tone class (ok, err...) wins
@@ -22,11 +46,20 @@
 /* Scanner running: the radar icon pulses like the live dot did (svy-pulse). */
 .pulse { animation: svy-pulse var(--motion-pulse) ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
-.link { background: none; border: 0; padding: var(--space-3); cursor: pointer; min-width: var(--size-hit); justify-content: center; }
+.link {
+  --link-pad-l: var(--space-3);
+  align-items: center; justify-content: center; min-width: var(--size-hit); background: none; border: 0; cursor: pointer;
+  /* Right padding = top and bottom, like the first cell's left: the round
+     icon sits evenly in the island's rounded right end. */
+  padding: calc(var(--hud-pad-y) + var(--space-3)) calc(var(--hud-pad-y) + var(--space-3)) calc(var(--hud-pad-y) + var(--space-3)) var(--link-pad-l);
+  transition: background-color var(--motion-hover) var(--motion-ease);
+}
+@media (hover: hover) { .link:hover { background: var(--color-bg-hover); } }
+.link:active, .link:focus-visible { background: var(--color-bg-hover); }
 .storage { width: 96px; gap: var(--space-2); }
 
 @media (max-width: 599.95px) {
-  .cell { padding: var(--space-1) var(--space-2); }
+  .hud { --cell-pad-x: var(--space-2); }
   .v { font-size: var(--fs-sm); }
   .storage { width: 48px; }
 }
@@ -47,10 +80,19 @@
    with rounded corners and a gap above (the tab bar below does the same). */
 @media (min-width: 900px) {
   .hud {
-    grid-template-columns: auto auto; align-self: center; backdrop-filter: blur(4px); width: max-content; max-width: calc(100% - 2 * var(--space-5));
+    grid-template-columns: auto auto; align-self: center; width: max-content; max-width: calc(100% - 2 * var(--space-5));
     margin-top: max(var(--space-4), env(safe-area-inset-top)); margin-bottom: var(--space-4);
-    padding: var(--space-2) var(--space-6); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+    padding: 0; border-radius: var(--radius-pill);
+    background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
+    /* Same height as the other islands (content alone is ~47.6px). */
+    height: var(--size-island);
   }
+  /* Repeated after the island look above, which would otherwise win. */
+  .waiting { background: transparent; border-color: transparent; backdrop-filter: none; }
   .status { grid-column: 1; }
-  .linkCell { grid-column: 2; border-left: 1px solid var(--color-border); padding-left: var(--space-2); }
+  /* The first segment follows the pill's rounded left end. */
+  .cell:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+  .linkCell { grid-column: 2; border-left: 1px solid var(--color-border); }
+  /* The last segment follows the pill's rounded right end. */
+  .link { --link-pad-l: calc(var(--space-2) + var(--space-3)); border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
 }

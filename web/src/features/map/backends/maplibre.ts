@@ -1,7 +1,8 @@
 // Online map: MapLibre GL with OpenFreeMap vector tiles. The style (labels
 // in the chosen language, satellite hybrid, 3D buildings + terrain, the SVY
 // overlay) is built by style.ts and applied with setStyle({diff}), so a
-// settings change updates the map in place and the markers stay.
+// settings change updates the map in place and the markers stay. APs that
+// overlap on screen are drawn as one numbered group (GeoJSON clustering).
 //
 // Failure: the base style fetch failing leaves the blank background with the
 // overlay; satellite/terrain tiles failing leave blank imagery or a flat map.
@@ -13,8 +14,8 @@ import { apPos } from '@/core/survey/aggregate';
 import { theme } from '@/theme';
 
 import type { MapPrefs } from '../mapPrefs';
-import { boundsPoints, type MapBackend, type MapData } from '../types';
-import { buildStyle, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
+import { boundsPoints, CARD_LIFT_PX, cardShift, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../types';
+import { AP_LAYERS, buildStyle, GROUP_LAYER, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
 
 type StyleSpec = Exclude<Parameters<MapLibre.Map['setStyle']>[0], string | null>;
 type GeoJsonData = Parameters<MapLibre.GeoJSONSource['setData']>[0];
@@ -34,6 +35,11 @@ function fetchBase(url: string): Promise<StyleJson> {
   return p;
 }
 
+/** Steepest 3D tilt, degrees. */
+const MAX_PITCH = 70;
+/** Zoom levels above the min zoom over which the allowed tilt grows from 0 to MAX_PITCH. */
+const PITCH_RAMP = 3;
+
 const BLANK: StyleJson = {
   version: 8, sources: {},
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': theme.colors.bgBase } }],
@@ -46,30 +52,68 @@ export class MapLibreBackend implements MapBackend {
   private selected: string | null = null;
   private prefs: MapPrefs | null = null;
   private fitted = false;
+  /** Tilt the user wants (3D default or their last tilt); limitPitch may hold it lower. */
+  private wantPitch = 0;
+  /** Info card element, the Marker that pins it, and the AP it is pinned to. */
+  private cardEl: HTMLElement | null = null;
+  private card: MapLibre.Marker | null = null;
+  private cardAt: string | null = null;
   /** Latest style request; an older fetch finishing late is ignored. */
   private styleSeq = 0;
 
-  constructor(private ml: typeof MapLibre, el: HTMLElement, private onPick: (bssid: string) => void) {
+  constructor(private ml: typeof MapLibre, el: HTMLElement, private events: MapEvents) {
     this.map = new ml.Map({
       container: el,
       style: BLANK as unknown as StyleSpec,
       center: [0, 0],
       zoom: 1,
-      maxPitch: 70,
+      maxZoom: MAX_ZOOM,
+      maxPitch: MAX_PITCH,
       attributionControl: false,
       // Labels in CJK are drawn from a local font, not downloaded glyphs.
       localIdeographFontFamily: 'sans-serif',
     });
-    this.map.on('click', 'svy-aps', (e) => {
-      const b: unknown = e.features?.[0]?.properties.bssid;
-      if (typeof b === 'string') this.onPick(b);
-    });
-    this.map.on('mouseenter', 'svy-aps', () => { this.map.getCanvas().style.cursor = 'pointer'; });
-    this.map.on('mouseleave', 'svy-aps', () => { this.map.getCanvas().style.cursor = ''; });
+    for (const id of AP_LAYERS) {
+      this.map.on('click', id, (e) => {
+        const b: unknown = e.features?.[0]?.properties.bssid;
+        if (typeof b === 'string') this.events.onPick(b);
+      });
+    }
+    this.map.on('click', GROUP_LAYER, (e) => void this.openGroup(e.features?.[0]));
+    for (const id of [...AP_LAYERS, GROUP_LAYER]) {
+      this.map.on('mouseenter', id, () => { this.map.getCanvas().style.cursor = 'pointer'; });
+      this.map.on('mouseleave', id, () => { this.map.getCanvas().style.cursor = ''; });
+    }
     // Tile errors (offline imagery, terrain) are expected in the field; the
     // map keeps drawing what it has.
     this.map.on('error', (e) => console.warn('map:', e.error.message));
+    this.map.on('zoom', this.limitPitch);
+    this.map.on('pitchend', (e) => { if (e.originalEvent) this.wantPitch = this.map.getPitch(); });
+    this.fitMinZoom();
   }
+
+  /** Never zoom out past the point where the world is shorter than the map
+   *  box: below that, empty bands show above and below it. The world is
+   *  512 px tall at zoom 0 and doubles per zoom level; sideways the world
+   *  repeats, so only the height counts. */
+  private fitMinZoom(): void {
+    const h = this.map.getContainer().clientHeight;
+    if (h > 0) this.map.setMinZoom(Math.max(0, Math.log2(h / 512)));
+    this.limitPitch();
+  }
+
+  /** A tilted camera looks past the top of the viewport, so near the min
+   *  zoom it would see beyond the north edge of the world (black). Tilt is
+   *  allowed in steps: none at the min zoom, the full 3D tilt from
+   *  PITCH_RAMP levels above it. Zooming back in restores the wanted tilt. */
+  private limitPitch = (): void => {
+    const m = this.map;
+    const cap = Math.min(MAX_PITCH, Math.max(0, ((m.getZoom() - m.getMinZoom()) / PITCH_RAMP) * MAX_PITCH));
+    if (Math.abs(m.getMaxPitch() - cap) < 0.5) return;
+    m.setMaxPitch(cap);
+    const want = Math.min(this.wantPitch, cap);
+    if (this.prefs?.view === '3d' && m.getPitch() < want - 0.5) m.setPitch(want);
+  };
 
   setPrefs(p: MapPrefs): void {
     const prev = this.prefs;
@@ -110,7 +154,8 @@ export class MapLibreBackend implements MapBackend {
       m.touchZoomRotate.disableRotation();
       m.touchPitch.disable();
     }
-    const cam = { pitch: is3d ? theme.map.pitch3d : 0, ...(is3d ? {} : { bearing: 0 }) };
+    this.wantPitch = is3d ? theme.map.pitch3d : 0;
+    const cam = { pitch: Math.min(this.wantPitch, m.getMaxPitch()), ...(is3d ? {} : { bearing: 0 }) };
     if (animate) m.easeTo(cam);
     else m.jumpTo(cam);
   }
@@ -118,7 +163,70 @@ export class MapLibreBackend implements MapBackend {
   set(d: MapData): void {
     this.data = d;
     this.pushOverlay();
+    // The position estimate moves as sightings come in.
+    this.placeCard();
     if (!this.fitted) this.fit();
+  }
+
+  /** Zoom in just far enough for the group to split; a group that never
+   *  splits (APs at one spot) is handed to React as a list. */
+  private async openGroup(f: MapLibre.MapGeoJSONFeature | undefined): Promise<void> {
+    const src = this.map.getSource<MapLibre.GeoJSONSource>(OVERLAY_SOURCES.aps);
+    const id: unknown = f?.properties.cluster_id;
+    const count: unknown = f?.properties.point_count;
+    if (!src || !f || typeof id !== 'number' || typeof count !== 'number' || f.geometry.type !== 'Point') return;
+    const center = f.geometry.coordinates as [number, number];
+    try {
+      const zoom = await src.getClusterExpansionZoom(id);
+      if (zoom <= this.map.getMaxZoom()) {
+        this.map.easeTo({ center, zoom });
+        return;
+      }
+      const leaves = await src.getClusterLeaves(id, count, 0);
+      const ids = leaves.map((l) => l.properties?.bssid as unknown).filter((b): b is string => typeof b === 'string');
+      if (ids.length > 0) this.events.onGroup(ids);
+    } catch (e) {
+      // The source data changed under the click (new scan): the id is gone.
+      console.warn('map group:', e);
+    }
+  }
+
+  setCard(el: HTMLElement | null, anchor: string | null): void {
+    const moved = anchor !== this.cardAt || el !== this.cardEl;
+    this.cardAt = anchor;
+    if (el !== this.cardEl) {
+      this.card?.remove();
+      this.card = el ? new this.ml.Marker({ element: el, anchor: 'bottom', offset: [0, -CARD_LIFT_PX] }) : null;
+      this.cardEl = el;
+    }
+    this.placeCard();
+    if (!moved || !el) return;
+    // A pick pans to the AP first; reveal once that settles.
+    if (this.map.isMoving()) this.map.once('moveend', this.revealCard);
+    else requestAnimationFrame(this.revealCard);
+  }
+
+  /** Pan just enough for a newly opened card to fit on the map. */
+  private revealCard = (): void => {
+    const el = this.cardEl;
+    if (!el?.isConnected) return;
+    const [dx, dy] = cardShift(el.getBoundingClientRect(), this.map.getContainer().getBoundingClientRect());
+    // panBy moves the camera: the content moves the other way.
+    if (dx !== 0 || dy !== 0) this.map.panBy([-dx, -dy]);
+  };
+
+  /** On the map at the anchor AP, or off it when there is no card or position. */
+  private placeCard(): void {
+    const m = this.card;
+    if (!m) return;
+    const ap = this.cardAt ? this.data.aps.find((a) => a.bssid === this.cardAt) : undefined;
+    const pos = ap ? apPos(ap) : null;
+    if (!pos) {
+      m.remove();
+      return;
+    }
+    m.setLngLat([pos[1], pos[0]]);
+    if (!m.getElement().isConnected) m.addTo(this.map);
   }
 
   private pushOverlay(): void {
@@ -146,6 +254,7 @@ export class MapLibreBackend implements MapBackend {
   select(bssid: string | null): void {
     this.selected = bssid;
     this.pushOverlay();
+    this.placeCard();
     if (!bssid) return;
     const ap = this.data.aps.find((a) => a.bssid === bssid);
     const pos = ap ? apPos(ap) : null;
@@ -154,10 +263,12 @@ export class MapLibreBackend implements MapBackend {
 
   resize(): void {
     this.map.resize();
+    this.fitMinZoom();
   }
 
   destroy(): void {
     this.styleSeq++;
+    this.card?.remove();
     this.map.remove();
   }
 }

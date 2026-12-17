@@ -89,6 +89,9 @@ void svy_gps_feed(svy_gps_t *gps, const uint8_t *data, size_t length, uint32_t n
             }
         } else if (event == SVY_NMEA_RMC) {
             update_time_anchor(gps, now_ms);
+        } else if (event == SVY_NMEA_GSV || event == SVY_NMEA_GSA) {
+            gps->sky_seen = true;
+            gps->sky_ms = now_ms;
         }
     }
 }

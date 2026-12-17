@@ -6,11 +6,17 @@
 
 #define E7 10000000LL
 
-static void count_error(svy_nmea_parser_t *parser)
+static void bump(uint32_t *counter)
 {
-    if (parser->error_count != UINT32_MAX) {
-        parser->error_count++;
+    if (*counter != UINT32_MAX) {
+        (*counter)++;
     }
+}
+
+static void count_error(svy_nmea_parser_t *parser, uint32_t *reason)
+{
+    bump(&parser->error_count);
+    bump(reason);
 }
 
 static int hex_value(char c)
@@ -171,6 +177,230 @@ static svy_nmea_event_t apply_rmc(svy_nmea_fix_t *fix, const char *sentence)
     return SVY_NMEA_RMC;
 }
 
+/* ---- sky view (GSV / GSA) ------------------------------------------------ */
+
+static uint8_t talker_system(const char *body)
+{
+    /* body = "GPGSV,..."; GN (combined) and unknown talkers -> 0. */
+    switch (body[1]) {
+    case 'P': return SVY_GNSS_GPS;
+    case 'L': return SVY_GNSS_GLONASS;
+    case 'A': return SVY_GNSS_GALILEO;
+    case 'B': return SVY_GNSS_BEIDOU;
+    case 'Q': return SVY_GNSS_QZSS;
+    case 'I': return SVY_GNSS_NAVIC;
+    default: return SVY_GNSS_UNKNOWN;
+    }
+}
+
+#define FIELDS_MAX 24u
+
+/* Splits "GPGSV,a,b,,c" (up to `end`) into the fields after the type:
+ * starts[i], lens[i]. Returns the field count. */
+static size_t split_fields(const char *body, const char *end, const char **starts, size_t *lens)
+{
+    size_t n = 0u;
+    const char *p = memchr(body, ',', (size_t)(end - body));
+    while (p != NULL && p < end && n < FIELDS_MAX) {
+        const char *start = p + 1;
+        const char *next = memchr(start, ',', (size_t)(end - start));
+        const char *stop = next != NULL ? next : end;
+        starts[n] = start;
+        lens[n] = (size_t)(stop - start);
+        n++;
+        p = next;
+    }
+    return n;
+}
+
+/* Decimal integer field, optionally followed by ".ddd" (ignored).
+ * FIELD_EMPTY / FIELD_BAD for an empty field / garbage (both below any
+ * value a caller accepts). */
+#define FIELD_EMPTY INT32_MIN
+#define FIELD_BAD (INT32_MIN + 1)
+static int32_t field_int(const char *s, size_t len)
+{
+    if (len == 0u) {
+        return FIELD_EMPTY;
+    }
+    int32_t v = 0;
+    bool neg = false;
+    size_t i = 0u;
+    if (s[0] == '-') {
+        neg = true;
+        i = 1u;
+    }
+    if (i == len) {
+        return FIELD_BAD;
+    }
+    for (; i < len && s[i] != '.'; ++i) {
+        if (s[i] < '0' || s[i] > '9' || v > 100000) {
+            return FIELD_BAD;
+        }
+        v = v * 10 + (s[i] - '0');
+    }
+    for (size_t k = i + (i < len ? 1u : 0u); k < len; ++k) {
+        if (s[k] < '0' || s[k] > '9') {
+            return FIELD_BAD;
+        }
+    }
+    return neg ? -v : v;
+}
+
+/* "1.23" -> 123 (hundredths), empty or garbage -> 0xFFFF. */
+static uint16_t field_centi(const char *s, size_t len)
+{
+    uint32_t v = 0u;
+    int frac = -1;
+    if (len == 0u) {
+        return 0xFFFFu;
+    }
+    for (size_t i = 0u; i < len; ++i) {
+        if (s[i] == '.' && frac < 0) {
+            frac = 0;
+        } else if (s[i] >= '0' && s[i] <= '9') {
+            if (frac >= 2) continue;
+            v = v * 10u + (uint32_t)(s[i] - '0');
+            if (frac >= 0) frac++;
+            if (v > 655340u) return 0xFFFFu;
+        } else {
+            return 0xFFFFu;
+        }
+    }
+    for (int f = frac < 0 ? 0 : frac; f < 2; ++f) v *= 10u;
+    return v < 0xFFFFu ? (uint16_t)v : 0xFFFFu;
+}
+
+static svy_nmea_event_t apply_gsv(svy_nmea_sky_t *sky, const char *body, const char *end)
+{
+    /* GSV,total,num,in_view,{prn,elev,az,cno} x 0..4[,signal] */
+    const char *f[FIELDS_MAX];
+    size_t l[FIELDS_MAX];
+    const size_t n = split_fields(body, end, f, l);
+    if (n < 3u) {
+        return SVY_NMEA_ERROR;
+    }
+    const size_t sat_fields = n - 3u;
+    const bool has_signal = sat_fields % 4u == 1u;
+    if (sat_fields % 4u > 1u) {
+        return SVY_NMEA_ERROR;
+    }
+    const int32_t total = field_int(f[0], l[0]);
+    const int32_t num = field_int(f[1], l[1]);
+    if (total < 1 || num < 1 || num > total) {
+        return SVY_NMEA_ERROR;
+    }
+    int32_t signal = has_signal ? field_int(f[n - 1u], l[n - 1u]) : 0;
+    if (signal < 0 || signal > 15) {
+        signal = 0;
+    }
+    const uint8_t system = talker_system(body);
+
+    if (num == 1) {
+        /* First message of the group: drop the group's old satellites. */
+        uint8_t keep = 0u;
+        for (uint8_t i = 0u; i < sky->count; ++i) {
+            const svy_nmea_sat_t *s = &sky->sats[i];
+            if (s->system != system || s->signal_id != (uint8_t)signal) {
+                sky->sats[keep++] = *s;
+            }
+        }
+        sky->count = keep;
+    }
+    for (size_t k = 0u; k + 4u <= sat_fields - (has_signal ? 1u : 0u); k += 4u) {
+        const size_t b = 3u + k;
+        const int32_t prn = field_int(f[b], l[b]);
+        const int32_t elev = field_int(f[b + 1u], l[b + 1u]);
+        const int32_t az = field_int(f[b + 2u], l[b + 2u]);
+        const int32_t cno = field_int(f[b + 3u], l[b + 3u]);
+        if (prn <= 0 || prn > 999) {
+            continue;          /* empty slot (",,,,") or garbage */
+        }
+        /* Update in place if already listed: when message 1 of a group is
+         * lost, messages 2.. of the next cycle must not add a second copy. */
+        svy_nmea_sat_t *s = NULL;
+        for (uint8_t i = 0u; i < sky->count; ++i) {
+            svy_nmea_sat_t *o = &sky->sats[i];
+            if (o->prn == (uint16_t)prn && o->system == system && o->signal_id == (uint8_t)signal) {
+                s = o;
+                break;
+            }
+        }
+        if (s == NULL) {
+            if (sky->count >= SVY_NMEA_SKY_MAX) {
+                if (sky->dropped != UINT32_MAX) sky->dropped++;
+                continue;
+            }
+            s = &sky->sats[sky->count++];
+        }
+        s->prn = (uint16_t)prn;
+        s->elevation_deg = elev >= -90 && elev <= 90 ? (int8_t)elev : SVY_SAT_NO_ELEVATION;
+        s->azimuth_deg = az >= 0 && az <= 359 ? (uint16_t)az : (uint16_t)SVY_SAT_NO_AZIMUTH;
+        s->cno_dbhz = cno > 0 && cno <= 99 ? (uint8_t)cno : 0u;
+        s->system = system;
+        s->signal_id = (uint8_t)signal;
+    }
+    return SVY_NMEA_GSV;
+}
+
+/* GN talker without a system field (NMEA < 4.10): guess from the PRN. */
+static uint8_t system_from_prn(int32_t prn)
+{
+    if (prn >= 1 && prn <= 64) return SVY_GNSS_GPS;
+    if (prn >= 65 && prn <= 96) return SVY_GNSS_GLONASS;
+    return SVY_GNSS_UNKNOWN;
+}
+
+static svy_nmea_event_t apply_gsa(svy_nmea_parser_t *parser, const char *body, const char *end)
+{
+    /* GSA,mode1,mode2,prn x 12,pdop,hdop,vdop[,system] */
+    svy_nmea_sky_t *sky = &parser->sky;
+    const char *f[FIELDS_MAX];
+    size_t l[FIELDS_MAX];
+    const size_t n = split_fields(body, end, f, l);
+    if (n < 17u) {
+        return SVY_NMEA_ERROR;
+    }
+    const int32_t mode = field_int(f[1], l[1]);
+    if (mode < 1 || mode > 3) {
+        return SVY_NMEA_ERROR;
+    }
+    if (!parser->last_was_gsa) {
+        sky->used_count = 0u;  /* first GSA of this epoch's run */
+    }
+    int32_t system = n >= 18u ? field_int(f[17], l[17]) : -1;
+    if (system < 0 || system > 15) {
+        system = talker_system(body);
+    }
+    for (size_t i = 2u; i < 14u; ++i) {
+        const int32_t prn = field_int(f[i], l[i]);
+        if (prn <= 0 || prn > 999 || sky->used_count >= SVY_NMEA_USED_MAX) {
+            continue;
+        }
+        const uint8_t sys = system != SVY_GNSS_UNKNOWN ? (uint8_t)system : system_from_prn(prn);
+        sky->used[sky->used_count].system = sys;
+        sky->used[sky->used_count].prn = (uint16_t)prn;
+        sky->used_count++;
+    }
+    sky->fix_mode = (uint8_t)mode;
+    sky->pdop_centi = field_centi(f[14], l[14]);
+    sky->vdop_centi = field_centi(f[16], l[16]);
+    return SVY_NMEA_GSA;
+}
+
+bool svy_nmea_sat_used(const svy_nmea_sky_t *sky, uint8_t system, uint16_t prn)
+{
+    if (sky == NULL) {
+        return false;
+    }
+    for (uint8_t i = 0u; i < sky->used_count; ++i) {
+        if (sky->used[i].prn == prn && sky->used[i].system == system) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool type_is(const char *body, size_t length, const char *type)
 {
     /* "GPGGA,", "GNRMC,", ...: two talker letters then the sentence type. */
@@ -183,7 +413,7 @@ static svy_nmea_event_t finish_line(svy_nmea_parser_t *parser)
     const char *body = &parser->line[1];
     const char *star = memchr(body, '*', parser->length);
     if (star == NULL || (size_t)(star - body) + 3u != parser->length) {
-        count_error(parser);
+        count_error(parser, &parser->err_checksum);
         return SVY_NMEA_ERROR;
     }
     const int hi = hex_value(star[1]);
@@ -193,7 +423,7 @@ static svy_nmea_event_t finish_line(svy_nmea_parser_t *parser)
         sum ^= (uint8_t)*p;
     }
     if (hi < 0 || lo < 0 || sum != (uint8_t)((hi << 4) | lo)) {
-        count_error(parser);
+        count_error(parser, &parser->err_checksum);
         return SVY_NMEA_ERROR;
     }
     parser->sentence_count++;
@@ -204,9 +434,17 @@ static svy_nmea_event_t finish_line(svy_nmea_parser_t *parser)
         event = apply_gga(&parser->fix, parser->line);
     } else if (type_is(body, body_len, "RMC")) {
         event = apply_rmc(&parser->fix, parser->line);
+    } else if (type_is(body, body_len, "GSV")) {
+        event = apply_gsv(&parser->sky, body, star);
+    } else if (type_is(body, body_len, "GSA")) {
+        event = apply_gsa(parser, body, star);
     }
+    parser->last_was_gsa = event == SVY_NMEA_GSA;
     if (event == SVY_NMEA_ERROR) {
-        count_error(parser);
+        count_error(parser, &parser->err_format);
+        const size_t n = body_len < sizeof(parser->last_bad) - 1u ? body_len : sizeof(parser->last_bad) - 1u;
+        memcpy(parser->last_bad, body, n);
+        parser->last_bad[n] = '\0';
     }
     return event;
 }
@@ -219,6 +457,8 @@ void svy_nmea_init(svy_nmea_parser_t *parser)
     memset(parser, 0, sizeof(*parser));
     parser->line[0] = '$';
     parser->fix.hdop_centi = 0xFFFFu;
+    parser->sky.pdop_centi = 0xFFFFu;
+    parser->sky.vdop_centi = 0xFFFFu;
 }
 
 svy_nmea_event_t svy_nmea_push_byte(svy_nmea_parser_t *parser, uint8_t byte)
@@ -241,12 +481,12 @@ svy_nmea_event_t svy_nmea_push_byte(svy_nmea_parser_t *parser, uint8_t byte)
     }
     if (byte < 0x20u || byte > 0x7eu) {      /* UBX/binary inside a line */
         parser->in_sentence = false;
-        count_error(parser);
+        count_error(parser, &parser->err_binary);
         return SVY_NMEA_ERROR;
     }
     if (parser->length >= SVY_NMEA_LINE_MAX) {
         parser->in_sentence = false;
-        count_error(parser);
+        count_error(parser, &parser->err_long);
         return SVY_NMEA_ERROR;
     }
     parser->line[1u + parser->length++] = (char)byte;

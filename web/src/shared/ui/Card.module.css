@@ -2,6 +2,9 @@
   background: var(--color-bg-window); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   margin: var(--space-5); padding: var(--space-6);
 }
+/* Two classes so it beats the Skeleton's own radius/height. A className can set
+   --card-h per breakpoint for a card whose height depends on the layout. */
+.card.skeleton { padding: 0; border-color: transparent; border-radius: var(--radius-lg); height: var(--card-h, 120px); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
 .head h2 { margin: 0; }
 .row { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; margin-top: var(--space-4); }

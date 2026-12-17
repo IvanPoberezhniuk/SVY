@@ -1,6 +1,6 @@
 .viewer {
   position: absolute; inset: 0; z-index: var(--z-viewer); background: var(--color-bg-base);
-  overflow-y: auto; padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-4);
+  overflow-y: auto; scrollbar-gutter: stable; padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-4);
 }
 .top { display: flex; justify-content: space-between; gap: var(--space-4); }
 .body { display: flex; flex-direction: column; gap: var(--space-4); }

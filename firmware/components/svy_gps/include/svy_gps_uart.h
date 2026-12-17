@@ -31,10 +31,32 @@ typedef struct {
     uint16_t unix_ms;
     uint32_t sentences;
     uint32_t errors;
+    uint32_t err_binary;       /* see svy_nmea_parser_t */
+    uint32_t err_long;
+    uint32_t err_checksum;
+    uint32_t err_format;
+    char last_bad[24];
     uint32_t uart_overflows;
 } svy_gps_snapshot_t;
 
+/* Satellites in view (GSV) and the fix's DOPs (GSA), for diagnostics. */
+typedef struct {
+    bool seen;                 /* any GSV/GSA since boot */
+    uint32_t age_ms;           /* since the last GSV/GSA, if seen */
+    uint8_t fix_mode;          /* 0 unknown, 1 no fix, 2 = 2D, 3 = 3D */
+    uint16_t pdop_centi;       /* 0xFFFF = unknown */
+    uint16_t hdop_centi;
+    uint16_t vdop_centi;
+    uint8_t count;
+    uint32_t dropped;
+    svy_nmea_sat_t sats[SVY_NMEA_SKY_MAX];
+    uint64_t used_mask;        /* bit i: sats[i] is used in the fix */
+} svy_gps_sky_t;
+
 esp_err_t svy_gps_uart_start(void);
+
+/* Copies the sky view (about 600 B: keep `out` static, not on a task stack). */
+void svy_gps_get_sky(uint32_t now_ms, svy_gps_sky_t *out);
 
 void svy_gps_get_snapshot(uint32_t now_ms, svy_gps_snapshot_t *out);
 bool svy_gps_get_position_at(uint32_t t_ms, svy_position_t *out);

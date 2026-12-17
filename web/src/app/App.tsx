@@ -1,5 +1,5 @@
 // App shell: HUD on top, the routed views, and the nav: a bottom tab bar
-// (icon + label side by side) at every size. Views are
+// (text labels) at every size. Views are
 // mounted on first visit and then kept (hidden) so the map and table keep
 // their state. From md the HUD and tab bar are islands floating over the
 // views, which then fill the whole window: --inset-top / --inset-bottom
@@ -12,8 +12,9 @@ import { ChromeContext, type Island } from '@/shared/hooks/chrome';
 
 import { ConnectOverlay } from '@/features/connect';
 import { Hud } from '@/features/hud';
+import { useMapPrefs } from '@/features/map';
 import { cx } from '@/shared/lib/cx';
-import { Icon, ModalHost, Toaster } from '@/shared/ui';
+import { ModalHost, Toaster } from '@/shared/ui';
 
 import { ROUTES, type RouteId } from './routes';
 import { useHashRoute } from './useHashRoute';
@@ -57,10 +58,13 @@ export function App() {
   const bottomIsland = useIsland(bottom);
   const chrome = useMemo(() => ({ top: topIsland, bottom: bottomIsland }), [topIsland, bottomIsland]);
   const insets = { '--inset-top': `${topIsland?.height ?? 0}px`, '--inset-bottom': `${bottomIsland?.height ?? 0}px` } as CSSProperties;
+  // The islands float over the light live map: solid, borderless (global.css).
+  const mapPrefs = useMapPrefs();
+  const lightMap = route === 'live' && mapPrefs.theme === 'light' && mapPrefs.base === 'plain';
 
   return (
     <ChromeContext value={chrome}>
-      <div className={s.body} style={insets}>
+      <div className={s.body} style={insets} data-map-light={lightMap || undefined}>
         <div ref={top} className={s.top}>
           <Hud />
         </div>
@@ -78,8 +82,7 @@ export function App() {
               <span className={s.pill} aria-hidden="true" />
               {ROUTES.map((r) => (
                 <a key={r.id} href={`#${r.id}`} className={cx(r.id === route && s.active)} aria-current={r.id === route ? 'page' : undefined}>
-                  <Icon name={r.icon} />
-                  <span>{r.label}</span>
+                  {r.label}
                 </a>
               ))}
             </div>

@@ -1,7 +1,11 @@
 /* One card per link. xs: stacked; sm (600px) and up: side by side. */
+/* Covers the whole window (map, HUD, tab bar, AP panel) in solid grey until
+   a link is up: nothing behind it is usable without the payload. */
 .overlay {
-  position: absolute; inset: 0; z-index: var(--z-overlay); overflow-y: auto;
-  background: var(--color-drawer); padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex;
+  position: fixed; inset: 0; z-index: var(--z-overlay); overflow-y: auto;
+  background: var(--color-bg-base); display: flex;
+  padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right))
+    max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-5), env(safe-area-inset-left));
 }
 /* margin:auto in a flex box centres both ways, and still scrolls from the
    top when the dialog is taller than the screen (justify/align-center would

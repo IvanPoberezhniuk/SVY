@@ -1,6 +1,6 @@
 // Map settings: a FAB (the host passes its look) that opens a panel to its
-// left with view (2D/3D), map style (dark/light), base (plain/satellite) and
-// label language. Changes apply at once and are saved (mapPrefs).
+// left with view (2D/3D), map style (dark/light), base (plain/satellite),
+// street names (show/hide) and label language. Changes apply at once and are saved (mapPrefs).
 
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -17,7 +17,7 @@ interface Props {
   openClass: string;
 }
 
-type ChoiceKey = 'view' | 'theme' | 'base';
+type ChoiceKey = 'view' | 'theme' | 'base' | 'streets';
 
 interface Choice<K extends ChoiceKey> {
   key: K;
@@ -28,6 +28,7 @@ interface Choice<K extends ChoiceKey> {
 const VIEW: Choice<'view'> = { key: 'view', label: 'View', options: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] };
 const THEME: Choice<'theme'> = { key: 'theme', label: 'Theme', options: [{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] };
 const BASE: Choice<'base'> = { key: 'base', label: 'Map', options: [{ value: 'plain', label: 'Plain' }, { value: 'satellite', label: 'Satellite' }] };
+const STREETS: Choice<'streets'> = { key: 'streets', label: 'Streets', options: [{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }] };
 
 export function MapSettings({ fabClass, openClass }: Props) {
   const prefs = useMapPrefs();
@@ -83,9 +84,10 @@ export function MapSettings({ fabClass, openClass }: Props) {
           {segmented(VIEW)}
           {segmented(THEME)}
           {segmented(BASE)}
+          {segmented(STREETS)}
           <div className={s.row}>
             <span className={s.label} aria-hidden="true">Labels</span>
-            <Select<LangPref> fullWidth aria-label="Labels" value={prefs.lang} onChange={(lang) => setMapPrefs({ lang })}>
+            <Select<LangPref> fullWidth menuMaxHeight="none" aria-label="Labels" value={prefs.lang} onChange={(lang) => setMapPrefs({ lang })}>
               {LANG_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
             </Select>
           </div>

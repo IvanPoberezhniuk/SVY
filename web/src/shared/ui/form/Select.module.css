@@ -18,11 +18,14 @@
 
 .menu {
   z-index: var(--z-popover); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
-  max-height: min(var(--size-menu-max-height), var(--menu-room, var(--size-menu-max-height)));
+  --menu-cap: var(--menu-max, var(--size-menu-max-height));
+  max-height: min(var(--menu-cap), var(--menu-room, var(--menu-cap)));
   padding: var(--space-2); outline: 0;
   background: var(--color-bg-window); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   box-shadow: 0 var(--space-4) var(--space-8) var(--color-scrim);
 }
+/* menuMaxHeight="none": only the room on screen limits it. */
+.menuUncapped { max-height: var(--menu-room, none); }
 .item {
   display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-hit);
   padding: 0 var(--space-5); border-radius: var(--radius-sm); cursor: pointer; outline: 0;

@@ -5,7 +5,7 @@
 .zoom {
   position: absolute; right: var(--space-4); top: var(--space-4); z-index: var(--z-map);
   display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2);
-  background: var(--color-drawer); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border); border-radius: var(--radius-pill);
 }
 /* Buttons in the capsule: round, no own frame. */
 .zoom > button { border-color: transparent; background-color: transparent; }

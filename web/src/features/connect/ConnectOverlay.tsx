@@ -1,4 +1,4 @@
-// Shown over the views while no payload is connected: one card per link.
+// Shown over the whole app until a payload is connected and has sent its first status: one card per link.
 // USB (Web Serial) gives the whole UI; Bluetooth gives live status, control
 // and the AP table. Browsers only open the device picker from a click, so
 // each card's title is the button (stretched over the whole card).
@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { bleSupported } from '@/core/link/ble';
 import type { LinkKind } from '@/core/link/device';
 import { serialSupported } from '@/core/link/serial';
-import { store, useLink } from '@/store';
+import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
 import { Dots, fadeClass, Icon, Text, type IconName } from '@/shared/ui';
 
@@ -22,18 +22,22 @@ const BLE_OFF = !secure
 
 export function ConnectOverlay() {
   const { link, error } = useLink();
+  const status = useStatus();
   const [tried, setTried] = useState<LinkKind | null>(null);
-  if (link !== 'down' && link !== 'connecting') return null;
+  // Connected counts only once the payload has sent its first status: until
+  // then the app behind would be all skeletons, so the picked card stays busy.
+  const connecting = link === 'connecting' || (link !== 'down' && status === null);
+  if (link !== 'down' && !connecting) return null;
 
   const go = (kind: LinkKind) => (): void => {
     setTried(kind);
     void store.connect(kind).catch(() => undefined);
   };
   const state = (kind: LinkKind): LinkState =>
-    tried !== kind ? null : link === 'connecting' ? { busy: true } : error ? { error } : null;
+    tried !== kind ? null : connecting ? { busy: true } : error ? { error } : null;
   // The picked card keeps its accent border; while it connects the others fade.
   const picked = (kind: LinkKind): boolean => state(kind) !== null;
-  const faded = (kind: LinkKind): boolean => link === 'connecting' && tried !== kind;
+  const faded = (kind: LinkKind): boolean => connecting && tried !== kind;
 
   return (
     <div className={s.overlay}>
@@ -48,7 +52,7 @@ export function ConnectOverlay() {
             footer="Use the board's UART port (CH343)."
             off={USB_OFF}
             state={state('usb')}
-            busyElsewhere={link === 'connecting'}
+            busyElsewhere={connecting}
             selected={picked('usb')}
             faded={faded('usb')}
             onClick={go('usb')}
@@ -66,7 +70,7 @@ export function ConnectOverlay() {
             footer="Bluetooth is off while the payload scans and turns off again after 3 min unused."
             off={BLE_OFF}
             state={state('ble')}
-            busyElsewhere={link === 'connecting'}
+            busyElsewhere={connecting}
             selected={picked('ble')}
             faded={faded('ble')}
             onClick={go('ble')}

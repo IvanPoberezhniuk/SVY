@@ -1,6 +1,6 @@
-/* Views above a bottom tab bar at every size. Each tab is an icon with its
-   label to the right; tabs share the width equally up to a cap, so on wide
-   screens the group stays centred. The selected tab sits on an amber pill
+/* Views above a bottom tab bar at every size. Each tab is a text label;
+   below md the tabs share the bar's width equally up to a cap, from md they
+   are all as wide as the widest label. The selected tab sits on an amber pill
    that slides to the tab you pick. Breakpoints: theme/breakpoints.ts. */
 .body {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
@@ -30,9 +30,9 @@
 }
 .tabs a {
   position: relative; min-width: 0;
-  display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  display: flex; align-items: center; justify-content: center;
   padding: var(--space-3) var(--space-2); min-height: calc(var(--size-hit) - 2 * var(--space-2));
-  color: var(--color-text-muted); text-decoration: none; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .05em;
+  color: var(--color-text-muted); text-decoration: none; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em;
   white-space: nowrap; border-radius: var(--radius-pill);
   transition: color var(--motion-fade) var(--motion-ease);
 }
@@ -50,9 +50,15 @@
   .nav {
     align-self: center; width: max-content; max-width: calc(100% - 2 * var(--space-5));
     margin: var(--space-4) 0 max(var(--space-4), env(safe-area-inset-bottom));
-    padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+    padding: var(--space-2); border-radius: var(--radius-pill);
+    background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
+    /* Same height as the other islands; the tabs stretch to fill it. */
+    height: var(--size-island);
   }
-  .tabs { width: calc(var(--n) * var(--size-tab)); max-width: 100%; }
+  /* Sized by content: plain 1fr columns of an auto-width grid all take the
+     widest tab's width, so every tab matches the widest label + padding. */
+  .tabs { width: max-content; max-width: 100%; grid-auto-columns: 1fr; }
+  .tabs a { padding-inline: var(--space-8); }
 
   /* The bars float over the views, which fill the window (the map runs
      edge to edge under them). Only the islands catch the pointer. */

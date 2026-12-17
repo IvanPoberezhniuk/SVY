@@ -7,9 +7,11 @@ import { authClass, authName, cipherStr, phyStr, utcStr } from '@/core/format';
 import type { ApRow } from '@/core/survey/aggregate';
 import { useThrottledValue } from '@/shared/hooks/useThrottledValue';
 import { cx } from '@/shared/lib/cx';
-import { Icon, InputAdornment, Text, TextField } from '@/shared/ui';
+import {
+  Icon, InputAdornment, Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow, Text, TextField,
+} from '@/shared/ui';
 
-import { colCh, COLUMNS, filterSort, TABLE_WIDTH, type SortKey } from './columns';
+import { colCh, COLUMNS, filterSort, posStr, TABLE_WIDTH, type SortKey } from './columns';
 import s from './ApTable.module.css';
 
 const MAX_ROWS = 400;
@@ -64,41 +66,43 @@ export function ApTable({ rows, selected, onPick, throttleMs = 1000, bounded, cl
         />
         {!onCount && <Text tone="muted">{count}</Text>}
       </div>
-      <div className={cx(s.scroll, bounded && s.bounded)}>
-        <table style={{ width: TABLE_WIDTH }}>
+      <TableContainer className={cx(s.scroll, bounded && s.bounded)}>
+        <Table fixed style={{ width: TABLE_WIDTH }}>
           <colgroup>
             {COLUMNS.map((c) => <col key={c.key} style={{ width: `calc(${colCh(c)}ch + 2 * var(--space-3))` }} />)}
           </colgroup>
-          <thead>
-            <tr>
+          <TableHead>
+            <TableRow>
               {COLUMNS.map((c) => (
-                <th key={c.key} className={cx(c.left && s.left)} onClick={() => onSort(c.key, c.num)}>
+                <TableCell key={c.key} align={c.left ? 'left' : 'right'}
+                  sortDirection={c.key === sort.key && (sort.desc ? 'desc' : 'asc')}
+                  onSort={() => onSort(c.key, c.num)}>
                   {c.label}
-                  {c.key === sort.key ? (sort.desc ? ' ▾' : ' ▴') : ''}
-                </th>
+                </TableCell>
               ))}
-            </tr>
-          </thead>
-          <tbody ref={body}>
+            </TableRow>
+          </TableHead>
+          <TableBody ref={body}>
             {sorted.slice(0, MAX_ROWS).map((ap) => (
-              <tr key={ap.bssid} data-bssid={ap.bssid} className={cx(ap.bssid === selected && s.sel)} onClick={() => onPick(ap.bssid)}>
-                <td className={cx(s.left, ap.hidden && s.muted)} title={ap.hidden ? undefined : ap.ssid}>{ap.hidden || !ap.ssid ? '<hidden>' : ap.ssid}</td>
-                <td>{ap.bssid}</td>
-                <td>{ap.ch}</td>
-                <td className={SEC_CLASS[authClass(ap.auth)]} title={`${cipherStr(ap.cipher)} ${phyStr(ap.phy)}`}>{authName(ap.auth)}</td>
-                <td>{ap.rssi}</td>
-                <td>{ap.n}</td>
-                <td className={s.muted}>{ap.last ? utcStr(ap.last).slice(11) : '—'}</td>
-              </tr>
+              <TableRow key={ap.bssid} data-bssid={ap.bssid} selected={ap.bssid === selected} onClick={() => onPick(ap.bssid)}>
+                <TableCell align="left" muted={ap.hidden} title={ap.hidden ? undefined : ap.ssid}>{ap.hidden || !ap.ssid ? '<hidden>' : ap.ssid}</TableCell>
+                <TableCell>{ap.bssid}</TableCell>
+                <TableCell>{ap.ch}</TableCell>
+                <TableCell className={SEC_CLASS[authClass(ap.auth)]} title={`${cipherStr(ap.cipher)} ${phyStr(ap.phy)}`}>{authName(ap.auth)}</TableCell>
+                <TableCell>{ap.rssi}</TableCell>
+                <TableCell>{ap.n}</TableCell>
+                <TableCell muted>{ap.last ? utcStr(ap.last).slice(11) : '—'}</TableCell>
+                <TableCell muted={!posStr(ap)} title={ap.est ? 'RSSI-weighted centroid of all sightings with a fix' : ap.best ? 'position of the strongest sighting' : 'no sighting had a GPS fix'}>{posStr(ap) ?? '—'}</TableCell>
+              </TableRow>
             ))}
             {sorted.length === 0 && (
-              <tr className={s.empty}>
-                <td colSpan={COLUMNS.length}>{shownRows.length === 0 ? 'no access points yet' : 'no access points match the filter'}</td>
-              </tr>
+              <TableEmptyRow colSpan={COLUMNS.length}>
+                {shownRows.length === 0 ? 'no access points yet' : 'no access points match the filter'}
+              </TableEmptyRow>
             )}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableContainer>
     </div>
   );
 }

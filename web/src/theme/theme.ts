@@ -17,13 +17,23 @@ export const theme = {
     textDim: '#bd8c28',
     textMuted: '#8c6928',
     accent: '#ffb000',
-    ok: '#00e633',
+    /** Softer than a pure terminal green, to sit with the amber text. */
+    ok: '#3fd45a',
     warn: '#ffcc00',
     caution: '#ff8c00',
     err: '#ff4444',
     /** Resting colour of a destructive icon (turns `err` on hover). */
     iconIdle: '#8a8a8a',
     hudStrip: 'rgba(0, 0, 0, 0.51)',
+    /** Floating controls over the map (HUD, tab bar, AP panel, FABs, zoom,
+     *  map settings): the HUD's see-through black, blurred, 1px border.
+     *  On a light map: a denser dark glass, more blur, no border (see --island-bg in global.css). */
+    island: 'rgba(0, 0, 0, 0.51)',
+    islandLight: 'rgba(20, 20, 20, 0.62)',
+    /** Dim and muted text on that glass: the normal dim/muted ambers vanish
+     *  on the grey the glass makes over a light map, so they go brighter. */
+    textDimGlass: '#ffd98f',
+    textMutedGlass: '#ffc560',
     drawer: 'rgba(20, 20, 20, 0.84)',
     scrim: 'rgba(0, 0, 0, 0.37)',
     selection: 'rgba(255, 176, 0, 0.15)',
@@ -71,6 +81,9 @@ export const theme = {
     /** Minimum touch target. */
     hit: '44px',
     fab: '48px',
+    /** Height of every floating bar from md (HUD, tab bar, closed AP panel),
+     *  border included: the FAB height, so the islands and FABs line up. */
+    island: '48px',
     /** Border of a pickable card (connect options). */
     borderStrong: '2px',
     bigButton: '56px',
@@ -82,8 +95,6 @@ export const theme = {
     iconButton: '36px',
     /** HUD status icon: the height of its two text rows (fs-md + fs-xs lines). */
     iconHud: '32px',
-    /** One tab of the bottom tab bar when it is an island (md and up). */
-    tab: '160px',
     dot: '10px',
     /** Live view AP table panel width (md and up). */
     sidePanel: '460px',
@@ -113,10 +124,11 @@ export const theme = {
     drawer: 700,
     viewer: 800,
     hud: 1000,
-    overlay: 1000,
-    /** HUD and tab bar wrappers: above the connect overlay and the views,
-     *  which run under them from md (the bars float over the map). */
+    /** HUD and tab bar wrappers: above the views, which run under them from
+     *  md (the bars float over the map). */
     chrome: 1100,
+    /** Connect screen: covers the whole app, bars included, until a link is up. */
+    overlay: 1200,
     /** Select popup list (portalled to body): above the bars, under toasts. */
     popover: 1500,
     toast: 2000,
@@ -133,8 +145,9 @@ export const theme = {
     darkWater: 'rgb(18,27,40)',
     darkWaterway: 'rgb(30,44,62)',
     darkPark: 'rgb(20,28,22)',
-    darkBuilding: 'rgb(22,23,26)',
-    darkBuildingEdge: 'rgb(42,44,50)',
+    /** 2D footprints: the 3D extrusion's grey, edge below paths/minor roads. */
+    darkBuilding: 'rgb(34,37,43)',
+    darkBuildingEdge: 'rgb(52,55,62)',
     darkPath: 'rgb(58,60,66)',
     darkRoadMinor: 'rgb(78,80,88)',
     darkRoadMajorCasing: 'rgb(62,64,72)',
@@ -158,6 +171,12 @@ export const theme = {
     terrainExaggeration: 1.2,
     /** Turns MapLibre's dark control icons (zoom, compass) amber like `text`. */
     ctrlIconFilter: 'invert(1) sepia(1) saturate(3) hue-rotate(-12deg)',
+    /** Compass needle (3D): MapLibre's stock needle, recoloured instead of
+     *  tinted. Bright north half a strong red; dim south half the dark brown
+     *  the amber tint gave it. */
+    compassIcon:
+      `url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E` +
+      `%3Cpath fill='%23ff2a2a' d='m10.5 14 4-8 4 8z'/%3E%3Cpath fill='%234d3a1f' d='m10.5 16 4 8 4-8z'/%3E%3C/svg%3E")`,
     /** Width of the map settings panel left of the FABs. */
     settingsPanel: '260px',
   },
@@ -189,11 +208,16 @@ export const theme = {
 export type Theme = typeof theme;
 export type ColorToken = keyof Theme['colors'];
 
+/** Signal bands, strongest first: at or above `min` dBm gets `color`.
+ *  Weaker than the last band is `err`. The MapLibre group colour reads the
+ *  same table. */
+export const RSSI_BANDS: readonly { min: number; color: string }[] = [
+  { min: -60, color: theme.colors.ok },
+  { min: -72, color: theme.colors.warn },
+  { min: -82, color: theme.colors.caution },
+];
+
 /** Signal strength -> marker colour (map legend). */
 export function rssiColor(rssi: number): string {
-  const c = theme.colors;
-  if (rssi >= -60) return c.ok;
-  if (rssi >= -72) return c.warn;
-  if (rssi >= -82) return c.caution;
-  return c.err;
+  return RSSI_BANDS.find((b) => rssi >= b.min)?.color ?? theme.colors.err;
 }

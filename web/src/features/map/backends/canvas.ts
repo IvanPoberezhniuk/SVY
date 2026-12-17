@@ -1,15 +1,19 @@
 // Offline fallback: local equirectangular projection around the view centre,
-// pan / pinch / wheel zoom, grid and scale bar. Needs no network.
+// pan / pinch / wheel zoom, grid and scale bar. Needs no network. APs that
+// overlap on screen are drawn as one numbered group (group.ts).
 
 import { apPos, type LatLon } from '@/core/survey/aggregate';
 import { rssiColor, theme } from '@/theme';
 
-import { boundsPoints, type MapBackend, type MapData } from '../types';
+import { groupPx, type PxGroup } from '../group';
+import { boundsPoints, CARD_LIFT_PX, cardShift, GROUP_RADIUS_PX, type MapBackend, type MapData, type MapEvents } from '../types';
 
 const C = theme.colors;
 const M_PER_DEG_LAT = 110574;
 /** Kept above the bottom 56 px, where the live view's drawer handle sits. */
 const SCALE_BAR_BOTTOM = 64;
+/** Deepest zoom, metres per pixel. */
+const MIN_M_PER_PX = 0.05;
 
 export class CanvasBackend implements MapBackend {
   private data: MapData = { aps: [], track: [] };
@@ -22,8 +26,13 @@ export class CanvasBackend implements MapBackend {
   private moved = false;
   private raf = 0;
   private off: (() => void)[] = [];
+  /** Info card element, placed over the canvas at the anchor AP on each draw. */
+  private card: HTMLElement | null = null;
+  private cardAt: string | null = null;
+  /** Groups as last drawn (click targets); the selected AP is never in one. */
+  private groups: PxGroup[] = [];
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (bssid: string) => void) {
+  constructor(private canvas: HTMLCanvasElement, private events: MapEvents) {
     const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void, opts?: AddEventListenerOptions): void => {
       canvas.addEventListener(type, fn, opts);
       this.off.push(() => canvas.removeEventListener(type, fn, opts));
@@ -68,7 +77,7 @@ export class CanvasBackend implements MapBackend {
 
   /** f < 1 zooms in. */
   zoom(f: number): void {
-    this.mPerPx = Math.min(Math.max(this.mPerPx * f, 0.05), 20000);
+    this.mPerPx = Math.min(Math.max(this.mPerPx * f, MIN_M_PER_PX), 20000);
     this.draw();
   }
 
@@ -105,6 +114,28 @@ export class CanvasBackend implements MapBackend {
     this.draw();
   }
 
+  setCard(el: HTMLElement | null, anchor: string | null): void {
+    const moved = anchor !== this.cardAt || el !== this.card;
+    this.cardAt = anchor;
+    if (el !== this.card) {
+      this.card?.remove();
+      this.card = el;
+      if (el) {
+        Object.assign(el.style, { position: 'absolute', left: '0', top: '0', zIndex: '1' });
+        this.canvas.parentElement?.appendChild(el);
+      }
+    }
+    this.draw();
+    // Pan just enough for a newly opened card to fit on the map.
+    if (moved && el && el.style.visibility !== 'hidden') {
+      const [dx, dy] = cardShift(el.getBoundingClientRect(), this.canvas.getBoundingClientRect());
+      if (dx !== 0 || dy !== 0) {
+        this.pan(dx, dy);
+        this.draw();
+      }
+    }
+  }
+
   resize(): void {
     this.draw();
   }
@@ -112,6 +143,20 @@ export class CanvasBackend implements MapBackend {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.off.forEach((f) => f());
+    this.card?.remove();
+  }
+
+  /** Bottom centre of the card above the anchor AP; hidden when the AP has
+   *  no position or is outside the canvas. */
+  private placeCard(w: number, hgt: number): void {
+    const el = this.card;
+    if (!el) return;
+    const ap = this.cardAt ? this.data.aps.find((a) => a.bssid === this.cardAt) : undefined;
+    const p = ap ? apPos(ap) : null;
+    const [x, y] = p ? this.toPx(p) : [-1, -1];
+    const on = p !== null && x >= 0 && y >= 0 && x <= w && y <= hgt;
+    el.style.visibility = on ? '' : 'hidden';
+    if (on) el.style.transform = `translate(${x}px, ${y - CARD_LIFT_PX}px) translate(-50%, -100%)`;
   }
 
   private pinchDist(): number {
@@ -142,20 +187,55 @@ export class CanvasBackend implements MapBackend {
     ];
   }
 
+  /** Nearest marker within 24 px: the selected AP, a single AP or a group. */
   private pick(x: number, y: number): void {
-    let best: string | null = null;
+    const sel = this.selected ? this.data.aps.find((a) => a.bssid === this.selected) : undefined;
+    const sp = sel ? apPos(sel) : null;
+    let best: PxGroup | null = null;
     let bestD = 24;
-    for (const ap of this.data.aps) {
-      const p = apPos(ap);
-      if (!p) continue;
-      const [px, py] = this.toPx(p);
+    if (sel && sp) {
+      const [px, py] = this.toPx(sp);
       const d = Math.hypot(px - x, py - y);
       if (d < bestD) {
         bestD = d;
-        best = ap.bssid;
+        best = { x: px, y: py, ids: [sel.bssid], best: sel.rssi };
       }
     }
-    if (best) this.onPick(best);
+    for (const g of this.groups) {
+      const d = Math.hypot(g.x - x, g.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = g;
+      }
+    }
+    if (!best) return;
+    if (best.ids.length === 1) this.events.onPick(best.ids[0]!);
+    else this.openGroup(best.ids);
+  }
+
+  /** Zoom in on the group far enough for it to split; at the deepest zoom
+   *  the APs are at one spot, so React lists them instead. */
+  private openGroup(ids: string[]): void {
+    const pts = ids.flatMap((id) => {
+      const ap = this.data.aps.find((a) => a.bssid === id);
+      const p = ap ? apPos(ap) : null;
+      return p ? [p] : [];
+    });
+    if (pts.length === 0) return;
+    const lat = pts.reduce((a, p) => a + p[0], 0) / pts.length;
+    const lon = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    // Widest distance from the centre, metres.
+    const kx = this.mPerDegLon();
+    const spread = Math.max(...pts.map((p) => Math.hypot((p[0] - lat) * M_PER_DEG_LAT, (p[1] - lon) * kx)));
+    if (this.mPerPx <= MIN_M_PER_PX || spread / MIN_M_PER_PX < GROUP_RADIUS_PX) {
+      this.events.onGroup(ids);
+      return;
+    }
+    this.center = [lat, lon];
+    // Each AP lands at least a group radius from the centre, so they part.
+    const target = spread / (GROUP_RADIUS_PX * 1.5);
+    this.mPerPx = Math.max(MIN_M_PER_PX, Math.min(this.mPerPx / 2, target));
+    this.draw();
   }
 
   private draw(): void {
@@ -197,21 +277,44 @@ export class CanvasBackend implements MapBackend {
       });
       g.stroke();
     }
+    // APs: overlapping ones as one numbered circle, the selected one alone on top.
+    const items = [];
+    let sel: [number, number, number] | null = null;
     for (const ap of this.data.aps) {
       const p = apPos(ap);
       if (!p) continue;
       const [x, y] = this.toPx(p);
-      if (x < -10 || y < -10 || x > w + 10 || y > hgt + 10) continue;
-      const sel = ap.bssid === this.selected;
-      g.fillStyle = rssiColor(ap.rssi);
+      if (x < -20 || y < -20 || x > w + 20 || y > hgt + 20) continue;
+      if (ap.bssid === this.selected) sel = [x, y, ap.rssi];
+      else items.push({ id: ap.bssid, x, y, rssi: ap.rssi });
+    }
+    this.groups = groupPx(items, GROUP_RADIUS_PX);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `bold ${theme.fontSize.sm} ${theme.font.mono}`;
+    for (const grp of this.groups) {
+      const n = grp.ids.length;
+      g.fillStyle = rssiColor(grp.best);
       g.beginPath();
-      g.arc(x, y, sel ? 8 : 4, 0, Math.PI * 2);
+      g.arc(grp.x, grp.y, n === 1 ? 4 : n < 10 ? 10 : n < 100 ? 13 : 16, 0, Math.PI * 2);
       g.fill();
-      if (sel) {
-        g.strokeStyle = C.markerRing;
-        g.lineWidth = 2;
-        g.stroke();
-      }
+      if (n === 1) continue;
+      g.strokeStyle = C.markerEdge;
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = C.markerEdge;
+      g.fillText(String(n), grp.x, grp.y + 0.5);
+    }
+    g.textAlign = 'start';
+    g.textBaseline = 'alphabetic';
+    if (sel) {
+      g.fillStyle = rssiColor(sel[2]);
+      g.strokeStyle = C.markerRing;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(sel[0], sel[1], 8, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
     }
     g.strokeStyle = C.text;
     for (const m of this.data.marks ?? []) {
@@ -238,6 +341,7 @@ export class CanvasBackend implements MapBackend {
     line(g, 12, sy, 12 + stepPx, sy);
     g.font = `${theme.fontSize.xs} ${theme.font.mono}`;
     g.fillText(step >= 1000 ? `${step / 1000} km` : `${step} m`, 14, sy - 6);
+    this.placeCard(w, hgt);
   }
 }
 
