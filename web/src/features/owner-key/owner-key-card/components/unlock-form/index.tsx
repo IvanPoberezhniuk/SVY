@@ -13,7 +13,7 @@ export function UnlockForm() {
   };
   return (
     <>
-      <PasswordField label="Passphrase" autoComplete="current-password" size="small"
+      <PasswordField label="Passphrase" autoComplete="current-password"
         value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && unlock()} />
       <Button disabled={btn.busy} onClick={unlock}>{btn.label}</Button>
     </>

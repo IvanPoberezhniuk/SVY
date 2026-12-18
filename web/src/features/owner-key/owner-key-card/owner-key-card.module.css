@@ -1,0 +1,19 @@
+.lead { margin: var(--space-4) 0 0; }
+
+/* Key id and its state chips, wrapping under the id when narrow. */
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); }
+.kid { font-family: var(--font-mono); font-size: var(--fs-lg); color: var(--color-text); margin-right: var(--space-4); }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-4); font-size: var(--fs-xs);
+  border: 1px solid currentColor; border-radius: var(--radius-pill);
+}
+.chipIcon { --size-icon: calc(var(--size-icon-sm) * .6); }
+
+/* The state's action: the passphrase field grows, the buttons keep their size. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-7); }
+.actions > :first-child { flex: 1 1 200px; }
+.actions > button:first-child { flex: none; }
+
+/* Create / import form, in place of the status. */
+.panelTitle { margin: var(--space-4) 0 0; font-size: var(--fs-base); color: var(--color-text-dim); }

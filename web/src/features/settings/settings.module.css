@@ -1,14 +1,11 @@
 .view { position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--inset-top) 0 var(--inset-bottom); }
-.chans {
-  /* Two equal columns as wide as the widest chip ("Channel 13"), so every chip is the same size. */
-  display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, 1fr); width: max-content;
-  grid-template-rows: repeat(var(--chan-rows), auto); gap: var(--space-3) var(--space-5);
+.page {
+  max-width: var(--size-content); margin: 0 auto;
+  /* Below md: the key first, then what the payload does, then the look. */
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "key" "config" "look";
 }
-/* Label fills the chip and sits at its right edge; tabular digits keep the numbers aligned. */
-.chan > :last-child { flex: 1; padding-left: var(--space-3); text-align: right; font-variant-numeric: tabular-nums; }
-.page { max-width: var(--size-content); margin: 0 auto; }
 
-/* md: owner key and appearance on the left, the (tall) payload config on the
+/* md: owner key and appearance on the left, the payload settings on the
    right. The second row takes the spare height, so appearance sits right
    under the key. */
 .key { grid-area: key; }
@@ -17,7 +14,64 @@
 
 @media (min-width: 900px) {
   .page {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "key config" "look config"; grid-template-rows: auto 1fr; align-items: start;
   }
 }
+
+/* Appearance: title and swatches on one row; the swatches go under the title
+   when the card is too narrow. */
+.lookRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5) var(--space-7); }
+.lookTitle { margin: 0; }
+
+/* A labelled setting (payload-settings/components/setting-field). */
+.field { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-7); }
+.inline { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-7); }
+.fieldText { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.fieldHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
+.fieldLabel { font-size: var(--fs-sm); color: var(--color-text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.note { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.help { margin: 0; font-size: var(--fs-xs); }
+
+/* Channels: 13 square toggles in one row; 7 + 6 when the card is narrow. */
+.chanWrap { container-type: inline-size; }
+.chans { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: var(--space-2); }
+@container (max-width: 520px) {
+  .chans { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+.chan {
+  font: inherit; font-size: var(--fs-md); font-variant-numeric: tabular-nums; color: var(--color-text-muted);
+  min-height: var(--size-icon-button); padding: 0; cursor: pointer;
+  background: var(--color-bg-base); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  transition: background-color var(--motion-hover) var(--motion-ease), border-color var(--motion-hover) var(--motion-ease),
+    color var(--motion-hover) var(--motion-ease);
+}
+.chanOn { color: var(--color-text); border-color: var(--color-accent); background: var(--color-selection); }
+.chan[disabled] { opacity: var(--opacity-disabled); cursor: default; }
+@media (hover: hover) {
+  .chan:not([disabled], .chanOn):hover { background: var(--color-bg-hover); }
+}
+.chan:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* Preset links under the channels: text buttons, the active one dimmed. */
+.presets { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+.preset {
+  font: inherit; font-size: var(--fs-xs); color: var(--color-accent); background: none; border: 0; padding: var(--space-2) 0;
+  cursor: pointer; text-transform: uppercase; letter-spacing: .04em;
+}
+.preset[disabled] { cursor: default; }
+.presetOn { color: var(--color-text-muted); }
+@media (hover: hover) {
+  .preset:not([disabled]):hover { text-decoration: underline; }
+}
+
+/* Unsaved changes: sticks to the bottom of the view, inside the payload column. */
+.saveBar {
+  position: sticky; bottom: calc(var(--inset-bottom) + var(--space-4)); z-index: 1;
+  display: flex; align-items: center; gap: var(--space-4); margin: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-7);
+  background: var(--color-bg-window); border: 1px solid var(--color-accent); border-radius: var(--radius-pill);
+}
+.saveText { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+
+@media (prefers-reduced-motion: reduce) { .chan { transition: none; } }
