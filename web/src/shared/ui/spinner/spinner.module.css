@@ -1,0 +1,14 @@
+/* Icon-sized ring with a gap that turns. currentColor, so it takes the
+   button's text colour. */
+.spinner {
+  display: inline-block; flex: none; box-sizing: border-box;
+  width: 1em; height: 1em;
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+  animation: svy-spin .8s linear infinite;
+}
+
+@keyframes svy-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: svy-pulse var(--motion-pulse) ease-in-out infinite; }
+}

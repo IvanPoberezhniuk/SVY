@@ -3,7 +3,7 @@
 //   const gate = useKeyGate();
 //   if (!(await gate.unlock(e.currentTarget))) return;
 //
-// Resolves at once when the key is already there. A request still open when
+// Resolves at once when the key is already there (after `then`, if given). A request still open when
 // its component unmounts is cancelled.
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -30,7 +30,12 @@ export function useKeyGate(): { unlock: Ask; payload: Ask } {
     return result.finally(() => owned.current.delete(id));
   }, []);
   return useMemo(() => ({
-    unlock: (anchor, o) => (unlockedKey() && !o?.needFile ? Promise.resolve(true) : ask({ ...o, mode: 'unlock', anchor })),
+    // Key already there: no popover, just the follow-up work (its error rejects).
+    unlock: async (anchor, o) => {
+      if (!unlockedKey() || o?.needFile) return ask({ ...o, mode: 'unlock', anchor });
+      await o?.then?.();
+      return true;
+    },
     payload: (anchor, o) => ask({ ...o, mode: 'payload', anchor }),
   }), [ask]);
 }

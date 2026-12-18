@@ -2,7 +2,7 @@ import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole,
   useTransitionStatus,
 } from '@floating-ui/react';
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useLayoutEffect, useState, type CSSProperties } from 'react';
 
 import { cx } from '@/shared/lib/cx';
 import { popClass, popOrigin, popRowsClass } from '@/shared/ui';
@@ -30,7 +30,11 @@ export function KeyPopover({ req }: { req: GateRequest }) {
   useLayoutEffect(() => {
     if (point) setPositionReference(anchor);
   }, [point, anchor, setPositionReference]);
-  const { getFloatingProps } = useInteractions([useDismiss(context), useRole(context, { role: 'dialog' })]);
+  // While the key step or its follow-up (req.then) runs, Escape and an
+  // outside press do not close it.
+  const [locked, setLocked] = useState(false);
+  const dismiss = useDismiss(context, { enabled: !locked });
+  const { getFloatingProps } = useInteractions([dismiss, useRole(context, { role: 'dialog' })]);
   // Enter animation only: the store unmounts the popover when it settles.
   const { status } = useTransitionStatus(context, { duration: { open: theme.motion.popMs } });
   const title = req.mode === 'unlock' ? 'Unlock owner key' : 'Owner key for recording';
@@ -41,7 +45,7 @@ export function KeyPopover({ req }: { req: GateRequest }) {
         <div ref={setFloating} style={{ ...floatingStyles, '--pop-origin': popOrigin(context.placement) } as CSSProperties}
           className={cx(s.panel, popClass)} data-status={status} aria-label={title} {...getFloatingProps()}>
           <KeyForm mode={req.mode} note={req.note} needFile={req.needFile} title={title} className={popRowsClass}
-            onDone={(ok) => settleGate(req.id, ok)} />
+            then={req.then} onBusy={setLocked} onDone={(ok) => settleGate(req.id, ok)} />
         </div>
       </FloatingFocusManager>
     </FloatingPortal>

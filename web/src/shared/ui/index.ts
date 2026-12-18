@@ -26,6 +26,7 @@ export type { MenuAction } from './menu-button/menu-button.types';
 export { popClass, popOrigin, popRowsClass, usePresence, type PopStatus } from './pop';
 export { ProgressRing } from './progress-ring';
 export { Skeleton, type SkeletonProps, type SkeletonShape } from './skeleton';
+export { Spinner } from './spinner';
 export { StatusDot } from './status-dot';
 export { Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow } from './table';
 export { Text } from './text';

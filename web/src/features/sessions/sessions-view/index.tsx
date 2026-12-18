@@ -43,6 +43,7 @@ export function SessionsView({ active }: { active: boolean }) {
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState<Busy | null>(null);
   const cancel = useRef(false);
+  const opening = useRef(false);
   const gate = useKeyGate();
   const confirm = useConfirm();
   const fileAnchor = useRef<HTMLSpanElement>(null);
@@ -119,9 +120,18 @@ export function SessionsView({ active }: { active: boolean }) {
     setViewing({ id: si.id, title: sessionFileName(si.id), session: openSession(data, key.priv) });
   };
 
+  // The key popover opens at once; the session is fetched only after Unlock
+  // (the popover shows a loader meanwhile), or right away when the key is
+  // already unlocked. A second click while one is opening is ignored, so it
+  // cannot cancel a running fetch.
   const viewSession = (si: SessionInfo, anchor: GateAnchor): void => {
-    if (busy) return;
-    void fetchBytes(si).then((d) => open(si.id, sessionFileName(si.id), d, anchor), fail);
+    if (busy || opening.current) return;
+    opening.current = true;
+    const got: { data?: Uint8Array<ArrayBuffer> } = {};
+    void (async () => {
+      const ok = await gate.unlock(anchor, { then: async () => { got.data = await fetchBytes(si); } });
+      if (ok && got.data) await open(si.id, sessionFileName(si.id), got.data, anchor);
+    })().catch(fail).finally(() => { opening.current = false; });
   };
 
   // Browser Back, the Sessions tab or another link left #sessions/<id>: close

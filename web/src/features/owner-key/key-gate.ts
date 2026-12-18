@@ -45,6 +45,9 @@ export interface GateOptions {
   note?: string;
   /** Ignore the key on this phone: only a dropped file will do. */
   needFile?: boolean;
+  /** Work to finish before the popover closes (e.g. fetch the session). Runs
+   *  after the key is ready; the popover shows a loader and cannot be dismissed. */
+  then?: () => Promise<void>;
 }
 
 export interface GateRequest extends GateOptions { id: number }
