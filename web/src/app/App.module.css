@@ -1,7 +1,7 @@
-/* Views above a bottom tab bar at every size. Each tab is a text label;
-   below md the tabs share the bar's width equally up to a cap, from md they
-   are all as wide as the widest label. The selected tab sits on an accent pill
-   that slides to the tab you pick. Breakpoints: theme/breakpoints.ts. */
+/* Views above a bottom tab bar at every size. The tabs are a bare
+   ToggleButtonGroup (same pill, hover and slide as every toggle); below md
+   they share the bar's width equally up to a cap, from md they are all as
+   wide as the widest label. Breakpoints: theme/breakpoints.ts. */
 .body {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   /* --inset-top / --inset-bottom (set inline by App): how much of a view's
@@ -10,38 +10,25 @@
 .top, .bottom { flex: none; display: flex; flex-direction: column; }
 .main { flex: 1; position: relative; overflow: hidden; }
 .view { position: absolute; inset: 0; }
+/* Pages (every view but Live) lie on a sheet over the live map. Below md the
+   sheet covers it; from md it is a glass column as wide as the page content
+   (--size-content), and the map shows at its sides. The page's own cards
+   stay solid on it. The sheet comes after the pages in the DOM, so the pages
+   take z-index 1 to stay above it. */
+.page { z-index: 1; }
+.sheet { position: absolute; inset: 0; background: var(--color-bg-base); }
 
 .nav {
   display: flex; justify-content: center;
   background: var(--color-bg-window); border-top: 1px solid var(--color-border);
   padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
 }
-/* Equal columns, so the pill moves by whole tab widths: --i is the selected
-   tab, --n the number of tabs (set inline). */
-.tabs {
-  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
-  width: 100%; max-width: calc(var(--n) * 240px);
-}
-.pill {
-  position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n));
-  transform: translateX(calc(var(--i) * 100%));
-  background: var(--color-accent); border-radius: var(--radius-pill);
-  transition: transform var(--motion-fade) var(--motion-ease);
-}
-.tabs a {
-  position: relative; min-width: 0;
-  display: flex; align-items: center; justify-content: center;
-  padding: var(--space-3) var(--space-2); min-height: calc(var(--size-hit) - 2 * var(--space-2));
-  color: var(--color-text-muted); text-decoration: none; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em;
-  white-space: nowrap; border-radius: var(--radius-pill);
-  transition: color var(--motion-fade) var(--motion-ease);
-}
-@media (hover: hover) {
-  .tabs a:not(.active):hover { color: var(--color-text-dim); }
-}
-.tabs a.active { color: var(--color-bg-base); font-weight: 700; }
-@media (prefers-reduced-motion: reduce) {
-  .pill, .tabs a { transition: none; }
+/* --tabs: the number of tabs (set inline). `.nav .tabs` so these beat the
+   group's own rules whatever order the CSS loads in. */
+.nav .tabs {
+  --seg-pad-x: var(--space-2);
+  display: grid; width: 100%; max-width: calc(var(--tabs) * 240px);
+  font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em;
 }
 
 /* md and up: the tab bar is a pill-shaped island, as wide as its tabs,
@@ -57,8 +44,7 @@
   }
   /* Sized by content: plain 1fr columns of an auto-width grid all take the
      widest tab's width, so every tab matches the widest label + padding. */
-  .tabs { width: max-content; max-width: 100%; grid-auto-columns: 1fr; }
-  .tabs a { padding-inline: var(--space-8); }
+  .nav .tabs { --seg-pad-x: var(--space-8); width: max-content; max-width: 100%; grid-auto-columns: 1fr; }
 
   /* The bars float over the views, which fill the window (the map runs
      edge to edge under them). Only the islands catch the pointer. */
@@ -68,4 +54,10 @@
   .top { top: 0; }
   .bottom { bottom: 0; }
   .top > *, .bottom > * { pointer-events: auto; }
+
+  .sheet {
+    left: 50%; right: auto; width: min(100%, var(--size-content)); transform: translateX(-50%);
+    background: color-mix(in srgb, var(--color-bg-base) 72%, transparent);
+    backdrop-filter: blur(10px); border-inline: 1px solid var(--color-border);
+  }
 }

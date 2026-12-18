@@ -10,7 +10,7 @@ import type { LinkKind } from '@/core/link/device';
 import { serialSupported } from '@/core/link/serial';
 import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
-import { Dots, fadeClass, Icon, Text, type IconName } from '@/shared/ui';
+import { Dots, Icon, Text, type IconName } from '@/shared/ui';
 
 import s from './ConnectOverlay.module.css';
 
@@ -35,14 +35,20 @@ export function ConnectOverlay() {
   };
   const state = (kind: LinkKind): LinkState =>
     tried !== kind ? null : connecting ? { busy: true } : error ? { error } : null;
-  // The picked card keeps its accent border; while it connects the others fade.
+  // The picked card keeps its accent border. While it connects it slides to
+  // the centre and the other card shrinks away; both come back on an error.
+  // The dev mock link just fades both back.
   const picked = (kind: LinkKind): boolean => state(kind) !== null;
-  const faded = (kind: LinkKind): boolean => connecting && tried !== kind;
+  const focus = (kind: LinkKind): Focus =>
+    !connecting ? null : tried === 'mock' ? 'faded' : tried === kind ? 'center' : 'gone';
 
   return (
     <div className={s.overlay}>
       <div className={s.dialog} role="dialog" aria-labelledby="connect-title">
-        <h2 id="connect-title">Connect to the payload</h2>
+        {/* Follows the centred card, keeping to its left edge. */}
+        <h2 id="connect-title" className={cx(s.heading, connecting && tried !== 'mock' && s.headingCentered)}>
+          Connect to the payload
+        </h2>
         <div className={s.options}>
           <LinkOption
             icon="usb"
@@ -54,7 +60,7 @@ export function ConnectOverlay() {
             state={state('usb')}
             busyElsewhere={connecting}
             selected={picked('usb')}
-            faded={faded('usb')}
+            focus={focus('usb')}
             onClick={go('usb')}
           />
           <LinkOption
@@ -72,7 +78,7 @@ export function ConnectOverlay() {
             state={state('ble')}
             busyElsewhere={connecting}
             selected={picked('ble')}
-            faded={faded('ble')}
+            focus={focus('ble')}
             onClick={go('ble')}
           />
         </div>
@@ -86,6 +92,9 @@ export function ConnectOverlay() {
 }
 
 type LinkState = { busy: true } | { error: string } | null;
+/** While a link connects: the picked card is centred, the other is gone
+ *  (both faded while the dev mock connects). */
+type Focus = 'center' | 'gone' | 'faded' | null;
 
 interface OptionProps {
   icon: IconName;
@@ -101,53 +110,56 @@ interface OptionProps {
   busyElsewhere: boolean;
   /** The card the user picked (accent border kept). */
   selected: boolean;
-  /** Another card is connecting: fade this one back. */
-  faded: boolean;
+  focus: Focus;
   onClick: () => void;
 }
 
-function LinkOption({ icon, title, summary, have, lack = [], steps = [], footer, off, state, busyElsewhere, selected, faded, onClick }: OptionProps) {
+function LinkOption({ icon, title, summary, have, lack = [], steps = [], footer, off, state, busyElsewhere, selected, focus, onClick }: OptionProps) {
   const id = `link-${icon}`;
+  const gone = focus === 'gone';
   return (
-    <article className={cx(s.option, off !== null && s.disabled, selected && s.selected, fadeClass(faded))}>
-      <div className={s.head}>
-        <span className={s.icon}><Icon name={icon} /></span>
-        <button
-          type="button"
-          className={s.title}
-          disabled={off !== null || busyElsewhere}
-          aria-busy={state !== null && 'busy' in state}
-          aria-describedby={id}
-          onClick={onClick}
-        >
-          {title}
-        </button>
-      </div>
-      <div id={id} className={s.content}>
-        <p className={s.summary}>{summary}</p>
-        <ul className={s.features}>
-          {have.map((f) => <li key={f}><Icon name="check" /><span>{f}</span></li>)}
-          {lack.map((f) => <li key={f} className={s.lack}><Icon name="x" /><span>{f}</span></li>)}
-        </ul>
-        {steps.length > 0 && (
-          <ol className={s.steps}>
-            {steps.map((st, i) => <li key={i}>{st}</li>)}
-          </ol>
+    // The slot does the move (slide, shrink, collapse); the card inside keeps its own look.
+    <div className={cx(s.slot, focus !== null && s[focus])} inert={gone} aria-hidden={gone || undefined}>
+      <article className={cx(s.option, off !== null && s.disabled, selected && s.selected)}>
+        <div className={s.head}>
+          <span className={s.icon}><Icon name={icon} /></span>
+          <button
+            type="button"
+            className={s.title}
+            disabled={off !== null || busyElsewhere}
+            aria-busy={state !== null && 'busy' in state}
+            aria-describedby={id}
+            onClick={onClick}
+          >
+            {title}
+          </button>
+        </div>
+        <div id={id} className={s.content}>
+          <p className={s.summary}>{summary}</p>
+          <ul className={s.features}>
+            {have.map((f) => <li key={f}><Icon name="check" /><span>{f}</span></li>)}
+            {lack.map((f) => <li key={f} className={s.lack}><Icon name="x" /><span>{f}</span></li>)}
+          </ul>
+          {steps.length > 0 && (
+            <ol className={s.steps}>
+              {steps.map((st, i) => <li key={i}>{st}</li>)}
+            </ol>
+          )}
+          <p className={s.footer}>{footer}</p>
+        </div>
+        {off !== null && <Text as="p" tone="caution" className={s.status}>{off}</Text>}
+        {/* "connecting…" is always laid out and only made visible (opacity), so
+            picking a card never changes its height or shifts the centred dialog. */}
+        {off === null && (
+          state !== null && 'error' in state
+            ? <Text as="p" tone="err" role="alert" className={s.status}>{state.error}</Text>
+            : (
+              <Text as="p" aria-live="polite" aria-hidden={state === null} className={cx(s.status, s.busy, state === null && s.hidden)}>
+                connecting<Dots />
+              </Text>
+            )
         )}
-        <p className={s.footer}>{footer}</p>
-      </div>
-      {off !== null && <Text as="p" tone="caution" className={s.status}>{off}</Text>}
-      {/* "connecting…" is always laid out and only made visible (opacity), so
-          picking a card never changes its height or shifts the centred dialog. */}
-      {off === null && (
-        state !== null && 'error' in state
-          ? <Text as="p" tone="err" role="alert" className={s.status}>{state.error}</Text>
-          : (
-            <Text as="p" aria-live="polite" aria-hidden={state === null} className={cx(s.status, s.busy, state === null && s.hidden)}>
-              connecting<Dots />
-            </Text>
-          )
-      )}
-    </article>
+      </article>
+    </div>
   );
 }

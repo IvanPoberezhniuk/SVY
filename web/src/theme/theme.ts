@@ -189,6 +189,8 @@ export const theme = {
     fast: '0.2s',
     /** Fade in/out (shared/ui/fade). */
     fade: '0.25s',
+    /** Connect overlay: the picked card slides to the centre while the other shrinks away. */
+    move: '0.4s',
     /** Hover/press feedback on anything clickable. */
     hover: '0.18s',
     /** Easing for hover/press feedback. */

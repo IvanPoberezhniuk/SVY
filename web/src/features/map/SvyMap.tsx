@@ -34,12 +34,15 @@ interface Props {
   onPick: (bssid: string) => void;
   /** `fill`: covers its positioned parent (live view); `panel`: bordered block (session viewer). */
   variant?: 'fill' | 'panel';
+  /** Map only: zoom, badge and the AP card are hidden (the live map under
+   *  another page). */
+  idle?: boolean;
   ref?: Ref<MapHandle>;
 }
 
 type Kind = 'probing' | 'online' | 'canvas';
 
-export function SvyMap({ data, selected, onPick, variant = 'fill', ref }: Props) {
+export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false, ref }: Props) {
   const [kind, setKind] = useState<Kind>('probing');
   const prefs = useMapPrefs();
   const accent = useAccent();
@@ -163,7 +166,7 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', ref }: Props)
   };
 
   return (
-    <div ref={host} className={cx(s.map, s[variant])}>
+    <div ref={host} className={cx(s.map, s[variant], idle && s.idle)}>
       {kind === 'online' && <div ref={inner} className={s.inner} />}
       {kind === 'canvas' && (
         <>

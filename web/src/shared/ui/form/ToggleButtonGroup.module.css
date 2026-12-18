@@ -1,34 +1,41 @@
-/* Equal columns, so the accent pill moves by whole button widths (plus the
-   gap): --i is the chosen button, --n the number of buttons (set inline).
-   Same slide as the tab bar's pill (App.module.css). */
+/* One segmented control for the toggles and the tab bar. Equal columns, so
+   the accent pill moves by whole button widths plus the gap: --i is the
+   chosen button, --n the number of buttons (set inline). Hover only
+   brightens the text (no background): the pill is the only fill.
+   --seg-pad-x: a caller may widen the buttons (the tab bar from md). */
 .group {
-  --btn-h: calc(var(--size-input) - 2 * var(--space-2) - 2px);
+  --seg-pad: var(--space-2); --seg-gap: var(--space-2);
+  --btn-h: calc(var(--size-input) - 2 * var(--seg-pad) - 2px);
   position: relative;
-  display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-2); padding: var(--space-2);
+  display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: var(--seg-gap); padding: var(--seg-pad);
   border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-base);
 }
-.small { --btn-h: calc(var(--size-input-small) - 2 * var(--space-2) - 2px); }
+.small { --btn-h: calc(var(--size-input-small) - 2 * var(--seg-pad) - 2px); }
+.large { --btn-h: calc(var(--size-hit) - 2 * var(--space-2)); }
 .fullWidth { display: grid; width: 100%; }
+.bare { --seg-pad: 0px; --seg-gap: 0px; border: 0; border-radius: 0; background: none; }
 
 .pill {
-  position: absolute; top: var(--space-2); bottom: var(--space-2); left: var(--space-2);
-  width: calc((100% - 2 * var(--space-2) - (var(--n) - 1) * var(--space-2)) / var(--n));
-  transform: translateX(calc(var(--i) * (100% + var(--space-2))));
+  position: absolute; top: var(--seg-pad); bottom: var(--seg-pad); left: var(--seg-pad);
+  width: calc((100% - 2 * var(--seg-pad) - (var(--n) - 1) * var(--seg-gap)) / var(--n));
+  transform: translateX(calc(var(--i) * (100% + var(--seg-gap))));
   background: var(--color-accent); border-radius: var(--radius-pill);
   transition: transform var(--motion-fade) var(--motion-ease);
 }
 
 .btn {
-  position: relative;
-  min-height: var(--btn-h); padding: 0 var(--space-6); border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--color-text-dim); font: inherit; cursor: pointer; white-space: nowrap;
-  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-fade) var(--motion-ease);
+  position: relative; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+  min-height: var(--btn-h); padding: 0 var(--seg-pad-x, var(--space-6)); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-muted); font: inherit; text-decoration: none;
+  cursor: pointer; white-space: nowrap;
+  transition: color var(--motion-fade) var(--motion-ease);
 }
 .btn:disabled { opacity: var(--opacity-disabled); cursor: default; }
 @media (hover: hover) {
-  .btn:not(.on, :disabled):hover { background: var(--color-bg-hover); color: var(--color-text); }
+  .btn:not(.on, :disabled):hover { color: var(--color-text-dim); }
 }
-.btn:not(.on, :disabled):active { background: var(--color-bg-hover); }
-.on { color: var(--color-bg-base); }
+.on { color: var(--color-bg-base); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { .pill, .btn { transition: none; } }

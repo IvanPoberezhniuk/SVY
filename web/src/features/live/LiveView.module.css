@@ -4,6 +4,10 @@
   --header-h: calc(var(--size-icon-button) + 2 * var(--space-4));
 }
 
+/* Under another page (App): only the map shows; the FABs and the AP panel
+   are hidden (they would show at the sheet's sides). */
+.idle .fabs, .idle .drawer { visibility: hidden; }
+
 /* Floating action buttons */
 /* Bottom right; below md they sit above the closed drawer handle (an open
    drawer covers them). */

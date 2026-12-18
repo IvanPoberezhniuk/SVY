@@ -1,7 +1,8 @@
 // Live view: map (zoom top right) + FABs bottom right (map settings last,
 // its panel opens to the left) + AP table. Below md
 // the table is a bottom drawer; from md a panel at the bottom left, open by
-// default.
+// default. The view stays mounted under the other pages (App): while one is
+// open (`active` false) only the map shows, its controls are hidden.
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
@@ -36,7 +37,7 @@ type FabId = 'scan' | 'rec' | 'mark';
  *  restarts the animation when the same button is pressed again. */
 interface Hint { fab: FabId; text: string; err: boolean; key: number }
 
-export function LiveView() {
+export function LiveView({ active }: { active: boolean }) {
   const status = useStatus();
   const data = useLiveMapData();
   const map = useRef<MapHandle>(null);
@@ -147,8 +148,8 @@ export function LiveView() {
   };
 
   return (
-    <div className={s.live}>
-      <SvyMap ref={map} data={data} selected={selected} onPick={pick} />
+    <div className={cx(s.live, !active && s.idle)}>
+      <SvyMap ref={map} data={data} selected={selected} onPick={pick} idle={!active} />
       <div className={s.fabs}>
         <div className={s.slot}>
           {hintFor('scan')}

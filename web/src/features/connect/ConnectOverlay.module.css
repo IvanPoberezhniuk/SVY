@@ -11,16 +11,35 @@
    top when the dialog is taller than the screen (justify/align-center would
    cut the top off). */
 .dialog { width: 100%; max-width: var(--size-dialog); margin: auto; }
-.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-6); }
+.heading { transition: transform var(--motion-move) cubic-bezier(.2, .8, .2, 1); }
+.options { display: flex; flex-direction: column; gap: var(--space-6); margin-top: var(--space-6); }
+
+/* Each card sits in a slot that does the move while a link connects:
+   - xs (stacked): the other card fades, shrinks and collapses its row (the
+     0fr grid row trick, plus a negative margin that eats the gap), so the
+     picked card ends up alone and the dialog re-centres;
+   - sm and up (side by side): the row keeps its size, the other card fades
+     and shrinks in place and the picked one slides half a card plus half the
+     gap, which is exactly to the centre.
+   Every step is a transition, so an error plays it backwards. */
+.slot {
+  display: grid; grid-template-rows: 1fr; min-width: 0;
+  transition: opacity var(--motion-move) ease, transform var(--motion-move) cubic-bezier(.2, .8, .2, 1),
+    grid-template-rows var(--motion-move) ease, margin var(--motion-move) ease;
+}
+.slot > .option { min-height: 0; }
+.gone { opacity: 0; transform: scale(.9); pointer-events: none; grid-template-rows: 0fr; }
+.gone > .option { overflow: hidden; }
+.gone:first-child { margin-bottom: calc(-1 * var(--space-6)); }
+.gone:last-child { margin-top: calc(-1 * var(--space-6)); }
+.faded { opacity: var(--opacity-faded); pointer-events: none; }
 
 .option {
   position: relative; display: flex; flex-direction: column;
   background: var(--color-bg-window); border: var(--size-border-strong) solid var(--color-border); border-radius: var(--radius-lg);
   padding: var(--space-6);
 }
-/* Two classes so this list beats shared fade's `transition: opacity` whatever
-   the stylesheet order; it keeps the same opacity fade. */
-.options > .option { transition: border-color var(--motion-fast), opacity var(--motion-fade) ease; }
+.option { transition: border-color var(--motion-fast); }
 /* Hover, keyboard focus and the picked card share the accent border; the
    picked one keeps it while connecting or showing its error. */
 .option:not(.disabled):hover, .option:focus-within, .option.selected { border-color: var(--color-accent); }
@@ -77,5 +96,20 @@
 
 @media (min-width: 600px) {
   .overlay { padding: var(--space-8); }
-  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Side by side the row keeps its height: no collapse, no gap eating. */
+  .gone { grid-template-rows: 1fr; }
+  .gone:first-child, .gone:last-child { margin: 0; }
+  .gone > .option { overflow: visible; }
+  /* The centred card's left edge sits (card + gap) / 2 from the dialog's,
+     whichever card it is; the heading spans the dialog (2 cards + gap), so
+     that is 25% of its own width plus a quarter of the gap. */
+  .headingCentered { transform: translateX(calc(25% + var(--space-6) / 4)); }
+  .center:first-child { transform: translateX(calc(50% + var(--space-6) / 2)); }
+  .center:last-child { transform: translateX(calc(-50% - var(--space-6) / 2)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot { transition: opacity var(--motion-fade) ease; }
+  .heading { transition: none; }
 }
