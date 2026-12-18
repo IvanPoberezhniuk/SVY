@@ -9,7 +9,7 @@ import { useHotkeys } from 'react-hotkeys-hook';
 
 import { clockAt, elapsedStr, seenAt, stepRecord, type Timeline } from '@/core/survey/timeline';
 import { cx } from '@/shared/lib/cx';
-import { Button, Icon, MenuButton } from '@/shared/ui';
+import { Button, Icon, MenuButton, useIconMotion } from '@/shared/ui';
 
 import { SPEEDS, type PlaybackClock } from '../clock';
 import { useClockState } from '../hooks/use-playback';
@@ -21,14 +21,20 @@ import { Scrubber } from './components/scrubber';
 
 export function PlaybackBar({ tl, clock, active }: { tl: Timeline; clock: PlaybackClock; active: boolean }) {
   const st = useClockState(clock);
+  const back = useIconMotion('nudgeLeft');
+  const fwd = useIconMotion('nudgeRight');
+  const skip = (ms: number): void => {
+    (ms < 0 ? back : fwd).play();
+    clock.skip(ms);
+  };
   const enabled = active && tl.duration > 0;
   const opts = { enabled, ignoreEventWhen: ownedElsewhere, preventDefault: true };
 
   useHotkeys('space, k', () => clock.toggle(), { ...opts, ignoreEventWhen: onButton }, [clock]);
   useHotkeys('left', () => clock.skip(-SEEK_MS), opts, [clock]);
   useHotkeys('right', () => clock.skip(SEEK_MS), opts, [clock]);
-  useHotkeys('j', () => clock.skip(-JUMP_MS), opts, [clock]);
-  useHotkeys('l', () => clock.skip(JUMP_MS), opts, [clock]);
+  useHotkeys('j', () => skip(-JUMP_MS), opts, [clock]);
+  useHotkeys('l', () => skip(JUMP_MS), opts, [clock]);
   useHotkeys('comma, period', (e) => {
     clock.pause();
     clock.seek(stepRecord(tl, clock.get().t, e.code === 'Comma' ? -1 : 1));
@@ -51,11 +57,11 @@ export function PlaybackBar({ tl, clock, active }: { tl: Timeline; clock: Playba
           aria-label={st.playing ? 'pause' : 'play'} title={st.playing ? 'Pause (k)' : 'Play (k)'}>
           <Icon name={st.playing ? 'pause' : 'play'} />
         </Button>
-        <Button iconOnly size="small" disabled={!enabled} onClick={() => clock.skip(-JUMP_MS)} aria-label="back 10 seconds" title="Back 10 s (j)">
-          <Icon name="skipBack" />
+        <Button iconOnly size="small" disabled={!enabled} onClick={() => skip(-JUMP_MS)} aria-label="back 10 seconds" title="Back 10 s (j)">
+          <Icon key={back.key} name="skipBack" className={back.className} />
         </Button>
-        <Button iconOnly size="small" disabled={!enabled} onClick={() => clock.skip(JUMP_MS)} aria-label="forward 10 seconds" title="Forward 10 s (l)">
-          <Icon name="skipForward" />
+        <Button iconOnly size="small" disabled={!enabled} onClick={() => skip(JUMP_MS)} aria-label="forward 10 seconds" title="Forward 10 s (l)">
+          <Icon key={fwd.key} name="skipForward" className={fwd.className} />
         </Button>
         <span className={s.time}>
           {clockStr && <span className={s.utc}>{clockStr}</span>}

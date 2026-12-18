@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { api } from '@/core/api';
 import { useLink, useOnLinkSettled } from '@/store';
 import { errMsg } from '@/shared/lib/errors';
-import { Button, Card, CardSkeleton, Row, Text } from '@/shared/ui';
+import { Button, Card, CardSkeleton, Icon, Row, Text, useIconMotion } from '@/shared/ui';
 
 import { type Load } from './payload-settings.types';
 import { PayloadForm } from './components/payload-form';
@@ -14,12 +14,13 @@ import { PayloadForm } from './components/payload-form';
 export function PayloadSettings() {
   const { full } = useLink();
   const [state, setState] = useState<Load>({ kind: 'loading' });
+  const spin = useIconMotion('spin');
 
-  const load = (): void => {
+  const load = async (): Promise<void> => {
     if (!full) return setState({ kind: 'usb_only' });
-    api.config().then((config) => setState({ kind: 'ok', config }), (e) => setState({ kind: 'error', message: errMsg(e) }));
+    await api.config().then((config) => setState({ kind: 'ok', config }), (e) => setState({ kind: 'error', message: errMsg(e) }));
   };
-  useOnLinkSettled(load);
+  useOnLinkSettled(() => void load());
 
   switch (state.kind) {
     case 'loading':
@@ -34,10 +35,15 @@ export function PayloadSettings() {
       return (
         <Card title="Payload">
           <Text as="p" tone="err" role="alert">{`Cannot load the settings: ${state.message}`}</Text>
-          <Row><Button onClick={() => { setState({ kind: 'loading' }); load(); }}>Retry</Button></Row>
+          {/* The error stays while retrying; the arrows turn until the answer. */}
+          <Row>
+            <Button onClick={() => void spin.hold(load())}>
+              <Icon key={spin.key} name="refresh" className={spin.className} />Retry
+            </Button>
+          </Row>
         </Card>
       );
     case 'ok':
-      return <PayloadForm key={JSON.stringify(state.config)} config={state.config} onSaved={load} />;
+      return <PayloadForm key={JSON.stringify(state.config)} config={state.config} onSaved={() => void load()} />;
   }
 }

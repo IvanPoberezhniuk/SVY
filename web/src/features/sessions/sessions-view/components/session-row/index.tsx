@@ -1,6 +1,8 @@
+import { useState } from 'react';
+
 import { bytesStr, utcStr } from '@/core/format';
 import { clickAnchor } from '@/features/owner-key';
-import { Button, Checkbox, Icon, TableCell, TableRow, Text } from '@/shared/ui';
+import { Button, Checkbox, Icon, Spinner, TableCell, TableRow, Text } from '@/shared/ui';
 import { statusWord } from '@/features/sessions/session-table';
 
 import s from '../../sessions-view.module.css';
@@ -9,6 +11,12 @@ import { stopClick } from '../../sessions-view.helpers';
 import { KeyCell } from '../key-cell';
 
 export function SessionRow({ info, localKid, checked, busy, onToggle, onView, onDownload, onDelete }: RowProps) {
+  // Fetching this file (~91 KB/s over USB): a spinner in place of the icon.
+  const [loading, setLoading] = useState(false);
+  const fetchFile = (): void => {
+    setLoading(true);
+    void onDownload().finally(() => setLoading(false));
+  };
   return (
     <TableRow selected={checked} onClick={(e) => onView(clickAnchor(e))}>
       <TableCell align="left" className={s.check} onClick={stopClick}>
@@ -36,8 +44,9 @@ export function SessionRow({ info, localKid, checked, busy, onToggle, onView, on
             onClick={(e) => onView(e.currentTarget)}>
             <Icon name="eye" />
           </Button>
-          <Button iconOnly size="small" aria-label={`download session #${info.id}`} disabled={busy} onClick={onDownload}>
-            <Icon name="download" />
+          <Button iconOnly size="small" aria-label={`download session #${info.id}`} disabled={busy || loading}
+            aria-busy={loading} onClick={fetchFile}>
+            {loading ? <Spinner className={s.rowSpinner} /> : <Icon name="download" />}
           </Button>
           <Button iconOnly size="small" variant="danger" aria-label={`delete session #${info.id}`}
             disabled={busy || info.open} title={info.open ? 'Stop recording first' : undefined} onClick={onDelete}>

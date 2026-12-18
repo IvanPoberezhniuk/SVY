@@ -8,6 +8,7 @@ export interface RowProps {
   busy: boolean;
   onToggle: () => void;
   onView: (anchor: GateAnchor) => void;
-  onDownload: () => void;
+  /** Resolves when the file is saved (or the error shown). */
+  onDownload: () => Promise<void>;
   onDelete: () => void;
 }

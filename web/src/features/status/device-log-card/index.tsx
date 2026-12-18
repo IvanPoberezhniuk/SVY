@@ -6,7 +6,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { store, useLink, useLive } from '@/store';
 import { download } from '@/shared/lib/download';
-import { Button, Card, InputAdornment, Icon, Text, TextField, toast, toneClass } from '@/shared/ui';
+import {
+  Button, Card, doneClass, InputAdornment, Icon, Text, TextField, toast, toneClass, useDoneMark, useIconMotion,
+} from '@/shared/ui';
 
 import s from '../status.module.css';
 
@@ -21,6 +23,9 @@ export function DeviceLogCard() {
   const [filter, setFilter] = useState('');
   const pre = useRef<HTMLPreElement>(null);
   const atBottom = useRef(true);
+  const copied = useDoneMark();
+  const saved = useDoneMark();
+  const shake = useIconMotion('shake');
 
   const all = frozen ?? live;
   const f = filter.trim().toLowerCase();
@@ -32,9 +37,15 @@ export function DeviceLogCard() {
   }, [lines, rev]);
 
   const copy = (): void => {
-    navigator.clipboard.writeText(lines.join('\n')).then(() => toast(`copied ${lines.length} lines`), () => toast('copy failed', 'err'));
+    navigator.clipboard.writeText(lines.join('\n')).then(() => {
+      copied.mark();
+      toast(`copied ${lines.length} lines`);
+    }, () => toast('copy failed', 'err'));
   };
-  const save = (): void => download(`svy-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, `${all.join('\n')}\n`, 'text/plain');
+  const save = (): void => {
+    download(`svy-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, `${all.join('\n')}\n`, 'text/plain');
+    saved.mark();
+  };
 
   return (
     <Card
@@ -45,10 +56,14 @@ export function DeviceLogCard() {
             onClick={() => setFrozen(frozen ? null : [...live])}>
             <Icon name={frozen ? 'play' : 'pause'} />
           </Button>
-          <Button iconOnly aria-label="copy" title="Copy" onClick={copy} disabled={lines.length === 0}><Icon name="copy" /></Button>
-          <Button iconOnly aria-label="save" title="Save to file" onClick={save} disabled={all.length === 0}><Icon name="download" /></Button>
-          <Button iconOnly variant="danger" aria-label="clear" title="Clear" onClick={() => { store.clearLog(); setFrozen(null); }} disabled={all.length === 0}>
-            <Icon name="trash" />
+          <Button iconOnly aria-label="copy" title="Copy" onClick={copy} disabled={lines.length === 0}>
+            {copied.done ? <Icon name="check" className={doneClass} /> : <Icon name="copy" />}
+          </Button>
+          <Button iconOnly aria-label="save" title="Save to file" onClick={save} disabled={all.length === 0}>
+            {saved.done ? <Icon name="check" className={doneClass} /> : <Icon name="download" />}
+          </Button>
+          <Button iconOnly variant="danger" aria-label="clear" title="Clear" onClick={() => { shake.play(); store.clearLog(); setFrozen(null); }} disabled={all.length === 0}>
+            <Icon key={shake.key} name="trash" className={shake.className} />
           </Button>
         </div>
       )}

@@ -211,6 +211,13 @@ export const theme = {
     stagger: '30ms',
     /** Easing with a slight overshoot for the popup grow. */
     spring: 'cubic-bezier(.34, 1.56, .64, 1)',
+    /** Press feedback on a button's icon (shared/ui/icon-motion): pop, wave, nudge, shake. */
+    press: '0.45s',
+    /** One turn of a refresh/retry icon; it spins while the work runs and stops on a full turn. */
+    spin: '0.7s',
+    spinMs: 700,
+    /** How long Copy/Save show a check mark after they worked. */
+    doneMs: 1200,
   },
   opacity: {
     /** An item pushed back while another is picked (shared/ui/fade). */

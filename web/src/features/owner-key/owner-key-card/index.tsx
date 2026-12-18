@@ -9,7 +9,7 @@ import { forgetKeyFileLocal, loadKeyFileLocal, type KeyFile } from '@/core/crypt
 import { setUnlockedKey } from '@/core/keys';
 import { useLink, useOnLinkSettled, useUnlockedKey } from '@/store';
 import { errMsg } from '@/shared/lib/errors';
-import { Button, Card, MenuButton, Row, Text, toast, useConfirm, type MenuAction } from '@/shared/ui';
+import { Button, Card, MenuButton, Row, Spinner, Text, toast, useConfirm, type MenuAction } from '@/shared/ui';
 
 import { downloadBackup } from '../owner-key';
 
@@ -30,6 +30,7 @@ export function OwnerKeyCard() {
   const local = loadKeyFileLocal();
   const bumpLocal = (): void => setLocalRev((n) => n + 1);
   const confirm = useConfirm();
+  const [uploading, setUploading] = useState(false);
 
   useOnLinkSettled(() => {
     if (!full) setDevice(null);
@@ -43,11 +44,14 @@ export function OwnerKeyCard() {
       confirmLabel: 'Replace',
       tone: 'danger',
     }))) return;
+    setUploading(true);
     try {
       setDevice(await api.setKey(doc.pub));
       toast('payload key updated');
     } catch (e) {
       toast(errMsg(e), 'err');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -111,7 +115,11 @@ export function OwnerKeyCard() {
           )}
           <div className={s.actions}>
             {key ? <Button onClick={() => setUnlockedKey(null)}>Lock</Button> : <UnlockForm />}
-            {canUpload && <Button variant="primary" onClick={() => void upload(local)}>Use on payload</Button>}
+            {canUpload && (
+              <Button variant="primary" disabled={uploading} aria-busy={uploading} onClick={() => void upload(local)}>
+                {uploading ? <><Spinner />Uploading…</> : 'Use on payload'}
+              </Button>
+            )}
           </div>
         </>
       )}

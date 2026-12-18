@@ -15,7 +15,7 @@ import { overlaps, useChrome } from '@/shared/hooks/use-chrome';
 import { errMsg } from '@/shared/lib/errors';
 import { cx } from '@/shared/lib/cx';
 import { media, theme } from '@/theme';
-import { Button, Icon, Text, toast, useConfirm } from '@/shared/ui';
+import { Button, Icon, Text, toast, useConfirm, useIconMotion } from '@/shared/ui';
 
 import { useLiveMapData } from '../hooks/use-live-map-data';
 import s from './live-view.module.css';
@@ -44,6 +44,9 @@ export function LiveView({ active }: { active: boolean }) {
   const [count, setCount] = useState('');
   const confirm = useConfirm();
   const gate = useKeyGate();
+  const wave = useIconMotion('wave');
+  const fitPop = useIconMotion('pop');
+  const shake = useIconMotion('shake');
 
   // md and up: the panel spans the height between the window edges, and
   // only steps below the HUD / above the tab bar if it would run under one.
@@ -139,6 +142,7 @@ export function LiveView({ active }: { active: boolean }) {
       confirmLabel: 'Clear',
       tone: 'danger',
     }))) return;
+    shake.play();
     void act(() => api.surveyClear(), 'table cleared');
   };
 
@@ -174,12 +178,12 @@ export function LiveView({ active }: { active: boolean }) {
         </div>
         <div className={s.slot}>
           {hintFor('mark')}
-          <button type="button" className={s.fab} aria-label="mark position" title={recording ? 'Mark position' : 'Mark position (recording only)'} disabled={!recording} onClick={() => void fabAct('mark', () => api.mark(), 'position marked')}>
-            <Icon name="flag" />
+          <button type="button" className={s.fab} aria-label="mark position" title={recording ? 'Mark position' : 'Mark position (recording only)'} disabled={!recording} onClick={() => { wave.play(); void fabAct('mark', () => api.mark(), 'position marked'); }}>
+            <Icon key={wave.key} name="flag" className={wave.className} />
           </button>
         </div>
-        <button type="button" className={s.fab} aria-label="fit map" title="Fit map to access points" onClick={() => map.current?.fit()}>
-          <Icon name="map" />
+        <button type="button" className={s.fab} aria-label="fit map" title="Fit map to access points" onClick={() => { fitPop.play(); map.current?.fit(); }}>
+          <Icon key={fitPop.key} name="map" className={fitPop.className} />
         </button>
         <MapSettings fabClass={s.fab} openClass={s.open} />
       </div>
@@ -202,7 +206,7 @@ export function LiveView({ active }: { active: boolean }) {
         </div>
         <ApTable className={s.table} rows={data.aps} selected={selected} onPick={setSelected} onZoom={(b) => map.current?.zoomTo(b)} onCount={setCount} />
         <Button iconOnly variant="danger" className={s.clear} aria-label="clear AP table" title="Clear AP table" onClick={() => void clearTable()}>
-          <Icon name="trash" />
+          <Icon key={shake.key} name="trash" className={shake.className} />
         </Button>
       </section>
     </div>

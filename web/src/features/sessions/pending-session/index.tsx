@@ -11,7 +11,7 @@ import { WrongKeyError } from '@/core/crypto/session';
 import { onKeyChange, unlockedKey } from '@/core/keys';
 import { KeyForm } from '@/features/owner-key';
 import { errMsg } from '@/shared/lib/errors';
-import { Button, Icon, Text } from '@/shared/ui';
+import { Button, Icon, Text, useIconMotion } from '@/shared/ui';
 
 import s from './pending-session.module.css';
 
@@ -24,6 +24,7 @@ export function PendingBody({ si, openWith }: { si: SessionInfo; openWith: (si: 
   const [attempt, setAttempt] = useState<Attempt>(null);
   const [form, setForm] = useState(false);
   const tried = useRef<unknown>(null);
+  const spin = useIconMotion('spin');
 
   // A new key (unlocked here or anywhere else) gets a fresh try.
   const [seenKey, setSeenKey] = useState(key);
@@ -55,7 +56,10 @@ export function PendingBody({ si, openWith }: { si: SessionInfo; openWith: (si: 
     return (
       <div className={s.center}>
         <Text tone="err" role="alert" className={s.text}>{`Cannot open session #${si.id}: ${attempt.error}`}</Text>
-        <Button size="small" onClick={() => { setAttempt(null); void run(); }}>Retry</Button>
+        {/* The error stays while retrying; the arrows turn until the answer. */}
+        <Button size="small" onClick={() => void spin.hold(run())}>
+          <Icon key={spin.key} name="refresh" className={spin.className} />Retry
+        </Button>
       </div>
     );
   }

@@ -14,7 +14,7 @@ import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';
 import {
   Button, Card, Checkbox, FileButton, Icon, InputAdornment, ModalBackdrop, Row, Table, TableBody, TableCell, TableContainer,
-  TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm,
+  TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm, useIconMotion,
 } from '@/shared/ui';
 
 import { sessionFileName } from '../session-model';
@@ -47,6 +47,7 @@ export function SessionsView({ active }: { active: boolean }) {
   const gate = useKeyGate();
   const confirm = useConfirm();
   const fileAnchor = useRef<HTMLSpanElement>(null);
+  const spin = useIconMotion('spin');
 
   const sessions = list.kind === 'ok' ? list.sessions : NONE;
   const rows = useMemo(() => filterSort(sessions, view.query, view.key, view.desc), [sessions, view]);
@@ -263,8 +264,8 @@ export function SessionsView({ active }: { active: boolean }) {
                   <Icon name="upload" />
                 </FileButton>
               </span>
-              <Button iconOnly aria-label="refresh" disabled={!!busy} onClick={() => void refresh()}>
-                <Icon name="refresh" />
+              <Button iconOnly aria-label="refresh" disabled={!!busy} onClick={() => void spin.hold(refresh())}>
+                <Icon key={spin.key} name="refresh" className={spin.className} />
               </Button>
             </Row>
           )}>

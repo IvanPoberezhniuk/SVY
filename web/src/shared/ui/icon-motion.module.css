@@ -1,0 +1,38 @@
+/* Press feedback on a button's icon (icon-motion.ts). One run each; .loop
+   repeats .spin while the work runs. */
+.spin { animation: icon-spin var(--motion-spin) var(--motion-ease); }
+.spin.loop { animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes icon-spin { to { transform: rotate(360deg); } }
+
+.pop { animation: icon-pop var(--motion-press) var(--motion-spring); }
+@keyframes icon-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* The flag swings from its pole (bottom left). */
+.wave { transform-origin: 20% 90%; animation: icon-wave var(--motion-press) var(--motion-ease); }
+@keyframes icon-wave {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-14deg) scale(1.12); }
+  65% { transform: rotate(8deg); }
+}
+
+.nudgeLeft { animation: icon-nudge-left var(--motion-press) var(--motion-ease); }
+.nudgeRight { animation: icon-nudge-right var(--motion-press) var(--motion-ease); }
+@keyframes icon-nudge-left { 40% { transform: translateX(-4px); } }
+@keyframes icon-nudge-right { 40% { transform: translateX(4px); } }
+
+.shake { transform-origin: 50% 20%; animation: icon-shake var(--motion-press) var(--motion-ease); }
+@keyframes icon-shake {
+  20% { transform: rotate(-12deg); }
+  45% { transform: rotate(10deg); }
+  70% { transform: rotate(-6deg); }
+  100% { transform: rotate(0); }
+}
+
+.done { color: var(--color-ok); }
+
+/* Reduced motion: one-shot moves are dropped; a held spin becomes a pulse,
+   so waiting still shows. */
+@media (prefers-reduced-motion: reduce) {
+  .spin, .pop, .wave, .nudgeLeft, .nudgeRight, .shake { animation: none; }
+  .spin.loop { animation: svy-pulse var(--motion-pulse) ease-in-out infinite; }
+}

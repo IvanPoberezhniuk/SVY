@@ -17,6 +17,7 @@ export { Switch, type SwitchProps } from './form/switch';
 export { TextField, type TextFieldProps } from './form/text-field';
 export { ToggleButton, ToggleButtonGroup, type ToggleButtonGroupProps } from './form/toggle-button-group';
 export { Icon, type IconName } from './icon';
+export { doneClass, useDoneMark, useIconMotion, type IconMotion } from './icon-motion';
 export { ModalBackdrop } from './modal-backdrop';
 export { ModalHost } from './modal/modal-host';
 export type { ConfirmOptions, PromptOptions } from './modal/modal';
