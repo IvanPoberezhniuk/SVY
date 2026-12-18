@@ -7,8 +7,14 @@ description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA pa
 
 ## Facts
 
-- Module: HGLRC M100-5883, 115200 baud, 10 Hz, NMEA + UBX interleaved (UGV bench measurement 2026-11-21).
+- Module: HGLRC M100-5883, 115200 baud, 10 Hz, factory NMEA + UBX interleaved (UGV bench measurement 2026-11-21).
   Talkers GP/GN/GL/GA/GB/GQ.
+- **Output config (decided 2026-12-18, user):** `svy_ubx.c` builds one
+  UBX-CFG-VALSET (layers RAM + BBR): GGA, RMC, GSA every epoch, GSV every 10th
+  (1 Hz), GLL/VTG/GNS/GST/GRS/ZDA off, UBX output off, 100 ms rate. The gps
+  task sends it when the module starts talking and again (10 s apart, max 5
+  per connection) while UBX bytes still arrive. Measured: 148.5 → 69
+  sentences/s, 0 binary/checksum errors, 0 overflows over 2 min of recording.
 - Framing ported from `F:\ugv\controller\firmware\esp32\components\ugv_gps\ugv_nmea.c`:
   it rejects bad checksums and aborts a line on a non-printable byte (UBX).
   Field parsing uses vendored **minmea** (`firmware/components/minmea`, WTFPL,
@@ -23,7 +29,8 @@ description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA pa
 |---|---|---|
 | `svy_nmea.c/.h` | byte-wise parser; GGA (pos, alt, sats, hdop, quality), RMC (pos, speed, course, **date ddmmyy**); GSV/GSA into `sky` (satellites in view, C/N0, used set, fix mode, PDOP/VDOP) for diagnostics | yes |
 | `svy_gps.c/.h` | status (NOT_PRESENT/NO_FIX/FIX/STALE, stale after 2 s), fix ring (64 entries ≈ 6.4 s at 10 Hz), `svy_gps_position_at()`, `svy_time_to_unix()` | yes |
-| `svy_gps_uart.c` | UART1 driver install, `gps` task, feeds the parser under a mutex, pushes a ring entry per completed epoch | ESP |
+| `svy_ubx.c/.h` | UBX-CFG-VALSET frame builder and the payload's output config | yes |
+| `svy_gps_uart.c` | UART1 driver install (8 KB RX ring, ISR in IRAM), `gps` task on core 1, feeds the parser under a mutex, sends the output config | ESP |
 
 - **Epoch:** one fix entry is pushed when a GGA with a valid fix arrives. RMC
   fills speed/course/date for the next push. The ring entry timestamp is the
@@ -48,7 +55,11 @@ description: TRIGGER when working on SVY GPS input — UART1 driver, the NMEA pa
 - No bytes or no valid sentences → `NOT_PRESENT`. Scanning continues without position.
 - No sentence for 2 s → `STALE`, treated as no fix. The last position is kept for display only.
 - Fix lost → `NO_FIX`. Sightings are recorded without `POS_VALID`.
-- UART overflow → flush the driver FIFO, count it, continue (the parser resyncs on `$`).
+- UART overflow (FIFO or ring) → count it and keep reading the ring; only the
+  bytes that did not fit are lost (the parser drops the cut line by checksum
+  and resyncs on `$`). Never flush: the ring holds good data.
+- Module ignores the config (not an M10, GPIO15 not wired) → after 5 tries the
+  task logs a warning and lives with the factory output.
 
 ## Tests (`Tests/esp32/test_nmea.c`, `test_gps.c`)
 

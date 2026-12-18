@@ -41,11 +41,30 @@ pure-C modules (`svy_nmea`, `svy_gps`, `svy_survey`, `svy_record`,
 `svy_seal_format`, `svy_recorder`, `svy_scan_util`, `svy_store_probe`) do not
 lock. Their callers do.
 
+## Flash and the cache (ESP32-S3-N16R8)
+
+Code, rodata and the LittleFS sessions share one flash chip, and flash and
+PSRAM share one cache. Without help, every LittleFS read/write/erase turns
+the cache off: every task not in IRAM stops on both cores and non-IRAM
+interrupts wait. That overflowed the GPS UART while recording (measured
+2026-12-18: +1-2 overflows every ~6 s, 46 checksum errors in 2 min). Fixes
+(2026-12-18):
+
+- `CONFIG_SPIRAM_XIP_FROM_PSRAM`: code and rodata are copied to PSRAM at boot
+  and run from there, so flash operations leave the cache on.
+- `CONFIG_UART_ISR_IN_IRAM` and an 8 KB GPS RX ring: margin if a stall comes
+  from somewhere else.
+- Flash in QIO mode; the storage usage walk (47-226 ms of reads) runs only
+  after mount/close/delete, not every 30 s.
+- GPS output trimmed to ~4.7 KB/s (`svy_ubx.h`) instead of 65-90 % of the line.
+
+Measured after: 0 overflows and 0 NMEA errors over 2 min of recording.
+
 ## Tasks
 
 | Task | Prio | Stack | Period / trigger |
 |---|---:|---:|---|
-| `gps` | 6 | 4 KB | UART1 events, ~600 B per 100 ms burst |
+| `gps` | 6 (core 1) | 4 KB | UART1 events, ~470 B per 100 ms epoch (69 sentences/s); 8 KB RX ring, ISR in IRAM |
 | `scanner` | 5 | 6 KB | one `esp_wifi_scan_start` per channel, waits for `WIFI_EVENT_SCAN_DONE` |
 | `svy_writer` | 3 | 8 KB | drains the record queue (512 records, PSRAM) into the recorder; 1 Hz recorder tick (open, track record, 5 s flush, full check) |
 | main | 1 | 3.5 KB | 50 ms: BOOT button, BLE ops/feed; 1 Hz: track ring, status, BLE notify, LED |
@@ -87,6 +106,8 @@ half speed (≈ 3.2 s per sweep) and IDF logs a coexistence warning about
 
 | Failure | Behavior |
 |---|---|
+| GPS UART overflow | Counted (`gps.overflows`); the RX ring is still read, only the bytes that did not fit are lost. |
+| GPS ignores the output config | Resent 10 s apart while UBX bytes arrive, max 5 per connection, then a warning; the factory output is parsed as before. |
 | No GPS module / no valid sentences | Scanning continues. Records have no `POS_VALID`/`TIME_VALID`. The status shows `not_present`. |
 | GPS stale (> 2 s without a valid sentence) | As no fix. The last position is kept but not marked valid. |
 | No GPS time yet | Recording waits up to 60 s for time (`no_time`), then opens with `created_unix = 0`. Records carry `uptime_ms`. |

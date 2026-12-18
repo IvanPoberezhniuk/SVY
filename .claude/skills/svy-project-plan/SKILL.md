@@ -107,6 +107,13 @@ Do not return to these without a documented reason:
 - active probing as the default: it transmits and reveals the payload;
 - BLE as the only phone link: no iOS Web Bluetooth, and too slow for downloads;
 - taking GPS from the flight controller (MSP/CRSF): the user decided on a standalone payload.
+- **a receive-only GPS link on factory settings (superseded 2026-12-18, user decision).**
+  The factory NMEA + UBX output (148 sentences/s) filled 65-90 % of 115200 baud and,
+  with LittleFS writes stopping the reader, overflowed the UART while recording. The
+  firmware now sets the module's output (`svy_ubx.h`); see svy-gps.
+- **external EEPROM/FRAM/microSD for sessions (rejected 2026-12-18):** a 32 KB EEPROM
+  holds ~2 min of records; FRAM/SD add weight, wiring and connector risk. The shared-
+  flash stall is solved on-chip instead (XIP from PSRAM, UART ISR in IRAM).
 - **SoftAP + HTTP server as the phone/PC link (superseded 2026-12-17, user decision).**
   Bench finding: while scanning, the radio sits on the AP channel only ~30 of every
   ~270 ms (≈ 11 %), so most beacons are never sent and PCs often don't list the

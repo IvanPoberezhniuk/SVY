@@ -56,8 +56,8 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 
 - `gps.status`: `not_present` | `no_fix` | `fix` | `stale`. Outside `fix`, the position is the last known one,
   and the UI greys it out.
-- `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: normally
-  UBX binary interleaved with NMEA, expected), too long (`long`), bad or missing `*hh` (`checksum`),
+- `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: UBX binary
+  interleaved with NMEA; 0 once the firmware has configured the module, rising means it lost the setting), too long (`long`), bad or missing `*hh` (`checksum`),
   or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
 - `rec.elapsed_s`: seconds since the open session started (device uptime, so it
   needs no GPS time); `0` when not recording. Not in the BLE status.

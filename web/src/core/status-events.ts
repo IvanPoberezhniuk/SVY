@@ -49,8 +49,8 @@ export function statusEvents(prev: Status | null, next: Status): StatusEvent[] {
     out.push({ text: `first position ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`, tone: 'ok' });
   }
   if (g.err && p.err) {
-    // Lines cut by UBX binary are expected (the module interleaves both):
-    // only corrupt (checksum) and rejected (format) sentences are events.
+    // Lines cut by UBX binary are not events (old firmware leaves the
+    // module's factory UBX output on; new firmware turns it off): only corrupt (checksum) and rejected (format) sentences are events.
     const bad = g.err.checksum - p.err.checksum;
     const fmt = g.err.format - p.err.format;
     if (bad > 0 && (p.err.checksum === 0 || bad >= NMEA_ERR_BURST)) {

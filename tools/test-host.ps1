@@ -52,6 +52,9 @@ try {
         "-I$gps/include", "-isystem", $minmeaDir, "Tests/esp32/test_gps.c", "$gps/svy_gps.c",
         "$gps/svy_nmea.c", $minmea
     ))
+    Build-And-Run "test_ubx" ($common + @(
+        "-I$gps/include", "Tests/esp32/test_ubx.c", "$gps/svy_ubx.c"
+    ))
     Build-And-Run "test_record" ($common + @(
         "-I$rec/include", "Tests/esp32/test_record.c", "$rec/svy_record.c"
     ))

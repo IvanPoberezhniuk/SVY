@@ -3,11 +3,16 @@
 
 /* GPS on hardware UART1 (GPIO16 RX / GPIO15 TX, 115200 baud) and the
  * thread-safe accessors every other task uses. Owns the single svy_gps_t.
+ * The gps task (core 1) also sets the module's output (svy_ubx.h) when it
+ * starts talking and whenever UBX binary reappears, at most 5 times per
+ * connection, 10 s apart.
  *
  * Failure behaviour: if the driver cannot be installed, svy_gps_uart_start
  * returns the error and the getters report NOT_PRESENT; scanning goes on
- * without positions. A FIFO overflow flushes the UART and is counted; the
- * NMEA parser resynchronises on the next '$'. */
+ * without positions. A FIFO or ring overflow is counted and the ring is
+ * still read (only the bytes that did not fit are lost); the NMEA parser
+ * drops the cut line by checksum and resynchronises on the next '$'. A
+ * module that ignores the config keeps its factory output. */
 
 #include "svy_gps.h"
 

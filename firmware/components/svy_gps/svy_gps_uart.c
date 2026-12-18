@@ -1,6 +1,7 @@
 #include "svy_gps_uart.h"
 
 #include "svy_board.h"
+#include "svy_ubx.h"
 
 #include "driver/gpio.h"
 #include "driver/uart.h"
@@ -15,11 +16,21 @@
 
 static const char *TAG = "gps";
 
-/* One 10 Hz burst is <= ~600 bytes; 2 KB RX ring = >300 ms of slack. */
-#define GPS_RX_BUFFER   2048
+/* Software RX ring. The reader task stops whenever a flash operation turns
+ * the cache off (LittleFS writes, the usage walk: up to ~230 ms measured) or
+ * when a higher-priority task runs; the UART ISR (IRAM) keeps filling the
+ * ring meanwhile. 8 KB = ~700 ms at the line's full 11.5 KB/s, ~1.7 s at the
+ * configured ~4.7 KB/s. Internal RAM (the driver requires it). */
+#define GPS_RX_BUFFER   8192
 #define GPS_EVENT_QUEUE 16
 #define GPS_TASK_STACK  4096
 #define GPS_TASK_PRIO   6
+/* Core 1: away from the Wi-Fi task (prio 23, core 0) and its scan bursts. */
+#define GPS_TASK_CORE   1
+/* Resend the output config at most this often while the module still looks
+ * unconfigured (UBX bytes, or it just started talking). */
+#define GPS_CFG_RETRY_MS 10000u
+#define GPS_CFG_MAX_TRIES 5u
 
 _Static_assert(SVY_NMEA_SKY_MAX <= 64u, "svy_gps_sky_t.used_mask has 64 bits");
 
@@ -28,39 +39,108 @@ static SemaphoreHandle_t s_lock;
 static QueueHandle_t s_events;
 static uint32_t s_overflows;
 
+/* Output config state, gps task only. */
+static bool s_cfg_talking;         /* module produced valid NMEA recently */
+static bool s_cfg_ever_sent;
+static uint32_t s_cfg_sent_ms;
+static uint32_t s_cfg_err_binary;
+static uint32_t s_cfg_count;       /* sent since boot */
+static uint32_t s_cfg_tries;       /* sent since the module (re)appeared */
+
+static void send_config(uint32_t now)
+{
+    static uint8_t frame[SVY_UBX_CONFIG_FRAME_MAX];
+    const size_t n = svy_ubx_gps_config(frame, sizeof(frame));
+    if (n == 0u) {
+        return;
+    }
+    /* 78 B < 128 B TX FIFO: no TX ring needed, returns at once. */
+    (void)uart_write_bytes(SVY_BOARD_GPS_UART, frame, n);
+    s_cfg_ever_sent = true;
+    s_cfg_sent_ms = now;
+    s_cfg_count++;
+    ESP_LOGI(TAG, "output config sent (#%lu): GGA/RMC/GSA 10 Hz, GSV 1 Hz, UBX off",
+             (unsigned long)s_cfg_count);
+}
+
+/* (Re)configures the module when it starts talking (boot, hot plug, power
+ * cycle) and when UBX binary shows up again (it lost the RAM/BBR setting). */
+static void maybe_configure(uint32_t now)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const svy_gps_status_t st = svy_gps_status(&s_gps, now);
+    const uint32_t err_binary = s_gps.parser.err_binary;
+    xSemaphoreGive(s_lock);
+
+    if (st == SVY_GPS_NOT_PRESENT || st == SVY_GPS_STALE) {
+        s_cfg_talking = false;
+        s_cfg_err_binary = err_binary;
+        return;
+    }
+    bool want = false;
+    if (!s_cfg_talking) {
+        s_cfg_talking = true;
+        s_cfg_tries = 0u;
+        want = true;
+    }
+    if (err_binary != s_cfg_err_binary) {
+        s_cfg_err_binary = err_binary;
+        want = true;
+    }
+    if (want && s_cfg_tries < GPS_CFG_MAX_TRIES &&
+        (!s_cfg_ever_sent || (uint32_t)(now - s_cfg_sent_ms) >= GPS_CFG_RETRY_MS)) {
+        send_config(now);
+        if (++s_cfg_tries == GPS_CFG_MAX_TRIES) {
+            /* Not a u-blox M10, or GPIO15 -> GPS RX not wired: live with the
+             * factory output (more overflow risk), stop spamming. */
+            ESP_LOGW(TAG, "module still sends UBX after %u configs; giving up until it reconnects",
+                     (unsigned)GPS_CFG_MAX_TRIES);
+        }
+    }
+}
+
+/* Reads everything buffered. Overflows never discard the ring: the bytes in
+ * it are intact, only those that arrived while the FIFO was full are lost,
+ * and the parser drops the cut line by checksum and resyncs on '$'. */
+static void drain(void)
+{
+    static uint8_t buf[256];
+    while (true) {
+        size_t avail = 0u;
+        if (uart_get_buffered_data_len(SVY_BOARD_GPS_UART, &avail) != ESP_OK || avail == 0u) {
+            return;
+        }
+        const int n = uart_read_bytes(SVY_BOARD_GPS_UART, buf, avail < sizeof(buf) ? avail : sizeof(buf), 0);
+        if (n <= 0) {
+            return;
+        }
+        /* Timestamp after the read: UART latency for one sentence
+         * (~60 B x 87 us = 5 ms) is below GPS noise. */
+        const uint32_t now = svy_uptime_ms();
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        svy_gps_feed(&s_gps, buf, (size_t)n, now);
+        xSemaphoreGive(s_lock);
+    }
+}
+
 static void gps_task(void *arg)
 {
     (void)arg;
-    static uint8_t buf[256];
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
     while (true) {
         uart_event_t ev;
         /* 1 s timeout keeps the watchdog fed while the module is missing. */
         if (xQueueReceive(s_events, &ev, pdMS_TO_TICKS(1000)) == pdTRUE) {
             if (ev.type == UART_FIFO_OVF || ev.type == UART_BUFFER_FULL) {
-                uart_flush_input(SVY_BOARD_GPS_UART);
-                xQueueReset(s_events);
                 xSemaphoreTake(s_lock, portMAX_DELAY);
                 s_overflows++;
                 xSemaphoreGive(s_lock);
-            } else if (ev.type == UART_DATA) {
-                size_t pending = ev.size;
-                while (pending > 0u) {
-                    const int n = uart_read_bytes(SVY_BOARD_GPS_UART, buf,
-                                                  pending < sizeof(buf) ? pending : sizeof(buf), 0);
-                    if (n <= 0) {
-                        break;
-                    }
-                    /* Timestamp after the read: UART latency for one
-                     * sentence (~60 B x 87 us = 5 ms) is below GPS noise. */
-                    const uint32_t now = svy_uptime_ms();
-                    xSemaphoreTake(s_lock, portMAX_DELAY);
-                    svy_gps_feed(&s_gps, buf, (size_t)n, now);
-                    xSemaphoreGive(s_lock);
-                    pending -= (size_t)n;
-                }
             }
         }
+        /* Drain on every wake-up, whatever the event: a full event queue
+         * drops UART_DATA events, never the data itself. */
+        drain();
+        maybe_configure(svy_uptime_ms());
         esp_task_wdt_reset();
     }
 }
@@ -94,7 +174,8 @@ esp_err_t svy_gps_uart_start(void)
     }
     /* Missing module = idle-high line instead of floating noise. */
     gpio_pullup_en(SVY_BOARD_GPS_RX_GPIO);
-    if (xTaskCreate(gps_task, "gps", GPS_TASK_STACK, NULL, GPS_TASK_PRIO, NULL) != pdPASS) {
+    if (xTaskCreatePinnedToCore(gps_task, "gps", GPS_TASK_STACK, NULL, GPS_TASK_PRIO, NULL, GPS_TASK_CORE) !=
+        pdPASS) {
         return ESP_ERR_NO_MEM;
     }
     ESP_LOGI(TAG, "UART%d RX GPIO%d TX GPIO%d at %u baud", SVY_BOARD_GPS_UART,

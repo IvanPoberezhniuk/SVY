@@ -8,6 +8,15 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+# Run code and rodata from PSRAM (copied at boot, ~1.1 MB): flash writes
+# then do not turn the cache off, so the GPS reader, scanner and link keep
+# running while LittleFS writes/erases (ESP-IDF spi_flash_concurrency).
+# Decided 2026-12-18 (user), to be checked on the bench.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+
+# Quad I/O flash (Boya chip; the bootloader falls back to DIO if it cannot
+# set the QE bit). Shortens every flash read/write.
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 
 # Console (logs, panics) on the native USB-Serial-JTAG port (GPIO19/20) only.
 # UART0 (GPIO43/44, the CH343 USB-UART also used for flashing) carries the
@@ -32,6 +41,10 @@ CONFIG_BT_NIMBLE_SM_SC=y
 
 # LittleFS: sealed session files.
 CONFIG_LITTLEFS_MAX_PARTITIONS=1
+
+# GPS on UART1 streams ~11.5 KB/s; the 128 B HW FIFO lasts ~11 ms. Keep the
+# UART ISR in IRAM so it runs during LittleFS flash erase/write (cache off).
+CONFIG_UART_ISR_IN_IRAM=y
 
 # Watchdog on gps/scanner/app tasks.
 CONFIG_ESP_TASK_WDT_EN=y

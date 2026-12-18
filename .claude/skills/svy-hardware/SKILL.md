@@ -11,10 +11,16 @@ description: TRIGGER when discussing the SVY payload's board (ESP32-S3-N16R8), G
   flash, 8 MB octal PSRAM, 2.4 GHz Wi-Fi b/g/n + BLE 5 (no Classic BT, no
   5 GHz), USB-Serial-JTAG on GPIO19/20, CH343 USB-UART on GPIO43/44, WS2812
   RGB LED on GPIO48.
-- **GPS:** HGLRC M100-5883 (u-blox M10 class), NMEA **and** UBX interleaved at
-  115200 baud, 10 Hz. Never configured by our firmware (factory settings
-  are used). Bench 2026-11-21/22 on the UGV: it needs a **5 V** supply, and the
-  UART is 3.3 V logic. The integrated QMC5883P compass is not used here.
+- **GPS:** HGLRC M100-5883 (u-blox M10 class), 115200 baud, 10 Hz. Factory
+  output is NMEA **and** UBX interleaved (148 sentences/s measured, 65-90 % of
+  the line). Since 2026-12-18 (user decision) the firmware sends a
+  UBX-CFG-VALSET (RAM + BBR) over GPIO15: GGA/RMC/GSA 10 Hz, GSV 1 Hz, UBX off.
+  Measured after: 69 sentences/s, no binary bytes (`svy_ubx.h`). Bench
+  2026-11-21/22 on the UGV: it needs a **5 V** supply, and the UART is 3.3 V
+  logic. The integrated QMC5883P compass is not used here.
+- **Flash/PSRAM (2026-12-18):** flash runs QIO (Boya chip, bootloader default
+  QE entry); code and rodata run from PSRAM (`SPIRAM_XIP_FROM_PSRAM`), so
+  LittleFS writes no longer turn the cache off and stop every task.
 
 ## Pinout
 

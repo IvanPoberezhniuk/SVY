@@ -52,7 +52,7 @@ export function GpsCard() {
       g.err
         ? {
           k: 'Rejected lines',
-          v: `${g.errors}: ${g.err.binary} cut by UBX binary (normal), ${g.err.checksum} bad checksum, ${g.err.format} bad fields, ${g.err.long} too long`,
+          v: `${g.errors}: ${g.err.binary} cut by UBX binary (0 once the module is configured), ${g.err.checksum} bad checksum, ${g.err.format} bad fields, ${g.err.long} too long`,
           tone: g.err.format > 0 ? 'err' : g.err.checksum > 0 ? 'caution' : null,
         }
         : { k: 'NMEA errors', v: String(g.errors), tone: g.errors > 0 ? 'caution' : null },

@@ -10,6 +10,7 @@
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/ringbuf.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
@@ -40,7 +41,9 @@ static vprintf_like_t s_prev_vprintf;
 static volatile bool s_attached;
 /* Log pieces are joined into whole lines (the Wi-Fi blob prints the "W (t)
  * wifi:" prefix and the message in separate calls). */
-static portMUX_TYPE s_line_lock = portMUX_INITIALIZER_UNLOCKED;
+static SemaphoreHandle_t s_line_lock;      /* guards s_piece, s_line, s_line_len */
+static StaticSemaphore_t s_line_lock_buf;
+static char s_piece[LOG_LINE_MAX];
 static char s_line[LOG_LINE_MAX];
 static size_t s_line_len;
 static uint32_t s_last_rx_ms;
@@ -123,31 +126,27 @@ static int log_hook(const char *fmt, va_list args)
     va_list copy;
     va_copy(copy, args);
     const int ret = s_prev_vprintf != NULL ? s_prev_vprintf(fmt, args) : 0;
-    if (s_attached && s_logs != NULL) {
-        char piece[LOG_LINE_MAX];
-        int n = vsnprintf(piece, sizeof(piece), fmt, copy);
-        if (n > (int)sizeof(piece) - 1) n = (int)sizeof(piece) - 1;
-        if (n > 0) {
-            char line[LOG_LINE_MAX];
-            size_t line_len = 0u;
-            taskENTER_CRITICAL(&s_line_lock);
-            for (int i = 0; i < n; ++i) {
-                const char c = piece[i];
-                if (c == '\n') {
-                    memcpy(line, s_line, s_line_len);
-                    line_len = s_line_len;
-                    s_line_len = 0u;
-                } else if (c != '\r' && s_line_len < sizeof(s_line)) {
-                    s_line[s_line_len++] = c;
+    /* No buffers on the caller's stack: this runs in every task that logs,
+     * including small system tasks (sys_evt, NimBLE host, esp_timer). The
+     * static buffers are shared under s_line_lock, taken without waiting; on
+     * contention the host copy of this piece is dropped (the console still
+     * has it). */
+    if (s_attached && s_logs != NULL && s_line_lock != NULL && !xPortInIsrContext() &&
+        xSemaphoreTake(s_line_lock, 0) == pdTRUE) {
+        int n = vsnprintf(s_piece, sizeof(s_piece), fmt, copy);
+        if (n > (int)sizeof(s_piece) - 1) n = (int)sizeof(s_piece) - 1;
+        for (int i = 0; i < n; ++i) {
+            const char c = s_piece[i];
+            if (c == '\n') {
+                if (s_line_len > 0u) {
+                    (void)xRingbufferSend(s_logs, s_line, s_line_len, 0);   /* full: dropped */
                 }
-            }
-            taskEXIT_CRITICAL(&s_line_lock);
-            /* One complete line per call is the normal case; a call holding
-             * several newlines keeps only the last full line. */
-            if (line_len > 0u) {
-                (void)xRingbufferSend(s_logs, line, line_len, 0);   /* full: dropped */
+                s_line_len = 0u;
+            } else if (c != '\r' && s_line_len < sizeof(s_line)) {
+                s_line[s_line_len++] = c;
             }
         }
+        xSemaphoreGive(s_line_lock);
     }
     va_end(copy);
     return ret;
@@ -227,6 +226,7 @@ esp_err_t svy_link_start(void)
     if (s_logs == NULL) {
         return ESP_ERR_NO_MEM;
     }
+    s_line_lock = xSemaphoreCreateMutexStatic(&s_line_lock_buf);
     s_prev_vprintf = esp_log_set_vprintf(log_hook);
     if (xTaskCreate(link_task, "svy_link", TASK_STACK, NULL, TASK_PRIO, NULL) != pdPASS) {
         return ESP_ERR_NO_MEM;

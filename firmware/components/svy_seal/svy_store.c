@@ -18,13 +18,11 @@
 
 static const char *TAG = "store";
 static const char *PARTITION = "storage";
-#define USAGE_RESYNC_US (30LL * 1000LL * 1000LL)
 
 static bool s_mounted;
 static portMUX_TYPE s_usage_lock = portMUX_INITIALIZER_UNLOCKED;
 static size_t s_total;
 static size_t s_used;
-static int64_t s_usage_at_us;
 static volatile bool s_usage_dirty = true;
 
 /* True when the partition holds a LittleFS superblock (possibly damaged).
@@ -86,10 +84,13 @@ bool svy_store_mounted(void)
     return s_mounted;
 }
 
-/* lfs_fs_size() walks every block of the file system (tens to hundreds of
- * ms on a full 9.9 MB partition), so the result is cached: recomputed after
- * mount/close/delete and at most every USAGE_RESYNC_MS, with appended bytes
- * added in between. */
+/* lfs_fs_size() walks every block of the file system (47-226 ms measured on
+ * the bench), and every flash read turns the cache off: all tasks not in IRAM
+ * stop for that long. So the result is cached and recomputed only after
+ * mount/close/delete or a write error, never on a timer while recording;
+ * appended bytes are added in between. Between walks `used` can be low by
+ * about one block per open file plus metadata (a few KB), far below the 2 %
+ * full margin. */
 static void usage_add(size_t bytes)
 {
     taskENTER_CRITICAL(&s_usage_lock);
@@ -109,7 +110,7 @@ void svy_store_usage(size_t *total, size_t *used)
     }
     const int64_t now_us = esp_timer_get_time();
     taskENTER_CRITICAL(&s_usage_lock);
-    const bool resync = s_usage_dirty || now_us - s_usage_at_us >= USAGE_RESYNC_US;
+    const bool resync = s_usage_dirty;
     taskEXIT_CRITICAL(&s_usage_lock);
     if (resync) {
         size_t t = 0u, u = 0u;
@@ -122,7 +123,6 @@ void svy_store_usage(size_t *total, size_t *used)
             s_total = t;
             s_used = u;
             s_usage_dirty = false;
-            s_usage_at_us = now_us;
             taskEXIT_CRITICAL(&s_usage_lock);
         }
     }
@@ -180,13 +180,6 @@ void svy_store_close(FILE *f)
     }
 }
 
-static int compare_desc(const void *a, const void *b)
-{
-    const uint32_t ia = ((const svy_store_entry_t *)a)->id;
-    const uint32_t ib = ((const svy_store_entry_t *)b)->id;
-    return ia < ib ? 1 : ia > ib ? -1 : 0;
-}
-
 /* Header fields for the list. A short or bad header (a file created a moment
  * ago, or damaged) leaves header_ok false; the file is still listed. */
 static void read_header(const char *path, svy_store_entry_t *e)
@@ -215,24 +208,41 @@ uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max)
     if (dir == NULL) {
         return 0u;
     }
+    /* Pass 1: scan the whole directory and keep the `max` highest ids, sorted
+     * newest first (insertion into out[]). readdir order is not id order, so
+     * stopping at `max` entries would drop the newest sessions. */
     uint32_t n = 0u;
     struct dirent *e;
-    while ((e = readdir(dir)) != NULL && n < max) {
+    while ((e = readdir(dir)) != NULL) {
         uint32_t id = 0u;
-        if (!svy_store_parse_name(e->d_name, &id)) {
+        if (max == 0u || !svy_store_parse_name(e->d_name, &id)) {
             continue;
         }
-        char path[32];
-        svy_store_path(id, path, sizeof(path));
-        struct stat st;
-        memset(&out[n], 0, sizeof(out[n]));
-        out[n].id = id;
-        out[n].bytes = stat(path, &st) == 0 ? (uint32_t)st.st_size : 0u;
-        read_header(path, &out[n]);
-        n++;
+        uint32_t i;
+        if (n < max) {
+            i = n++;
+        } else if (id > out[max - 1u].id) {
+            i = max - 1u;                         /* evict the oldest kept id */
+        } else {
+            continue;
+        }
+        while (i > 0u && out[i - 1u].id < id) {
+            out[i] = out[i - 1u];
+            --i;
+        }
+        memset(&out[i], 0, sizeof(out[i]));
+        out[i].id = id;
     }
     closedir(dir);
-    qsort(out, n, sizeof(out[0]), compare_desc);
+
+    /* Pass 2: size and header only for the kept files. */
+    for (uint32_t i = 0u; i < n; ++i) {
+        char path[32];
+        svy_store_path(out[i].id, path, sizeof(path));
+        struct stat st;
+        out[i].bytes = stat(path, &st) == 0 ? (uint32_t)st.st_size : 0u;
+        read_header(path, &out[i]);
+    }
     return n;
 }
 
