@@ -8,6 +8,15 @@
   background: var(--island-bg); backdrop-filter: var(--island-blur);
   border: 1px solid var(--island-border); border-radius: var(--radius-lg);
 }
+/* FAB in a top-left corner: the panel opens to its right, top-aligned. */
+.rightDown { right: auto; left: calc(100% + var(--space-4)); bottom: auto; top: 0; }
+/* Default FAB look (same as the Live view's FABs). */
+.fab {
+  width: var(--size-fab); height: var(--size-fab); border-radius: var(--radius-round);
+  border: 1px solid var(--island-border); background: var(--island-bg); backdrop-filter: var(--island-blur); color: var(--color-text-dim);
+  display: grid; place-items: center; cursor: pointer;
+}
+.open { color: var(--color-accent); border: var(--size-border-strong) solid var(--color-accent); }
 .row { display: flex; flex-direction: column; gap: var(--space-2); }
 .label { color: var(--color-text-dim); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em; }
 .note { margin: 0; color: var(--color-caution); font-size: var(--fs-sm); }

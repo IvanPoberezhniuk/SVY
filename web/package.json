@@ -22,7 +22,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-dropzone": "^20.2.3",
-    "react-resizable-panels": "^4.27.5"
+    "react-hotkeys-hook": "^5.4.0",
+    "react-resizable-panels": "^4.27.5",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

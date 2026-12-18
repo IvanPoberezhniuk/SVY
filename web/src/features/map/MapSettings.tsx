@@ -1,5 +1,5 @@
-// Map settings: a FAB (the host passes its look) that opens a panel to its
-// left with view (2D/3D), map style (dark/light), base (plain/satellite),
+// Map settings: a FAB (its own look, or the host's) that opens a panel
+// beside it with view (2D/3D), map style (dark/light), base (plain/satellite),
 // street names (show/hide), label language and the app colour theme. Changes
 // apply at once and are saved (mapPrefs, theme/current.ts).
 
@@ -13,9 +13,15 @@ import { LANG_OPTIONS, setMapPrefs, useMapPrefs, type LangPref, type MapPrefs } 
 import s from './MapSettings.module.css';
 
 interface Props {
-  /** Class of the host's FAB, and the one it adds while the panel is open. */
-  fabClass: string;
-  openClass: string;
+  /** Class of the host's FAB, and the one it adds while the panel is open;
+   *  default: the round island FAB of the Live view. */
+  fabClass?: string;
+  openClass?: string;
+  /** Where the panel opens: `left-up` (left of the FAB, bottom-aligned; FAB
+   *  in a bottom corner) or `right-down` (right of it, top-aligned; FAB in
+   *  the top-left corner). */
+  placement?: 'left-up' | 'right-down';
+  className?: string;
 }
 
 type ChoiceKey = 'view' | 'theme' | 'base' | 'streets';
@@ -31,7 +37,7 @@ const THEME: Choice<'theme'> = { key: 'theme', label: 'Theme', options: [{ value
 const BASE: Choice<'base'> = { key: 'base', label: 'Map', options: [{ value: 'plain', label: 'Plain' }, { value: 'satellite', label: 'Satellite' }] };
 const STREETS: Choice<'streets'> = { key: 'streets', label: 'Streets', options: [{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }] };
 
-export function MapSettings({ fabClass, openClass }: Props) {
+export function MapSettings({ fabClass = s.fab, openClass = s.open, placement = 'left-up', className }: Props) {
   const prefs = useMapPrefs();
   const [open, setOpen] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -79,9 +85,9 @@ export function MapSettings({ fabClass, openClass }: Props) {
   );
 
   return (
-    <div ref={root} className={s.slot}>
+    <div ref={root} className={cx(s.slot, className)}>
       {open && (
-        <div className={s.panel} role="dialog" aria-label="map settings">
+        <div className={cx(s.panel, placement === 'right-down' && s.rightDown)} role="dialog" aria-label="map settings">
           {segmented(VIEW)}
           {segmented(THEME)}
           {segmented(BASE)}

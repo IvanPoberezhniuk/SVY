@@ -1,8 +1,12 @@
-// Map display settings (Live FAB panel): 2D/3D view, dark/light map style,
-// plain/satellite base, street names on/off, label language. Kept in localStorage; both the Live
-// and the session-viewer map follow them. Bad or blocked storage -> defaults.
+// Map display settings (MapSettings FAB panel): 2D/3D view, dark/light map
+// style, plain/satellite base, street names on/off, label language. One
+// zustand store persisted to localStorage, so the Live and session-viewer
+// maps (and other tabs) follow the same prefs whichever panel changed them.
+// Bad or blocked storage -> defaults; a change still applies for this page.
 
-import { useSyncExternalStore } from 'react';
+import { create } from 'zustand';
+import { persist, type PersistStorage } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
 
 export type MapView = '2d' | '3d';
 export type MapTheme = 'dark' | 'light';
@@ -66,37 +70,63 @@ export function resolveLang(pref: LangPref, navLangs: readonly string[]): string
   return sub && /^[a-z]{2,3}$/.test(sub) ? sub : 'en';
 }
 
-function load(): MapPrefs {
-  try {
-    return parsePrefs(localStorage.getItem(KEY));
-  } catch {
-    return DEFAULT_PREFS;
-  }
+/** Same plain-JSON value as before the store moved to zustand, validated on
+ *  read (parsePrefs); storage errors are swallowed. */
+const storage: PersistStorage<MapPrefs> = {
+  getItem: (name) => {
+    try {
+      return { state: parsePrefs(localStorage.getItem(name)), version: 0 };
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      localStorage.setItem(name, JSON.stringify(value.state));
+    } catch {
+      // blocked or full storage: the change still applies for this page load
+    }
+  },
+  removeItem: (name) => {
+    try {
+      localStorage.removeItem(name);
+    } catch {
+      // ignore
+    }
+  },
+};
+
+interface MapPrefsStore extends MapPrefs {
+  set: (patch: Partial<MapPrefs>) => void;
 }
 
-let current: MapPrefs | null = null;
-const listeners = new Set<() => void>();
+const useStore = create<MapPrefsStore>()(
+  persist(
+    (set) => ({ ...DEFAULT_PREFS, set: (patch) => set(patch) }),
+    {
+      name: KEY,
+      storage,
+      partialize: ({ view, theme, base, streets, lang }) => ({ view, theme, base, streets, lang }),
+    },
+  ),
+);
+
+// Another tab changed the prefs: take them here too.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) void useStore.persist.rehydrate();
+  });
+}
 
 export function getMapPrefs(): MapPrefs {
-  current ??= load();
-  return current;
+  const { view, theme, base, streets, lang } = useStore.getState();
+  return { view, theme, base, streets, lang };
 }
 
 export function setMapPrefs(patch: Partial<MapPrefs>): void {
-  current = { ...getMapPrefs(), ...patch };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    // blocked storage: the change still applies for this page load
-  }
-  for (const l of listeners) l();
-}
-
-function subscribe(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+  useStore.getState().set(patch);
 }
 
 export function useMapPrefs(): MapPrefs {
-  return useSyncExternalStore(subscribe, getMapPrefs);
+  return useStore(useShallow(({ view, theme, base, streets, lang }) => ({ view, theme, base, streets, lang })));
 }

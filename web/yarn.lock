@@ -1525,6 +1525,11 @@ react-dropzone@^20.2.3:
     attr-accept "^4.0.1"
     file-selector "^5.0.3"
 
+react-hotkeys-hook@^5.4.0:
+  version "5.4.0"
+  resolved "https://registry.yarnpkg.com/react-hotkeys-hook/-/react-hotkeys-hook-5.4.0.tgz#b3adee1c466bdb6a34ee8c5eeab0cf4ffc040ee5"
+  integrity sha512-bxbbIOUTiEGzzH65VYuBor2hv1lYYbE5u1+Tv5oMkgUE0WHSTR71Co6OBOBT1/MSj0bMrAPiibWcUVTucLOKGg==
+
 react-resizable-panels@^4.27.5:
   version "4.27.5"
   resolved "https://registry.yarnpkg.com/react-resizable-panels/-/react-resizable-panels-4.27.5.tgz#d179b5dc79d4121674afa8de3a058db953200f43"

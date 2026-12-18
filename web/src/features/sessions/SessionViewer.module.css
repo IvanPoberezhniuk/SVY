@@ -21,9 +21,19 @@
   .downloadText { display: none; }
 }
 .body { display: flex; flex-direction: column; gap: var(--space-4); }
+/* Map + its settings FAB (top-left; MapLibre's zoom is top-right). */
+.mapBox { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+.mapSettings { position: absolute; left: var(--space-4); top: var(--space-4); z-index: var(--z-fab); }
 
 @media (min-width: 900px) {
-  .viewer { overflow: hidden; }
+  /* A modal card between the HUD and tab bar islands, not a full-window
+     sheet under them; a scrim dims the sessions list around it. */
+  .viewer {
+    inset: calc(var(--inset-top) + var(--space-2)) var(--space-5) calc(var(--inset-bottom) + var(--space-2));
+    overflow: hidden; padding: var(--space-5);
+    border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 100vmax var(--color-scrim);
+  }
   /* AP list on the left, map on the right, split by a draggable separator. */
   .split { flex: 1; min-height: 0; }
   .pane { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }

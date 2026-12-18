@@ -1,7 +1,8 @@
 // Full-screen sheet over the sessions list: decrypted session on a map and
 // in the AP table, with exports. Map above table below md; from md the
 // table is on the left and the map on the right, split by a draggable
-// separator (react-resizable-panels; the split is remembered).
+// separator (react-resizable-panels; the split is remembered). The map has
+// the same settings FAB as the Live map, sharing its prefs.
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
@@ -9,7 +10,7 @@ import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panel
 import type { Session } from '@/core/crypto/session';
 import { EXPORTERS, type ExportFormat } from '@/core/survey/export';
 import { ApTable } from '@/features/ap-table';
-import { SvyMap, type MapHandle } from '@/features/map';
+import { MapSettings, SvyMap, type MapHandle } from '@/features/map';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { download } from '@/shared/lib/download';
 import { cx } from '@/shared/lib/cx';
@@ -85,7 +86,14 @@ export function SessionViewer({ title, session, onBack }: { title: string; sessi
     download(title.replace('.svy', `.${e.ext}`), e.fn(session.records), e.mime);
   };
 
-  const mapView = <SvyMap ref={map} variant="panel" data={data} selected={selected} onPick={setSelected} />;
+  // Settings FAB over the map's top-left corner, outside the map's clip so
+  // the panel can spill over the table; the same prefs as the Live map.
+  const mapView = (
+    <div className={s.mapBox}>
+      <SvyMap ref={map} variant="panel" data={data} selected={selected} onPick={setSelected} />
+      <MapSettings placement="right-down" className={s.mapSettings} />
+    </div>
+  );
   const table = (
     <ApTable bounded className={s.table} rows={data.aps} selected={selected} onPick={setSelected}
       onZoom={(b) => map.current?.zoomTo(b)} throttleMs={0} />
