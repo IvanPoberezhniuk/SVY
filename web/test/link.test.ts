@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { fromHex } from '@/core/crypto/bytes';
-import { decodeBleAp, decodeBleStatus } from '@/core/link/blecodec';
+import { decodeBleAp, decodeBleStatus } from '@/core/link/ble-codec';
 import { crc16, decodeFrame, encodeFrame, FrameDecoder } from '@/core/link/frame';
 
 const WIRE = fromHex('0301010d474554202f70696e670aa57600');

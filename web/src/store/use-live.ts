@@ -5,7 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useSyncExternalStore } from 're
 
 import type { Link } from '@/core/api';
 
-import { store, type Store, type Topic } from './liveStore';
+import { store, type Store, type Topic } from './live-store';
 
 /** Re-renders when any of `topics` changes and returns `read(store)`. */
 export function useLive<T>(topics: readonly Topic[], read: (s: Store) => T): T {

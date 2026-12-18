@@ -5,7 +5,7 @@
 
 import type { ApRow } from '@/core/survey/aggregate';
 import { api, type Link, type Status } from '@/core/api';
-import { nmeaRate, statusEvents, type EventTone } from '@/core/statusEvents';
+import { nmeaRate, statusEvents, type EventTone } from '@/core/status-events';
 import * as conn from '@/core/link/connection';
 import type { Device, LinkKind } from '@/core/link/device';
 

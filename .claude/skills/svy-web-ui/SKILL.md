@@ -13,7 +13,7 @@ superseded register in `svy-project-plan`). Contracts:
 - `docs/link-protocol.md`: USB framing (COBS + CRC-16, REQ/RESP/EVT frames).
   `svy_frame.c`, `tools/svy.py` and `web/src/core/link/frame.ts` must all pass its
   test vector.
-- `docs/ble-gatt.md`: BLE status/control/AP feed (`web/src/core/link/blecodec.ts`).
+- `docs/ble-gatt.md`: BLE status/control/AP feed (`web/src/core/link/ble-codec.ts`).
 
 ## Firmware side
 

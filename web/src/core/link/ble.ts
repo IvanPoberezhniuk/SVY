@@ -3,7 +3,7 @@
 
 import type { Device, DeviceEvents, Reply } from './device';
 import { jsonReply, USB_ONLY } from './device';
-import { BLE_CONTROL, BLE_FEED, BLE_STATUS, BLE_SVC, decodeBleAp, decodeBleStatus, OP } from './blecodec';
+import { BLE_CONTROL, BLE_FEED, BLE_STATUS, BLE_SVC, decodeBleAp, decodeBleStatus, OP } from './ble-codec';
 
 export function bleSupported(): boolean {
   return 'bluetooth' in navigator && window.isSecureContext;

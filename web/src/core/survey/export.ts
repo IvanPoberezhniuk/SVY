@@ -7,7 +7,7 @@ import {
   bssidStr, F_HIDDEN, F_POS_INTERP, HDOP_UNKNOWN, isoTime, lat, lon, posValid, REC_MARK, REC_OBS,
   REC_TRACK, ssidStr, timeValid, type SvyRecord,
 } from '../crypto/record';
-import { HDOP_UERE_M } from '../statusEvents';
+import { HDOP_UERE_M } from '../status-events';
 
 function csvCell(v: string | number): string {
   const s = String(v);

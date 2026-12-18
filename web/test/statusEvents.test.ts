@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Status } from '@/core/api';
-import { formatAccuracy, gpsHint, hdopAccuracyM, hdopQuality, nmeaRate, statusEvents } from '@/core/statusEvents';
+import { formatAccuracy, gpsHint, hdopAccuracyM, hdopQuality, nmeaRate, statusEvents } from '@/core/status-events';
 import { gpsView, storageView } from '@/features/hud/hudModel';
 
 function status(over: { gps?: Partial<Status['gps']>; uptime_ms?: number; scanRun?: boolean; rec?: Status['rec']['state'] } = {}): Status {

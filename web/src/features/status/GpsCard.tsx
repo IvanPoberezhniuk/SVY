@@ -1,7 +1,7 @@
 // Everything the payload reports about the GPS, plus a plain-language hint
 // (no NMEA / no satellites / weak fix / good fix).
 
-import { gpsHint, hdopQuality } from '@/core/statusEvents';
+import { gpsHint, hdopQuality } from '@/core/status-events';
 import { gpsView } from '@/features/hud';
 import { useLink, useLive } from '@/store';
 import { Card, CardSkeleton, KeyValue, Text, staleClass, type KvItem, type Tone } from '@/shared/ui';

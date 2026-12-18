@@ -2,7 +2,7 @@
 
 import type { GpsStatus, Link, RecState, Status } from '@/core/api';
 import { bytesStr } from '@/core/format';
-import { formatAccuracy, hdopAccuracyM, hdopQuality } from '@/core/statusEvents';
+import { formatAccuracy, hdopAccuracyM, hdopQuality } from '@/core/status-events';
 import type { IconName, Tone } from '@/shared/ui';
 
 const GPS_TONE: Record<GpsStatus, Tone> = { fix: 'ok', no_fix: 'warn', stale: 'caution', not_present: 'err' };
