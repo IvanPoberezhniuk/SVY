@@ -9,8 +9,10 @@ import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panel
 
 import type { Session } from '@/core/crypto/session';
 import { EXPORTERS, type ExportFormat } from '@/core/survey/export';
+import { buildTimeline, countAt, inGap, posAt, PrefixAggregator, splitTrack } from '@/core/survey/timeline';
 import { ApTable } from '@/features/ap-table';
-import { MapSettings, SvyMap, type MapHandle } from '@/features/map';
+import { MapSettings, SvyMap, type MapData, type MapHandle } from '@/features/map';
+import { PlaybackBar, usePlaybackClock, useThrottledClockState } from '@/features/playback';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { download } from '@/shared/lib/download';
 import { cx } from '@/shared/lib/cx';
@@ -21,6 +23,9 @@ import { needsNotice, sessionMapData, sessionMeta, STATE_CHIP, STATE_TEXT } from
 import s from './SessionViewer.module.css';
 
 /** Download menu: format, what it holds. */
+/** How often the map and table follow the playhead, ms (the bar follows every frame). */
+const PLAYBACK_UPDATE_MS = 66;
+
 const EXPORTS: [ExportFormat, string, string][] = [
   ['csv', 'CSV', 'every record, one row each'],
   ['geojson', 'GeoJSON', 'APs as points + track, for GIS'],
@@ -46,7 +51,7 @@ interface TopProps {
 function Top({ title, onBack, chip, meta, actions, notice }: TopProps) {
   return (
     <header className={s.top}>
-      <Button iconOnly aria-label="back to sessions" title="back to sessions" onClick={onBack}><Icon name="arrowLeft" /></Button>
+      <Button iconOnly aria-label="back to sessions" title="Back to sessions" onClick={onBack}><Icon name="arrowLeft" /></Button>
       <div className={s.heading}>
         <div className={s.titleRow}>
           <h2 className={s.title}>{title}</h2>
@@ -60,8 +65,6 @@ function Top({ title, onBack, chip, meta, actions, notice }: TopProps) {
   );
 }
 
-/** #sessions/N with nothing decrypted yet (reload, pasted link): why, and
- *  an action (Open) when there is one. */
 /** The viewer before the session is decrypted: same header, `children` fill the body. */
 export function SessionPending({ title, onBack, meta, children }: { title: string; onBack: () => void; meta: ReactNode; children?: ReactNode }) {
   return (
@@ -72,9 +75,28 @@ export function SessionPending({ title, onBack, meta, children }: { title: strin
   );
 }
 
-export function SessionViewer({ title, session, onBack }: { title: string; session: Session; onBack: () => void }) {
-  const data = useMemo(() => sessionMapData(session), [session]);
+export function SessionViewer({ title, session, active, onBack }: { title: string; session: Session; active: boolean; onBack: () => void }) {
+  const whole = useMemo(() => sessionMapData(session), [session]);
   const [selected, setSelected] = useState<string | null>(null);
+
+  // Playback: the map and table show the session as of the playhead. At the
+  // end and stopped (where it starts) they show all of it, as before.
+  const tl = useMemo(() => buildTimeline(session.records), [session]);
+  const prefix = useMemo(() => new PrefixAggregator(tl.recs), [tl]);
+  const clock = usePlaybackClock(tl);
+  const pb = useThrottledClockState(clock, PLAYBACK_UPDATE_MS);
+  const playing = pb.playing || pb.t < tl.duration;
+  const data = useMemo<MapData>(() => {
+    if (!playing) return whole;
+    const { flown, ahead } = splitTrack(tl, pb.t);
+    const here = posAt(tl, pb.t);
+    return {
+      aps: prefix.at(countAt(tl, pb.t)), track: flown, trackAhead: ahead, marks: whole.marks,
+      here: here && { pos: here, stale: inGap(tl, pb.t) },
+    };
+  }, [playing, whole, tl, prefix, pb.t]);
+  // An AP not seen yet at the playhead is not selected (it comes back with it).
+  const sel = selected !== null && data.aps.some((a) => a.bssid === selected) ? selected : null;
   const map = useRef<MapHandle>(null);
   const wide = useMediaQuery(media.up('md'));
   const split = useDefaultLayout({ id: 'svy-session-split', storage: localStorage });
@@ -86,16 +108,22 @@ export function SessionViewer({ title, session, onBack }: { title: string; sessi
     download(title.replace('.svy', `.${e.ext}`), e.fn(session.records), e.mime);
   };
 
-  // Settings FAB over the map's top-left corner, outside the map's clip so
+  // Settings FAB over the map's bottom-right corner, outside the map's clip so
   // the panel can spill over the table; the same prefs as the Live map.
   const mapView = (
     <div className={s.mapBox}>
-      <SvyMap ref={map} variant="panel" data={data} selected={selected} onPick={setSelected} />
-      <MapSettings placement="right-down" className={s.mapSettings} />
+      <SvyMap ref={map} variant="panel" data={data} selected={sel} onPick={setSelected} follow={playing && pb.follow} />
+      <MapSettings className={s.mapSettings} />
+    </div>
+  );
+  const mapCol = (
+    <div className={s.mapCol}>
+      {mapView}
+      <PlaybackBar tl={tl} clock={clock} active={active} />
     </div>
   );
   const table = (
-    <ApTable bounded className={s.table} rows={data.aps} selected={selected} onPick={setSelected}
+    <ApTable bounded className={s.table} rows={data.aps} selected={sel} onPick={setSelected}
       onZoom={(b) => map.current?.zoomTo(b)} throttleMs={0} />
   );
 
@@ -105,7 +133,7 @@ export function SessionViewer({ title, session, onBack }: { title: string; sessi
         title={`Session #${session.header.sessionId}`}
         onBack={onBack}
         chip={{ tone, label: STATE_CHIP[session.state], full }}
-        meta={sessionMeta(session, data.aps.length, title)}
+        meta={sessionMeta(session, whole.aps.length, title)}
         notice={needsNotice(session.state, session.detail) ? { tone, text: full } : undefined}
         actions={(
           <MenuButton look={{ size: 'small' }} aria-label="download" className={s.download}
@@ -118,10 +146,10 @@ export function SessionViewer({ title, session, onBack }: { title: string; sessi
           defaultLayout={split.defaultLayout} onLayoutChanged={split.onLayoutChanged}>
           <Panel id="aps" defaultSize="40" minSize="20" className={s.pane}>{table}</Panel>
           <Separator className={s.separator} />
-          <Panel id="map" minSize="25" className={s.pane}>{mapView}</Panel>
+          <Panel id="map" minSize="25" className={s.pane}>{mapCol}</Panel>
         </Group>
       ) : (
-        <div className={s.body}>{mapView}{table}</div>
+        <div className={s.body}>{mapCol}{table}</div>
       )}
     </div>
   );

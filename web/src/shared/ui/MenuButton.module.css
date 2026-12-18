@@ -10,7 +10,10 @@
   color: var(--color-text);
 }
 .active { background: var(--color-bg-hover); }
-.label { font-weight: 700; }
+.label { font-weight: 700; display: flex; align-items: center; gap: var(--space-3); }
+/* Pick-one menus: a check on the current item, the same room kept on the others. */
+.check { --size-icon: 14px; color: var(--color-accent); }
+.unchecked { visibility: hidden; }
 .hint { font-size: var(--fs-xs); color: var(--color-text-dim); }
 .chevron { --size-icon: var(--size-icon-sm); transition: transform var(--motion-hover) var(--motion-ease); }
 .chevronOpen { transform: rotate(180deg); }

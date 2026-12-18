@@ -39,12 +39,14 @@ interface Props {
   /** Map only: zoom, badge and the AP card are hidden (the live map under
    *  another page). */
   idle?: boolean;
+  /** Keep `data.here` in the middle (session playback). */
+  follow?: boolean;
   ref?: Ref<MapHandle>;
 }
 
 type Kind = 'probing' | 'online' | 'canvas';
 
-export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false, ref }: Props) {
+export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false, follow = false, ref }: Props) {
   const [kind, setKind] = useState<Kind>('probing');
   const prefs = useMapPrefs();
   const accent = useAccent();
@@ -140,6 +142,10 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false,
 
   useEffect(() => backend.current?.set(data), [data]);
   useEffect(() => backend.current?.select(selected), [selected]);
+  const herePos = data.here?.pos;
+  useEffect(() => {
+    if (follow && herePos) backend.current?.centerOn?.(herePos);
+  }, [follow, herePos]);
   useEffect(() => backend.current?.setPrefs?.(prefs), [prefs]);
   useEffect(() => backend.current?.setCard(cardTarget, anchor), [cardTarget, anchor]);
   // Colour theme change: the style (track, markers) and the marker colours

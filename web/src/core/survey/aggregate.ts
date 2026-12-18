@@ -28,19 +28,24 @@ export function rssiWeight(rssi: number): number {
   return 10 ** ((Math.min(Math.max(rssi, -100), 0) + 100) / 20);
 }
 
-export function aggregate(records: SvyRecord[]): ApRow[] {
-  const aps = new Map<string, ApRow & { w: number; wlat: number; wlon: number; bestRssi: number }>();
-  for (const r of records) {
-    if (r.type !== REC_OBS) continue;
+type Acc = ApRow & { w: number; wlat: number; wlon: number; bestRssi: number };
+
+/** aggregate() one record at a time: session playback adds the records up
+ *  to the playhead as it moves forward instead of re-reading them all. */
+export class Aggregator {
+  private readonly aps = new Map<string, Acc>();
+
+  add(r: SvyRecord): void {
+    if (r.type !== REC_OBS) return;
     const key = bssidStr(r.bssid);
-    let ap = aps.get(key);
+    let ap = this.aps.get(key);
     if (ap === undefined) {
       ap = {
         bssid: key, ssid: '', hidden: true, ch: r.channel, auth: r.auth, cipher: r.cipher, phy: r.phy,
         rssi: r.rssi, n: 0, first: 0, last: 0, best: null, est: null,
         w: 0, wlat: 0, wlon: 0, bestRssi: -128,
       };
-      aps.set(key, ap);
+      this.aps.set(key, ap);
     }
     if (r.ssid.length > 0 && (r.flags & F_HIDDEN) === 0) {
       ap.ssid = ssidStr(r.ssid);
@@ -67,10 +72,20 @@ export function aggregate(records: SvyRecord[]): ApRow[] {
       }
     }
   }
-  return Array.from(aps.values(), ({ w, wlat, wlon, bestRssi: _b, ...row }) => ({
-    ...row,
-    est: w > 0 ? ([wlat / w, wlon / w] as LatLon) : null,
-  }));
+
+  /** A snapshot: later add() calls do not change the rows returned. */
+  rows(): ApRow[] {
+    return Array.from(this.aps.values(), ({ w, wlat, wlon, bestRssi: _b, ...row }) => ({
+      ...row,
+      est: w > 0 ? ([wlat / w, wlon / w] as LatLon) : null,
+    }));
+  }
+}
+
+export function aggregate(records: SvyRecord[]): ApRow[] {
+  const agg = new Aggregator();
+  for (const r of records) agg.add(r);
+  return agg.rows();
 }
 
 /** Map position of an AP: the centroid if known, else the best sighting. */

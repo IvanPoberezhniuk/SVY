@@ -42,13 +42,13 @@ export function DeviceLogCard() {
       title="Device log"
       actions={(
         <div className={s.actions}>
-          <Button iconOnly aria-label={frozen ? 'resume' : 'pause'} title={frozen ? 'resume' : 'pause'} aria-pressed={!!frozen}
+          <Button iconOnly aria-label={frozen ? 'resume' : 'pause'} title={frozen ? 'Resume' : 'Pause'} aria-pressed={!!frozen}
             onClick={() => setFrozen(frozen ? null : [...live])}>
             <Icon name={frozen ? 'play' : 'pause'} />
           </Button>
-          <Button iconOnly aria-label="copy" title="copy" onClick={copy} disabled={lines.length === 0}><Icon name="copy" /></Button>
-          <Button iconOnly aria-label="save" title="save to file" onClick={save} disabled={all.length === 0}><Icon name="download" /></Button>
-          <Button iconOnly variant="danger" aria-label="clear" title="clear" onClick={() => { store.clearLog(); setFrozen(null); }} disabled={all.length === 0}>
+          <Button iconOnly aria-label="copy" title="Copy" onClick={copy} disabled={lines.length === 0}><Icon name="copy" /></Button>
+          <Button iconOnly aria-label="save" title="Save to file" onClick={save} disabled={all.length === 0}><Icon name="download" /></Button>
+          <Button iconOnly variant="danger" aria-label="clear" title="Clear" onClick={() => { store.clearLog(); setFrozen(null); }} disabled={all.length === 0}>
             <Icon name="trash" />
           </Button>
         </div>

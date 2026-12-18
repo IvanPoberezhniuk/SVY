@@ -22,6 +22,7 @@ export function PasswordField({ endAdornment, ...rest }: Omit<TextFieldProps, 't
             type="button"
             className={s.adornButton}
             aria-label={shown ? 'hide passphrase' : 'show passphrase'}
+            title={shown ? 'Hide passphrase' : 'Show passphrase'}
             aria-pressed={shown}
             disabled={rest.disabled}
             onPointerDown={(e) => e.preventDefault()}

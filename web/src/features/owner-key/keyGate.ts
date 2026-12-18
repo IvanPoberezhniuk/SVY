@@ -9,14 +9,37 @@
 //   payload: the payload must hold a public key (to record). Sends this
 //            phone's public key, or imports a dropped .svykey first.
 
-import type { Placement } from '@floating-ui/react';
+import type { Placement, VirtualElement } from '@floating-ui/react';
+import type { MouseEvent } from 'react';
 
 export type GateMode = 'unlock' | 'payload';
 
+/** What the popover points at: an element, or a spot on one (clickAnchor). */
+export type GateAnchor = HTMLElement | VirtualElement;
+
+/** The spot that was clicked on `e.currentTarget`: the click's x across the
+ *  element's height, so the popover opens under the pointer without covering
+ *  the element. Kept as an offset into the element, so the popover follows it
+ *  when the page scrolls. A keyboard "click" (no pointer) anchors to the
+ *  element itself. */
+export function clickAnchor(e: MouseEvent<HTMLElement>): GateAnchor {
+  const el = e.currentTarget;
+  if (e.detail === 0) return el;
+  const dx = e.clientX - el.getBoundingClientRect().left;
+  return {
+    contextElement: el,
+    getBoundingClientRect: () => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + Math.min(Math.max(dx, 0), r.width);
+      return { x, y: r.top, left: x, right: x, top: r.top, bottom: r.bottom, width: 0, height: r.height };
+    },
+  };
+}
+
 export interface GateOptions {
   mode: GateMode;
-  /** The element the popover points at. */
-  anchor: HTMLElement;
+  /** What the popover points at. */
+  anchor: GateAnchor;
   placement?: Placement;
   /** Why it asks, shown above the fields (e.g. "sealed to another key"). */
   note?: string;

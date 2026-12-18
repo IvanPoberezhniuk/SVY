@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 
 import { cx } from '../../lib/cx';
 import { buttonClass, type ButtonLook } from '../buttonClass';
+import { tipFrom } from '../tip';
 import s from './FileButton.module.css';
 
 export interface FileButtonProps extends ButtonLook {
@@ -19,13 +20,16 @@ export interface FileButtonProps extends ButtonLook {
   showFileName?: boolean;
   className?: string;
   'aria-label'?: string;
+  /** Native tooltip; an iconOnly FileButton defaults it to the aria-label. */
+  title?: string;
 }
 
-export function FileButton({ onChange, children, accept, disabled, showFileName, variant, size, iconOnly, className, 'aria-label': ariaLabel }: FileButtonProps) {
+export function FileButton({ onChange, children, accept, disabled, showFileName, variant, size, iconOnly, className, title, 'aria-label': ariaLabel }: FileButtonProps) {
   const [name, setName] = useState<string | null>(null);
   return (
     <span className={cx(s.root, className)}>
-      <label className={buttonClass({ variant, size, iconOnly }, s.label)} aria-disabled={disabled || undefined}>
+      <label className={buttonClass({ variant, size, iconOnly }, s.label)} aria-disabled={disabled || undefined}
+        title={title ?? (iconOnly ? tipFrom(ariaLabel) : undefined)}>
         <input
           type="file"
           className={s.native}

@@ -157,6 +157,7 @@ export function LiveView({ active }: { active: boolean }) {
             type="button"
             className={cx(s.fab, fabState('scan', scanning, cx(s.on, s.glow)))}
             aria-label="scan on/off"
+            title={scanning ? 'Stop scan' : 'Start scan'}
             aria-busy={fabUi.scan === 'busy'}
             onClick={() => void switchAct('scan', !scanning, () => api.scan(!scanning), scanning ? 'scan off' : 'scan on')}
           >
@@ -169,6 +170,7 @@ export function LiveView({ active }: { active: boolean }) {
             type="button"
             className={cx(s.fab, s.recFab, fabState('rec', recording, s.blink))}
             aria-label="record on/off"
+            title={recording ? 'Stop recording' : 'Start recording'}
             aria-busy={fabUi.rec === 'busy'}
             onClick={(e) => void toggleRec(e.currentTarget)}
           >
@@ -177,11 +179,11 @@ export function LiveView({ active }: { active: boolean }) {
         </div>
         <div className={s.slot}>
           {hintFor('mark')}
-          <button type="button" className={s.fab} aria-label="mark position" disabled={!recording} onClick={() => void fabAct('mark', () => api.mark(), 'position marked')}>
+          <button type="button" className={s.fab} aria-label="mark position" title={recording ? 'Mark position' : 'Mark position (recording only)'} disabled={!recording} onClick={() => void fabAct('mark', () => api.mark(), 'position marked')}>
             <Icon name="flag" />
           </button>
         </div>
-        <button type="button" className={s.fab} aria-label="fit map" onClick={() => map.current?.fit()}>
+        <button type="button" className={s.fab} aria-label="fit map" title="Fit map to access points" onClick={() => map.current?.fit()}>
           <Icon name="map" />
         </button>
         <MapSettings fabClass={s.fab} openClass={s.open} />
@@ -193,7 +195,7 @@ export function LiveView({ active }: { active: boolean }) {
         onTransitionEnd={(e) => { if (e.target === e.currentTarget) setMoving(false); }}
       >
         <div className={s.drawerTop}>
-          <button type="button" className={s.handle} aria-label="show/hide AP table" aria-expanded={drawerOpen} onClick={() => openDrawer(!drawerOpen)}>
+          <button type="button" className={s.handle} aria-label="show/hide AP table" title={drawerOpen ? 'Hide AP table' : 'Show AP table'} aria-expanded={drawerOpen} onClick={() => openDrawer(!drawerOpen)}>
             <Icon name="list" />
             <span>Access points</span>
           </button>
@@ -204,7 +206,7 @@ export function LiveView({ active }: { active: boolean }) {
           </Button>
         </div>
         <ApTable className={s.table} rows={data.aps} selected={selected} onPick={setSelected} onZoom={(b) => map.current?.zoomTo(b)} onCount={setCount} />
-        <Button iconOnly variant="danger" className={s.clear} aria-label="clear AP table" title="clear AP table" onClick={() => void clearTable()}>
+        <Button iconOnly variant="danger" className={s.clear} aria-label="clear AP table" title="Clear AP table" onClick={() => void clearTable()}>
           <Icon name="trash" />
         </Button>
       </section>

@@ -9,7 +9,7 @@ const GPS_TONE: Record<GpsStatus, Tone> = { fix: 'ok', no_fix: 'warn', stale: 'c
 const GPS_LABEL: Record<GpsStatus, string> = { fix: 'FIX', no_fix: 'NO FIX', stale: 'STALE', not_present: 'NO GPS' };
 const GPS_TITLE: Record<GpsStatus, string> = { fix: 'fix', no_fix: 'no fix', stale: 'stale (no new position)', not_present: 'not detected' };
 const REC_TONE: Record<RecState, Tone> = {
-  recording: 'ok', off: 'muted', no_key: 'caution', no_time: 'warn', full: 'caution', error: 'err',
+  recording: 'err', off: 'muted', no_key: 'caution', no_time: 'warn', full: 'caution', error: 'err',
 };
 const REC_LABEL: Record<RecState, string> = {
   recording: 'REC', off: 'REC OFF', no_key: 'NO KEY', no_time: 'WAIT TIME', full: 'FULL', error: 'REC ERR',
@@ -59,8 +59,23 @@ export function recView(s: Status) {
   return {
     tone: REC_TONE[r.state],
     main: REC_LABEL[r.state],
+    /** Recording: the ring blinks red (like the record FAB on the map) with
+     *  the session number inside, then REC and the session clock. */
+    on: r.state === 'recording',
     sub: r.state === 'recording' ? `#${r.session} ${r.records} rec` : r.kid ? `key ${r.kid.slice(0, 6)}` : 'no key',
+    title: r.state === 'recording'
+      ? `recording session #${r.session}: ${r.records} records sealed so far${r.elapsed_s === undefined ? ' (Bluetooth: the clock counts from when this app first saw the session)' : ''}`
+      : r.kid
+        ? `new sessions are sealed to owner key ${r.kid} (the key id, not the key); only that key's .svykey file opens them`
+        : 'no owner key on the payload: recording is off until one is set',
   };
+}
+
+/** Session clock as HH:MM:SS (hours keep counting past 99). */
+export function clockStr(totalS: number): string {
+  const t = Math.max(0, Math.floor(totalS));
+  const p = (n: number): string => String(n).padStart(2, '0');
+  return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
 }
 
 /** Storage use in percent; BLE sends whole percent only (total = 100). */

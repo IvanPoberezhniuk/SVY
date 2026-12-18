@@ -1,0 +1,61 @@
+/* Playback bar under the session map: scrub track over a row of controls.
+   The side padding (8px) holds the thumb's overhang at either end (13px
+   thumb centred on the rail end: 6.5px); clip-x so nothing sideways can
+   ever widen the pane into a horizontal scroll (the tip above stays visible).
+   The bottom padding holds the icon buttons' invisible hit ring (size-hit
+   around a size-icon-button circle: 4px), which would otherwise hang below
+   the pane and give it a vertical scroll. */
+.bar {
+  display: flex; flex-direction: column; gap: var(--space-1); overflow-x: clip;
+  padding: 0 var(--space-4) calc((var(--size-hit) - var(--size-icon-button)) / 2);
+}
+
+/* Scrub area: tall hit target, thin rail that thickens on hover (YouTube). */
+.scrub { position: relative; height: 28px; display: flex; align-items: flex-end; padding-bottom: 6px; cursor: pointer; touch-action: none; outline: none; }
+.disabled { cursor: default; opacity: .5; }
+.rail {
+  position: relative; flex: 1; height: 3px; border-radius: var(--radius-pill); background: var(--color-border);
+  transition: height var(--motion-hover);
+}
+.scrub:hover .rail, .dragging .rail, .scrub:focus-visible .rail { height: 6px; }
+.scrub:focus-visible .rail { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.rail > span { position: absolute; top: 0; bottom: 0; }
+.played { left: 0; background: var(--color-accent); border-radius: inherit; }
+.hovered { background: var(--color-text-dim); opacity: .45; }
+/* No position fix: hatched. */
+.gap { background: repeating-linear-gradient(135deg, var(--color-text-dim) 0 2px, transparent 2px 5px); opacity: .6; }
+/* Marks split the rail into chapters with a small gap, as YouTube chapters. */
+.mark { width: 3px; translate: -50% 0; background: var(--color-bg-base); }
+
+/* Inside the rail, so it stays on the rail's centre line at any rail height. */
+.rail > .thumb {
+  top: 50%; bottom: auto; width: 13px; height: 13px; translate: -50% -50%; border-radius: 50%;
+  background: var(--color-accent); scale: 0; transition: scale var(--motion-hover); pointer-events: none;
+}
+.scrub:hover .thumb, .dragging .thumb, .scrub:focus-visible .thumb { scale: 1; }
+
+/* New APs over time, visible on hover (YouTube's "most replayed"). */
+.graph {
+  position: absolute; left: 0; right: 0; bottom: 12px; width: 100%; height: 16px; pointer-events: none;
+  fill: var(--color-text-dim); opacity: 0; transition: opacity var(--motion-hover);
+}
+.scrub:hover .graph, .dragging .graph { opacity: .35; }
+
+.tip {
+  /* Over the map's FABs (map settings sits just above the bar's right end). */
+  position: absolute; bottom: calc(100% + var(--space-2)); translate: -50% 0; z-index: calc(var(--z-fab) + 1); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; white-space: nowrap;
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-sm);
+  background: var(--island-bg); border: 1px solid var(--island-border); font-size: var(--fs-xs); color: var(--color-text-dim);
+}
+.tip strong { color: var(--color-text); font-size: var(--fs-sm); }
+
+.controls { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.time { display: flex; gap: var(--space-3); font-size: var(--fs-sm); color: var(--color-text); white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: var(--space-3); }
+.utc { color: var(--color-text-dim); }
+.count { font-size: var(--fs-sm); color: var(--color-text-dim); white-space: nowrap; margin-left: var(--space-4); }
+.spacer { flex: 1; }
+.on { color: var(--color-accent); border-color: var(--color-accent); }
+@media (max-width: 599.95px) {
+  .utc, .count { display: none; }
+}

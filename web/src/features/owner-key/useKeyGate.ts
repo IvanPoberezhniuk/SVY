@@ -11,9 +11,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { unlockedKey } from '@/core/keys';
 
-import { openGate, settleGate, type GateOptions } from './keyGate';
+import { openGate, settleGate, type GateAnchor, type GateOptions } from './keyGate';
 
-type Ask = (anchor: HTMLElement, opts?: Omit<GateOptions, 'mode' | 'anchor'>) => Promise<boolean>;
+type Ask = (anchor: GateAnchor,opts?: Omit<GateOptions, 'mode' | 'anchor'>) => Promise<boolean>;
 
 export function useKeyGate(): { unlock: Ask; payload: Ask } {
   const owned = useRef(new Set<number>());

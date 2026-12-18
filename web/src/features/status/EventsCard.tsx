@@ -13,7 +13,7 @@ export function EventsCard() {
   return (
     <Card
       title="Events"
-      actions={<Button iconOnly variant="danger" aria-label="clear events" title="clear" onClick={() => store.clearEvents()} disabled={events.length === 0}><Icon name="trash" /></Button>}
+      actions={<Button iconOnly variant="danger" aria-label="clear events" title="Clear events" onClick={() => store.clearEvents()} disabled={events.length === 0}><Icon name="trash" /></Button>}
     >
       {events.length === 0
         ? <Text as="p" tone="muted">Nothing yet. Connect the payload.</Text>

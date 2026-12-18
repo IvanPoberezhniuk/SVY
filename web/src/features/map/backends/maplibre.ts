@@ -10,7 +10,7 @@
 
 import type * as MapLibre from 'maplibre-gl';
 
-import { apPos } from '@/core/survey/aggregate';
+import { apPos, type LatLon } from '@/core/survey/aggregate';
 import { currentTheme, theme } from '@/theme';
 
 import type { MapPrefs } from '../mapPrefs';
@@ -268,6 +268,11 @@ export class MapLibreBackend implements MapBackend {
     const ap = this.data.aps.find((a) => a.bssid === bssid);
     const pos = ap ? apPos(ap) : null;
     if (pos) this.map.easeTo({ center: [pos[1], pos[0]], zoom: Math.max(this.map.getZoom(), FOCUS_ZOOM) });
+  }
+
+  centerOn(pos: LatLon): void {
+    // Linear and short: called about 15 times a second while playing.
+    this.map.easeTo({ center: [pos[1], pos[0]], duration: 120, easing: (k) => k });
   }
 
   resize(): void {

@@ -63,6 +63,7 @@ export function TextField({
       type="button"
       className={s.adornButton}
       aria-label="clear"
+      title="Clear"
       // Keep focus in the input.
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {

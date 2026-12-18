@@ -9,7 +9,7 @@ import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/crypto/session';
 import { bytesStr, utcStr } from '@/core/format';
 import { unlockedKey } from '@/core/keys';
-import { useKeyGate } from '@/features/owner-key';
+import { clickAnchor, useKeyGate, type GateAnchor } from '@/features/owner-key';
 import { useTabBar } from '@/shared/hooks/chrome';
 import { sessionIdFromHash, useHash } from '@/shared/hooks/useHash';
 import { download } from '@/shared/lib/download';
@@ -85,9 +85,10 @@ export function SessionsView({ active }: { active: boolean }) {
   const fail = (e: unknown): void => toast(errMsg(e), 'err');
   const fetchBytes = (si: SessionInfo): Promise<Uint8Array<ArrayBuffer>> => api.sessionBytes(si.id, si.bytes);
 
-  // `anchor`: the element pressed; the key popover opens next to it when the
-  // key is locked, missing, or not the one the session is sealed to.
-  const open = async (id: number | null, title: string, data: Uint8Array, anchor: HTMLElement | null): Promise<void> => {
+  // `anchor`: the button pressed, or the clicked spot on a row; the key
+  // popover opens there when the key is locked, missing, or not the one the
+  // session is sealed to.
+  const open = async (id: number | null, title: string, data: Uint8Array, anchor: GateAnchor | null): Promise<void> => {
     try {
       parseHeader(data);
     } catch (e) {
@@ -131,7 +132,7 @@ export function SessionsView({ active }: { active: boolean }) {
     setViewing({ id: si.id, title: sessionFileName(si.id), session: openSession(data, key.priv) });
   };
 
-  const viewSession = (si: SessionInfo, anchor: HTMLElement): void => {
+  const viewSession = (si: SessionInfo, anchor: GateAnchor): void => {
     if (busy) return;
     void fetchBytes(si).then((d) => open(si.id, sessionFileName(si.id), d, anchor), fail);
   };
@@ -323,7 +324,7 @@ export function SessionsView({ active }: { active: boolean }) {
         <SelectionBar picked={picked} busy={busy} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
           onCancel={() => { cancel.current = true; }} onClear={() => setSelected(new Set())} />
       )}
-      {viewing && <SessionViewer title={viewing.title} session={viewing.session} onBack={back} />}
+      {viewing && <SessionViewer title={viewing.title} session={viewing.session} active={active} onBack={back} />}
       {routeId !== null && viewing?.id !== routeId && (
         <PendingPage id={routeId} list={list} onBack={back} openWith={openDevice} />
       )}
@@ -350,14 +351,14 @@ interface RowProps {
   checked: boolean;
   busy: boolean;
   onToggle: () => void;
-  onView: (anchor: HTMLElement) => void;
+  onView: (anchor: GateAnchor) => void;
   onDownload: () => void;
   onDelete: () => void;
 }
 
 function SessionRow({ info, localKid, checked, busy, onToggle, onView, onDownload, onDelete }: RowProps) {
   return (
-    <TableRow selected={checked} onClick={(e) => onView(e.currentTarget)}>
+    <TableRow selected={checked} onClick={(e) => onView(clickAnchor(e))}>
       <TableCell align="left" className={s.check} onClick={stopClick}>
         <Checkbox aria-label={`select session #${info.id}`} checked={checked} onChange={onToggle} />
       </TableCell>
@@ -387,7 +388,7 @@ function SessionRow({ info, localKid, checked, busy, onToggle, onView, onDownloa
             <Icon name="download" />
           </Button>
           <Button iconOnly size="small" variant="danger" aria-label={`delete session #${info.id}`}
-            disabled={busy || info.open} title={info.open ? 'stop recording first' : undefined} onClick={onDelete}>
+            disabled={busy || info.open} title={info.open ? 'Stop recording first' : undefined} onClick={onDelete}>
             <Icon name="trash" />
           </Button>
         </span>
@@ -437,23 +438,23 @@ function SelectionBar({ picked, busy, onDownload, onDelete, onCancel, onClear }:
           <ProgressRing pct={busy.pct} tone="ok" label={`${busy.verb} progress`} />
           <Text role="status">{`${busy.verb} ${busy.done + 1} of ${busy.total}`}</Text>
           {busy.verb === 'Downloading' && (
-            <Button iconOnly aria-label="cancel download" title="cancel" onClick={onCancel}>
+            <Button iconOnly aria-label="cancel download" title="Cancel download" onClick={onCancel}>
               <Icon name="x" />
             </Button>
           )}
         </>
       ) : (
         <>
-          <Button iconOnly aria-label="clear selection" title="clear selection (Esc)" onClick={onClear}>
+          <Button iconOnly aria-label="clear selection" title="Clear selection (Esc)" onClick={onClear}>
             <Icon name="x" />
           </Button>
           <Text className={s.selCount}>{`${picked.length} selected`}</Text>
           <Button iconOnly aria-label={many ? 'download selected as zip' : 'download selected'}
-            title={many ? 'download as .zip' : 'download'} onClick={onDownload}>
+            title={many ? 'Download as .zip' : 'Download'} onClick={onDownload}>
             <Icon name="download" />
           </Button>
           <Button iconOnly variant="danger" aria-label="delete selected" disabled={allRecording}
-            title={allRecording ? 'stop recording first' : 'delete'} onClick={onDelete}>
+            title={allRecording ? 'Stop recording first' : 'Delete'} onClick={onDelete}>
             <Icon name="trash" />
           </Button>
         </>

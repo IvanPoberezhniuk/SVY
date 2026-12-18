@@ -9,7 +9,7 @@ import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole,
   useTransitionStatus,
 } from '@floating-ui/react';
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 
 import { api } from '@/core/api';
 import { loadKeyFileLocal, parseKeyFile, type KeyFile } from '@/core/crypto/keyfile';
@@ -32,14 +32,22 @@ export function KeyGateHost() {
 }
 
 function KeyPopover({ req }: { req: GateRequest }) {
-  const { refs: { setFloating }, floatingStyles, context } = useFloating({
+  const { anchor } = req;
+  const point = !(anchor instanceof Element);
+  const { refs: { setFloating, setPositionReference }, floatingStyles, context } = useFloating({
     open: true,
     onOpenChange: (open) => { if (!open) settleGate(req.id, false); },
-    elements: { reference: req.anchor },
-    placement: req.placement ?? 'bottom-end',
+    // A clicked spot (clickAnchor) positions the popover; its element stays
+    // the reference for dismissal (a press on it does not count as outside).
+    elements: { reference: point ? (anchor.contextElement ?? null) : anchor },
+    // A spot is a point: centre the popover under it.
+    placement: req.placement ?? (point ? 'bottom' : 'bottom-end'),
     whileElementsMounted: autoUpdate,
     middleware: [offset(GAP), flip({ padding: EDGE }), shift({ padding: EDGE })],
   });
+  useLayoutEffect(() => {
+    if (point) setPositionReference(anchor);
+  }, [point, anchor, setPositionReference]);
   const { getFloatingProps } = useInteractions([useDismiss(context), useRole(context, { role: 'dialog' })]);
   // Enter animation only: the store unmounts the popover when it settles.
   const { status } = useTransitionStatus(context, { duration: { open: theme.motion.popMs } });

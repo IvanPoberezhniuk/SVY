@@ -22,7 +22,7 @@ export function GroupCard({ aps, onPick, onClose }: Props) {
     <div className={s.card} role="dialog" aria-label="access points here" onPointerDown={stop} onWheel={stop} onClick={stop}>
       <div className={s.head}>
         <span className={s.title}>{aps.length} APs here</span>
-        <button type="button" className={s.close} aria-label="close" onClick={onClose}>
+        <button type="button" className={s.close} aria-label="close" title="Close" onClick={onClose}>
           <Icon name="x" />
         </button>
       </div>

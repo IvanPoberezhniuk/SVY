@@ -53,6 +53,7 @@ type Feature = { type: 'Feature'; geometry: { type: string; coordinates: unknown
 export interface FeatureCollection { type: 'FeatureCollection'; features: Feature[] }
 
 export interface Overlay {
+  trackAhead: FeatureCollection;
   track: FeatureCollection;
   /** Every AP with a position except the selected one; grouped by MapLibre. */
   aps: FeatureCollection;
@@ -63,7 +64,7 @@ export interface Overlay {
 }
 
 /** Overlay source ids, in draw order (last on top). */
-export const OVERLAY_SOURCES = { track: 'svy-track', aps: 'svy-aps', apSel: 'svy-ap-sel', marks: 'svy-marks', here: 'svy-here' } as const;
+export const OVERLAY_SOURCES = { trackAhead: 'svy-track-ahead', track: 'svy-track', aps: 'svy-aps', apSel: 'svy-ap-sel', marks: 'svy-marks', here: 'svy-here' } as const;
 /** Layers that draw groups of APs and a single AP (click targets). */
 export const GROUP_LAYER = 'svy-ap-groups';
 export const AP_LAYERS = ['svy-aps', 'svy-ap-sel'] as const;
@@ -85,7 +86,10 @@ export function overlayData(d: MapData, selected: string | null): Overlay {
     if (ap.bssid === selected) sel = f;
     else aps.push(f);
   }
+  const line = (pts: LatLon[] | undefined): FeatureCollection =>
+    fc(pts && pts.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map(ll) }, properties: {} }] : []);
   return {
+    trackAhead: line(d.trackAhead),
     track: fc(d.track.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: d.track.map(ll) }, properties: {} }] : []),
     aps: fc(aps),
     apSel: fc(sel ? [sel] : []),
@@ -110,6 +114,7 @@ function overlayLayers(font: unknown): StyleLayer[] {
   const C = currentTheme().colors;
   const isGroup = ['has', 'point_count'];
   return [
+    { id: 'svy-track-ahead', type: 'line', source: S.trackAhead, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.text, 'line-width': 2, 'line-opacity': 0.3 } },
     { id: 'svy-track', type: 'line', source: S.track, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.accent, 'line-width': 3, 'line-opacity': 0.8 } },
     {
       id: 'svy-aps', type: 'circle', source: S.aps, filter: ['!', isGroup],
@@ -275,6 +280,7 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
       ...base.sources,
       [SAT_SOURCE]: { type: 'raster', tiles: [SAT_TILES], tileSize: 256, maxzoom: 19 },
       [DEM_SOURCE]: { type: 'raster-dem', tiles: [DEM_TILES], tileSize: 256, maxzoom: 15, encoding: 'terrarium' },
+      [S.trackAhead]: geo(overlay.trackAhead),
       [S.track]: geo(overlay.track),
       // Markers that overlap on screen merge into a numbered group, up to
       // one level above the deepest zoom; there every AP is its own dot

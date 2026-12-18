@@ -163,6 +163,11 @@ export class CanvasBackend implements MapBackend {
     }
   }
 
+  centerOn(pos: LatLon): void {
+    this.center = pos;
+    this.schedule();
+  }
+
   resize(): void {
     this.draw();
   }
@@ -297,6 +302,21 @@ export class CanvasBackend implements MapBackend {
     for (let y = hgt / 2 + oy; y < hgt; y += stepPx) line(g, 0, y, w, y);
     for (let y = hgt / 2 + oy - stepPx; y > 0; y -= stepPx) line(g, 0, y, w, y);
 
+    const ahead = this.data.trackAhead ?? [];
+    if (ahead.length > 1) {
+      g.save();
+      g.strokeStyle = C.text;
+      g.globalAlpha = 0.3;
+      g.lineWidth = 2;
+      g.beginPath();
+      ahead.forEach((p, i) => {
+        const [x, y] = this.toPx(p);
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      });
+      g.stroke();
+      g.restore();
+    }
     if (this.data.track.length > 1) {
       g.strokeStyle = C.accent;
       g.lineWidth = 2;

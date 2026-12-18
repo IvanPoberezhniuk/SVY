@@ -5,7 +5,8 @@ import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
 import { Icon, ProgressRing, Skeleton, Stack, staleClass, toneClass, useConfirm } from '@/shared/ui';
 
-import { gpsView, isOffline, linkView, recView, storageView } from './hudModel';
+import { clockStr, gpsView, isOffline, linkView, recView, storageView } from './hudModel';
+import { useRecClock } from './useRecClock';
 import s from './Hud.module.css';
 
 export function Hud() {
@@ -60,6 +61,7 @@ function EmptyCells() {
         </Stack>
       </a>
       <div className={s.cell}>
+        <span className={s.recRing} />
         <Stack className={s.recText}>
           <span className={cx(s.v, muted)}>REC —</span>
           <span className={s.sub}>—</span>
@@ -79,6 +81,7 @@ function EmptyCells() {
 function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>> }) {
   const gps = gpsView(status);
   const rec = recView(status);
+  const recS = useRecClock(status.rec);
   const st = storageView(status);
   const scan = status.scan;
   const survey = status.survey;
@@ -106,11 +109,21 @@ function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>
           <span className={cx(s.sub, survey.full && toneClass('caution'))}>{`${survey.aps} APs${survey.full ? ' FULL' : ''}`}</span>
         </Stack>
       </a>
-      <div className={s.cell}>
-        <Stack className={s.recText}>
-          <span className={cx(s.v, toneClass(rec.tone))}>{rec.main}</span>
-          <span className={s.sub}>{rec.sub}</span>
-        </Stack>
+      <div className={s.cell} title={rec.title}>
+        <RecRing on={rec.on} session={status.rec.session} />
+        {rec.on
+          ? (
+            <span className={cx(s.recText, s.recLive)}>
+              <span className={s.recBig}>REC</span>
+              <span className={s.recClock} role="timer" aria-label="recording time">{clockStr(recS)}</span>
+            </span>
+          )
+          : (
+            <Stack className={s.recText}>
+              <span className={cx(s.v, toneClass(rec.tone))}>{rec.main}</span>
+              <span className={s.sub}>{rec.sub}</span>
+            </Stack>
+          )}
       </div>
       <div className={s.cell} title={st.title}>
         <ProgressRing pct={st.pct} tone={st.tone} className={s.ring} label="storage used" />
@@ -120,5 +133,17 @@ function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>
         </Stack>
       </div>
     </>
+  );
+}
+
+/** Record ring: always red. Off it is dim and empty; recording it blinks
+ *  (like the record FAB on the map) with the session number inside. */
+function RecRing({ on, session }: { on: boolean; session: number }) {
+  const n = String(session);
+  return (
+    <span className={cx(s.recRing, on && s.recOn, on && n.length > 2 && s.recRingLong)} aria-hidden={!on}
+      aria-label={on ? `session ${n}` : undefined} role={on ? 'img' : undefined}>
+      {on ? n : null}
+    </span>
   );
 }

@@ -58,6 +58,27 @@
 }
 @media (hover: hover) { .link:hover { background: var(--color-bg-hover); } }
 .link:active, .link:focus-visible { background: var(--color-bg-hover); }
+/* Record ring: always red, the size of the other status icons. Off it is
+   dim and empty (also the placeholder before the first status); recording
+   it holds the session number and its glow swells and fades like the record
+   FAB on the map (fab-blink in LiveView.module.css, same timing). */
+.recRing {
+  flex: none; display: inline-grid; place-items: center; box-sizing: border-box;
+  width: var(--size-icon-hud); height: var(--size-icon-hud); border-radius: var(--radius-round);
+  border: var(--size-border-strong) solid var(--color-err); opacity: .45;
+  color: var(--color-err); font-size: var(--fs-xs); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.recRingLong { font-size: var(--fs-xxs); letter-spacing: -.04em; }
+.recOn { opacity: 1; animation: hud-rec-blink var(--motion-blink) ease-in-out infinite alternate; }
+@keyframes hud-rec-blink {
+  from { box-shadow: 0 0 0 transparent; border-color: color-mix(in srgb, var(--color-err) 35%, transparent); }
+  to   { box-shadow: 0 0 var(--space-5) color-mix(in srgb, var(--color-err) 80%, transparent); border-color: var(--color-err); }
+}
+@media (prefers-reduced-motion: reduce) { .recOn { animation: none; } }
+/* Recording: REC large (both text rows tall), the HH:MM:SS clock beside it. */
+.recLive { display: inline-flex; align-items: center; gap: var(--space-3); white-space: nowrap; }
+.recBig { color: var(--color-err); font-size: var(--fs-lg); font-weight: 800; letter-spacing: .06em; line-height: 1; }
+.recClock { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text); }
 /* Storage: a ring with % used, the size of the other cells' icons. */
 .ring { --size-ring: var(--size-icon-hud); }
 
@@ -75,7 +96,7 @@
      disconnected, "12 sats · ±100 m" vs "NO FIX 12 sats", "#123 12345 rec"... */
   .gpsText { width: 16ch; }
   .scanText { width: 10ch; }
-  .recText { width: 11ch; }
+  .recText { width: 13ch; }
   .storageText { width: 13ch; }
   .status { grid-column: 2; }
   .linkCell { grid-column: 3; }

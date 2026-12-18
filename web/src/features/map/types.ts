@@ -5,6 +5,8 @@ import type { MapPrefs } from './mapPrefs';
 export interface MapData {
   aps: ApRow[];
   track: LatLon[];
+  /** Session playback: the route not flown yet, drawn dim under `track`. */
+  trackAhead?: LatLon[];
   marks?: LatLon[];
   here?: { pos: LatLon; stale: boolean } | null;
 }
@@ -23,6 +25,8 @@ export interface MapBackend {
    *  null for none. */
   setCard(el: HTMLElement | null, anchor: string | null): void;
   resize(): void;
+  /** Keep `pos` in the middle of the map (playback follow), without zooming. */
+  centerOn?(pos: LatLon): void;
   destroy(): void;
 }
 

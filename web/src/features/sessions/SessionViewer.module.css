@@ -21,9 +21,11 @@
   .downloadText { display: none; }
 }
 .body { display: flex; flex-direction: column; gap: var(--space-4); }
-/* Map + its settings FAB (top-left; MapLibre's zoom is top-right). */
+/* Map + its settings FAB (bottom-right, as on the Live map). */
+/* Map with the playback bar under it. */
+.mapCol { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; min-width: 0; }
 .mapBox { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
-.mapSettings { position: absolute; left: var(--space-4); top: var(--space-4); z-index: var(--z-fab); }
+.mapSettings { position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-fab); }
 
 @media (min-width: 900px) {
   /* A modal card between the HUD and tab bar islands, not a full-window
@@ -36,6 +38,7 @@
   }
   /* AP list on the left, map on the right, split by a draggable separator. */
   .split { flex: 1; min-height: 0; }
+  .mapCol .mapBox { flex: 1; min-height: 0; }
   .pane { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   .table { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   /* The gap between the cards is the grab area; a short grip line marks it and
