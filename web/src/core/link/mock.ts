@@ -7,6 +7,8 @@ import type { ApRow } from '../survey/aggregate';
 import type { GpsSkyRaw, Status } from '../api';
 import type { Device, DeviceEvents, Reply } from './device';
 import { jsonReply } from './device';
+import { toHex } from '../crypto/bytes';
+import { parseHeader } from '../crypto/session';
 import sessionUrl from '../../../../Tests/vectors/v1_session.svy?url';
 import openUrl from '../../../../Tests/vectors/v1_open.svy?url';
 
@@ -124,7 +126,12 @@ class MockDevice implements Device {
       return jsonReply(200, { seq: since + pts.length, pts });
     }
     if (p === '/api/sessions' && method === 'GET') {
-      return jsonReply(200, { sessions: this.sessions.map((s) => ({ id: s.id, bytes: s.data.length, open: s.open })) });
+      return jsonReply(200, {
+        sessions: this.sessions.map((s) => {
+          const h = (() => { try { return parseHeader(s.data); } catch { return null; } })();
+          return { id: s.id, bytes: s.data.length, open: s.open, created: h?.createdUnix ?? 0, kid: h ? toHex(h.keyId) : null };
+        }),
+      });
     }
     const sm = p.match(/^\/api\/sessions\/(\d+)$/);
     if (sm) {

@@ -3,9 +3,9 @@
 
 import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
-import { Icon, ProgressBar, Skeleton, Stack, staleClass, toneClass, useConfirm } from '@/shared/ui';
+import { Icon, ProgressRing, Skeleton, Stack, staleClass, toneClass, useConfirm } from '@/shared/ui';
 
-import { gpsView, isOffline, linkView, recView, storagePct } from './hudModel';
+import { gpsView, isOffline, linkView, recView, storageView } from './hudModel';
 import s from './Hud.module.css';
 
 export function Hud() {
@@ -66,9 +66,10 @@ function EmptyCells() {
         </Stack>
       </div>
       <div className={s.cell}>
-        <Stack className={s.storage}>
-          <ProgressBar pct={0} />
-          <span className={s.sub}>—</span>
+        <ProgressRing pct={0} className={s.ring} label="storage used" />
+        <Stack className={s.storageText}>
+          <span className={cx(s.v, muted)}>— free</span>
+          <span className={s.sub}>storage</span>
         </Stack>
       </div>
     </>
@@ -78,15 +79,23 @@ function EmptyCells() {
 function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>> }) {
   const gps = gpsView(status);
   const rec = recView(status);
-  const pct = storagePct(status);
+  const st = storageView(status);
   const scan = status.scan;
   const survey = status.survey;
   return (
     <>
-      <a href="#status" className={cx(s.cell, s.cellLink)} title="GPS, satellites and connection details">
+      <a href="#status" className={cx(s.cell, s.cellLink)} title={gps.title}>
         <span className={cx(s.icon, toneClass(gps.tone))}><Icon name="gps" /></span>
         <Stack className={s.gpsText}>
-          <span className={cx(s.v, toneClass(gps.tone))}>{gps.main}</span>
+          <span className={cx(s.v, toneClass(gps.tone))}>
+            {gps.label && `${gps.label} `}{gps.sats}
+            {gps.acc && (
+              <>
+                <span className={s.sep} aria-hidden> · </span>
+                <span className={toneClass(gps.acc.tone)}>{gps.acc.text}</span>
+              </>
+            )}
+          </span>
           <span className={cx(s.sub, gps.stale && staleClass)}>{gps.sub}</span>
         </Stack>
       </a>
@@ -103,10 +112,11 @@ function HudCells({ status }: { status: NonNullable<ReturnType<typeof useStatus>
           <span className={s.sub}>{rec.sub}</span>
         </Stack>
       </div>
-      <div className={s.cell}>
-        <Stack className={s.storage}>
-          <ProgressBar pct={pct} />
-          <span className={s.sub} title={`storage ${pct.toFixed(1)}% used`}>{`${pct.toFixed(0)}%`}</span>
+      <div className={s.cell} title={st.title}>
+        <ProgressRing pct={st.pct} tone={st.tone} className={s.ring} label="storage used" />
+        <Stack className={s.storageText}>
+          <span className={cx(s.v, toneClass(st.tone))}>{st.main}</span>
+          <span className={s.sub}>{st.sub}</span>
         </Stack>
       </div>
     </>

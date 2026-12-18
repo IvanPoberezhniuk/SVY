@@ -3,6 +3,7 @@
 // zone for a .svykey (FileDropZone: drop or press to pick) and the
 // passphrase. The private key only goes to memory and this phone's
 // localStorage (encrypted), never to the payload (CLAUDE.md rule 2).
+// KeyForm is also used inline (a locked #sessions/<id> page).
 
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole,
@@ -15,7 +16,7 @@ import { errMsg } from '@/shared/lib/errors';
 import { Button, FileDropZone, Icon, PasswordField, Text } from '@/shared/ui';
 import { theme } from '@/theme';
 
-import { gateState, onGate, settleGate, type GateRequest } from './keyGate';
+import { gateState, onGate, settleGate, type GateMode, type GateRequest } from './keyGate';
 import { importKey, unlockStored } from './ownerKey';
 import { useProgressLabel } from './useProgressLabel';
 import s from './KeyGate.module.css';
@@ -44,14 +45,29 @@ function KeyPopover({ req }: { req: GateRequest }) {
     <FloatingPortal>
       <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
         <div ref={setFloating} style={floatingStyles} className={s.panel} aria-label={title} {...getFloatingProps()}>
-          <KeyForm req={req} title={title} />
+          <KeyForm mode={req.mode} note={req.note} needFile={req.needFile} title={title}
+            onDone={(ok) => settleGate(req.id, ok)} />
         </div>
       </FloatingFocusManager>
     </FloatingPortal>
   );
 }
 
-function KeyForm({ req, title }: { req: GateRequest; title: string }) {
+export interface KeyFormProps {
+  mode: GateMode;
+  title: string;
+  /** Why it asks, shown above the fields (e.g. "sealed to another key"). */
+  note?: string;
+  /** Ignore the key on this phone: only a dropped file will do. */
+  needFile?: boolean;
+  /** true: the key is ready; false: Cancel. */
+  onDone: (ok: boolean) => void;
+  /** Focus the first field on mount (the popover does; an inline form opened by a button too). */
+  autoFocus?: boolean;
+}
+
+export function KeyForm({ mode, title, note, needFile, onDone, autoFocus = true }: KeyFormProps) {
+  const req = { mode, note, needFile };
   const local = req.needFile ? null : loadKeyFileLocal();
   const [file, setFile] = useState<{ file: File; doc: KeyFile } | null>(null);
   const [pass, setPass] = useState('');
@@ -80,7 +96,7 @@ function KeyForm({ req, title }: { req: GateRequest; title: string }) {
   // Start in the passphrase when there is a key to unlock, else on the drop zone.
   const startInPass = local !== null && req.mode === 'unlock';
   useEffect(() => {
-    if (startInPass) passRef.current?.focus();
+    if (autoFocus && startInPass) passRef.current?.focus();
     // Only on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -95,7 +111,7 @@ function KeyForm({ req, title }: { req: GateRequest; title: string }) {
         if (!file && req.mode === 'unlock') await unlockStored(pass, p);
         if (req.mode === 'payload') await api.setKey(doc.pub);
       });
-      settleGate(req.id, true);
+      onDone(true);
     } catch (e) {
       setError(errMsg(e));
     }
@@ -120,7 +136,7 @@ function KeyForm({ req, title }: { req: GateRequest; title: string }) {
         </Text>
       )}
       <FileDropZone accept=".svykey,application/json" onFile={takeFile} disabled={btn.busy} filled={file !== null}
-        autoFocus={!startInPass} aria-label="key file: drop a .svykey here or press to choose">
+        autoFocus={autoFocus && !startInPass} aria-label="key file: drop a .svykey here or press to choose">
         {(over) => (
           <>
             <Icon name={file ? 'check' : 'upload'} className={file ? s.picked : undefined} />
@@ -138,7 +154,7 @@ function KeyForm({ req, title }: { req: GateRequest; title: string }) {
       )}
       {error && <Text as="p" tone="err" role="alert" className={s.text}>{error}</Text>}
       <div className={s.actions}>
-        <Button size="small" onClick={() => settleGate(req.id, false)}>Cancel</Button>
+        <Button size="small" onClick={() => onDone(false)}>Cancel</Button>
         <Button size="small" type="submit" variant="primary" disabled={!ready || btn.busy}>{btn.label}</Button>
       </div>
     </form>

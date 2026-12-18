@@ -276,15 +276,16 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
       [SAT_SOURCE]: { type: 'raster', tiles: [SAT_TILES], tileSize: 256, maxzoom: 19 },
       [DEM_SOURCE]: { type: 'raster-dem', tiles: [DEM_TILES], tileSize: 256, maxzoom: 15, encoding: 'terrarium' },
       [S.track]: geo(overlay.track),
-      // Markers that overlap on screen merge into a numbered group; groups
-      // exist up to the deepest zoom, so APs at one spot stay one circle.
+      // Markers that overlap on screen merge into a numbered group, up to
+      // one level above the deepest zoom; there every AP is its own dot
+      // (APs at one spot overlap; clicking them lists them).
       [S.aps]: {
         ...(geo(overlay.aps) as object),
         cluster: true,
         clusterRadius: GROUP_RADIUS_PX,
-        clusterMaxZoom: MAX_ZOOM,
-        // Tiles cut to one level past the groups, so the deepest zoom uses
-        // its own grouping, not an overzoomed coarser one.
+        clusterMaxZoom: MAX_ZOOM - 1,
+        // Tiles cut down to the deepest zoom, so it shows its own ungrouped
+        // dots, not the groups of an overzoomed coarser tile.
         maxzoom: MAX_ZOOM + 1,
         clusterProperties: { best: ['max', ['get', 'rssi']] },
       },

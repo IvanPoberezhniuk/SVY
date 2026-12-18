@@ -70,7 +70,7 @@ export const theme = {
   },
   /** Rounded design, to go with the pill-shaped HUD and tab bar islands. */
   radius: {
-    /** Small marks: badges, key caps, progress bar (fully round at 6px). */
+    /** Small marks: badges, key caps. */
     sm: '6px',
     /** Controls: buttons, inputs, channel chips, inset boxes. */
     md: '12px',

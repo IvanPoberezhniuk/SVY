@@ -16,6 +16,9 @@ export interface MapBackend {
   setPrefs?(p: MapPrefs): void;
   fit(): void;
   select(bssid: string | null): void;
+  /** Centre on the AP and zoom in to at least FOCUS_ZOOM (never out);
+   *  nothing if it has no position. */
+  zoomTo(bssid: string): void;
   /** Element to pin above the AP `anchor` (info card or group list), or
    *  null for none. */
   setCard(el: HTMLElement | null, anchor: string | null): void;
@@ -47,15 +50,19 @@ export function cardShift(card: DOMRect, box: DOMRect): [number, number] {
  *  closer than about 24 px would still overlap each other. */
 export const GROUP_RADIUS_PX = 24;
 
-/** Deepest map zoom. Groups still exist here, so APs at one spot stay one
- *  numbered circle; clicking it lists them (onGroup). */
+/** Deepest map zoom. No groups here: every AP is its own dot, and clicking
+ *  dots that overlap (APs at one spot) lists them (onGroup). */
 export const MAX_ZOOM = 20;
+
+/** Zoom a double-clicked table row zooms the map to: street level, as deep
+ *  as fit() goes. */
+export const FOCUS_ZOOM = 18;
 
 /** Map backend callbacks into React. */
 export interface MapEvents {
   /** An AP marker was clicked. */
   onPick(bssid: string): void;
-  /** A group that cannot split any further (APs at one spot) was clicked. */
+  /** Overlapping APs (at one spot) were clicked at the deepest zoom. */
   onGroup(bssids: string[]): void;
 }
 

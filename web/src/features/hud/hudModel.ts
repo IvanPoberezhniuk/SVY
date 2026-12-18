@@ -1,10 +1,13 @@
 // Pure mapping from device status to what the HUD shows (labels + tones).
 
 import type { GpsStatus, Link, RecState, Status } from '@/core/api';
+import { bytesStr } from '@/core/format';
+import { formatAccuracy, hdopAccuracyM, hdopQuality } from '@/core/statusEvents';
 import type { IconName, Tone } from '@/shared/ui';
 
 const GPS_TONE: Record<GpsStatus, Tone> = { fix: 'ok', no_fix: 'warn', stale: 'caution', not_present: 'err' };
 const GPS_LABEL: Record<GpsStatus, string> = { fix: 'FIX', no_fix: 'NO FIX', stale: 'STALE', not_present: 'NO GPS' };
+const GPS_TITLE: Record<GpsStatus, string> = { fix: 'fix', no_fix: 'no fix', stale: 'stale (no new position)', not_present: 'not detected' };
 const REC_TONE: Record<RecState, Tone> = {
   recording: 'ok', off: 'muted', no_key: 'caution', no_time: 'warn', full: 'caution', error: 'err',
 };
@@ -29,13 +32,25 @@ export function linkView(link: Link): { icon: IconName; tone: Tone; title: strin
   };
 }
 
+/** GPS cell. With a fix the colour says so and no label is shown; the other
+ *  states keep a short label, as colour alone can't tell them apart. The
+ *  accuracy (from HDOP) is shown only with a fix. */
 export function gpsView(s: Status) {
   const g = s.gps;
+  const fix = g.status === 'fix';
+  const sats = `${g.sats} ${g.sats === 1 ? 'sat' : 'sats'}`;
+  const accM = hdopAccuracyM(g.hdop);
+  const hq = hdopQuality(g.hdop);
+  const acc: { text: string; tone: Tone } | null = fix && accM !== null ? { text: formatAccuracy(accM), tone: hq.tone } : null;
+  const hdopText = g.hdop === null ? 'HDOP unknown' : `HDOP ${g.hdop.toFixed(1)} (${hq.label})${accM !== null ? `, about ${formatAccuracy(accM)}` : ''}`;
   return {
     tone: GPS_TONE[g.status],
-    main: `${GPS_LABEL[g.status]} ${g.sats}sat${g.hdop !== null ? ` ${g.hdop.toFixed(1)}` : ''}`,
+    label: fix ? '' : GPS_LABEL[g.status],
+    sats,
+    acc,
+    title: `GPS ${GPS_TITLE[g.status]} · ${g.sats} satellite${g.sats === 1 ? '' : 's'} · ${hdopText} · open Status`,
     sub: g.has_position ? `${g.lat.toFixed(5)} ${g.lon.toFixed(5)}` : 'no position yet',
-    stale: g.status !== 'fix',
+    stale: !fix,
   };
 }
 
@@ -50,3 +65,23 @@ export function recView(s: Status) {
 
 /** Storage use in percent; BLE sends whole percent only (total = 100). */
 export const storagePct = (s: Status): number => (s.storage.total > 0 ? (100 * s.storage.used) / s.storage.total : 0);
+
+const storageTone = (pct: number): Tone | null => (pct >= 98 ? 'err' : pct >= 90 ? 'caution' : pct >= 75 ? 'warn' : null);
+
+/** Storage cell: a ring with % used, then free space and the total. Over BLE
+ *  only the percent arrives, so the text falls back to percent free. */
+export function storageView(s: Status) {
+  const pct = storagePct(s);
+  const tone = storageTone(pct);
+  if (s.storage.total <= 0) return { pct, tone, main: '— free', sub: 'no storage', title: 'storage not mounted' };
+  if (s.partial) {
+    return { pct, tone, main: `${Math.round(100 - pct)}% free`, sub: 'storage', title: `storage ${pct.toFixed(0)}% used (exact size over USB)` };
+  }
+  const { total, used } = s.storage;
+  return {
+    pct, tone,
+    main: `${bytesStr(total - used)} free`,
+    sub: `of ${bytesStr(total)}`,
+    title: `storage: ${bytesStr(used)} used of ${bytesStr(total)} (${pct.toFixed(1)}%)`,
+  };
+}

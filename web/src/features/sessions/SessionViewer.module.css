@@ -2,11 +2,43 @@
   position: absolute; inset: 0; z-index: var(--z-viewer); background: var(--color-bg-base);
   overflow-y: auto; scrollbar-gutter: stable; padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-4);
 }
-.top { display: flex; justify-content: space-between; gap: var(--space-4); }
+/* One header row: back | title + chip over the meta line | Download,
+   all centred on the text block's middle. */
+.top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-5); }
+.heading { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.titleRow { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.title { margin: 0; font-size: var(--fs-lg); line-height: 1.3; color: var(--color-text); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+/* State chip: tone colour (set by the tone class) for text and border. */
+.chip {
+  flex: none; padding: 0 var(--space-4); border: 1px solid currentColor; border-radius: var(--radius-pill);
+  font-size: var(--fs-xs); line-height: 1.6; text-transform: uppercase; letter-spacing: .06em; cursor: help;
+}
+.meta { font-size: var(--fs-sm); color: var(--color-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice { font-size: var(--fs-sm); }
+.actions { display: flex; gap: var(--space-3); }
+@media (max-width: 599.95px) {
+  /* Phones: Download is icon-only, so the title keeps its room. */
+  .downloadText { display: none; }
+}
 .body { display: flex; flex-direction: column; gap: var(--space-4); }
 
 @media (min-width: 900px) {
   .viewer { overflow: hidden; }
-  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); }
+  /* AP list on the left, map on the right, split by a draggable separator. */
+  .split { flex: 1; min-height: 0; }
+  .pane { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   .table { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  /* The gap between the cards is the grab area; a short grip line marks it and
+     lights up on hover, focus and drag. */
+  .separator {
+    flex: none; width: var(--space-4); position: relative; outline: none; cursor: col-resize;
+  }
+  .separator::after {
+    content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 40px; translate: -50% -50%;
+    border-radius: var(--radius-pill); background: var(--color-border);
+    transition: background var(--motion-hover), height var(--motion-hover);
+  }
+  .separator:is([data-separator='hover'], [data-separator='active'], [data-separator='focus'])::after {
+    background: var(--color-accent); height: 72px;
+  }
 }

@@ -104,6 +104,19 @@ export function hdopQuality(hdop: number | null): { label: string; tone: EventTo
   return { label: 'poor', tone: 'err' };
 }
 
+/** Rough horizontal error per unit of HDOP, in metres (typical consumer
+ *  receiver UERE). An estimate, not a measured accuracy. */
+export const HDOP_UERE_M = 2.5;
+
+/** Estimated horizontal accuracy in metres, null if HDOP is unknown. */
+export const hdopAccuracyM = (hdop: number | null): number | null => (hdop === null ? null : HDOP_UERE_M * hdop);
+
+/** "±2 m" under 10 m, "±20 m" (nearest 5 m) above, ">±100 m" past 100 m. */
+export function formatAccuracy(m: number): string {
+  if (m > 100) return '>±100 m';
+  return `±${m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5} m`;
+}
+
 /** What to do about the GPS right now, given its status and the NMEA rate. */
 export function gpsHint(s: Status, rate: number | null): { text: string; tone: EventTone } {
   const g = s.gps;

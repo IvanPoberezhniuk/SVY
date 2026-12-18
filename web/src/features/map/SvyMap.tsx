@@ -26,6 +26,8 @@ import s from './SvyMap.module.css';
 
 export interface MapHandle {
   fit(): void;
+  /** Centre on the AP and zoom in (table row double-click). */
+  zoomTo(bssid: string): void;
 }
 
 interface Props {
@@ -158,7 +160,10 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false,
     return () => ro.disconnect();
   }, []);
 
-  useImperativeHandle(ref, () => ({ fit: () => backend.current?.fit() }), []);
+  useImperativeHandle(ref, () => ({
+    fit: () => backend.current?.fit(),
+    zoomTo: (bssid) => backend.current?.zoomTo(bssid),
+  }), []);
 
   const zoomBy = (f: number): void => {
     const b = backend.current;

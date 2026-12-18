@@ -13,6 +13,15 @@ const M_PER_DEG_LAT = 110574;
 const SCALE_BAR_BOTTOM = 64;
 /** Deepest zoom, metres per pixel. */
 const MIN_M_PER_PX = 0.05;
+/** Widest zoom, metres per pixel. */
+const MAX_M_PER_PX = 20000;
+/** Click distance, px, within which overlapping dots at the deepest zoom
+ *  count as clicked together: the selected dot's radius. */
+const HIT_PX = 8;
+/** Zoom a double-clicked table row zooms to, metres per pixel: about web
+ *  mercator zoom 18 (FOCUS_ZOOM) at mid latitudes,
+ *  156543 m/px × cos 45° / 2^18 ≈ 0.42 m/px. */
+const FOCUS_M_PER_PX = 0.5;
 
 export class CanvasBackend implements MapBackend {
   private data: MapData = { aps: [], track: [] };
@@ -55,7 +64,7 @@ export class CanvasBackend implements MapBackend {
       p.y = e.offsetY;
       if (this.pointers.size === 2) {
         const d = this.pinchDist();
-        if (this.pinch > 0 && d > 0) this.mPerPx *= this.pinch / d;
+        if (this.pinch > 0 && d > 0) this.setScale(this.mPerPx * (this.pinch / d));
         this.pinch = d;
         this.moved = true;
       }
@@ -69,15 +78,25 @@ export class CanvasBackend implements MapBackend {
     on('pointercancel', (e) => this.pointers.delete(e.pointerId));
     on('wheel', (e) => {
       e.preventDefault();
-      this.mPerPx *= e.deltaY > 0 ? 1.25 : 0.8;
+      this.setScale(this.mPerPx * (e.deltaY > 0 ? 1.25 : 0.8));
       this.schedule();
     }, { passive: false });
   }
 
   /** f < 1 zooms in. */
   zoom(f: number): void {
-    this.mPerPx = Math.min(Math.max(this.mPerPx * f, MIN_M_PER_PX), 20000);
+    this.setScale(this.mPerPx * f);
     this.draw();
+  }
+
+  /** Buttons, wheel and pinch all stop at the deepest zoom. */
+  private setScale(mPerPx: number): void {
+    this.mPerPx = Math.min(Math.max(mPerPx, MIN_M_PER_PX), MAX_M_PER_PX);
+  }
+
+  /** At the deepest zoom nothing is grouped. */
+  private atMaxZoom(): boolean {
+    return this.mPerPx <= MIN_M_PER_PX * 1.001;
   }
 
   set(d: MapData): void {
@@ -110,6 +129,15 @@ export class CanvasBackend implements MapBackend {
     const ap = this.data.aps.find((a) => a.bssid === bssid);
     const p = ap ? apPos(ap) : null;
     if (p) this.center = p;
+    this.draw();
+  }
+
+  zoomTo(bssid: string): void {
+    const ap = this.data.aps.find((a) => a.bssid === bssid);
+    const p = ap ? apPos(ap) : null;
+    if (!p) return;
+    this.center = p;
+    this.mPerPx = Math.min(this.mPerPx, FOCUS_M_PER_PX);
     this.draw();
   }
 
@@ -186,22 +214,29 @@ export class CanvasBackend implements MapBackend {
     ];
   }
 
-  /** Nearest marker within 24 px: the selected AP, a single AP or a group. */
+  /** Nearest marker within 24 px: the selected AP, a single AP or a group.
+   *  At the deepest zoom several dots under the click (APs at one spot) are
+   *  listed instead. */
   private pick(x: number, y: number): void {
     const sel = this.selected ? this.data.aps.find((a) => a.bssid === this.selected) : undefined;
     const sp = sel ? apPos(sel) : null;
-    let best: PxGroup | null = null;
-    let bestD = 24;
+    const cands: PxGroup[] = [...this.groups];
     if (sel && sp) {
       const [px, py] = this.toPx(sp);
-      const d = Math.hypot(px - x, py - y);
-      if (d < bestD) {
-        bestD = d;
-        best = { x: px, y: py, ids: [sel.bssid], best: sel.rssi };
+      cands.push({ x: px, y: py, ids: [sel.bssid], best: sel.rssi });
+    }
+    const dist = (g: PxGroup): number => Math.hypot(g.x - x, g.y - y);
+    if (this.atMaxZoom()) {
+      const under = cands.filter((g) => dist(g) <= HIT_PX).flatMap((g) => g.ids);
+      if (under.length > 1) {
+        this.events.onGroup(under);
+        return;
       }
     }
-    for (const g of this.groups) {
-      const d = Math.hypot(g.x - x, g.y - y);
+    let best: PxGroup | null = null;
+    let bestD = 24;
+    for (const g of cands) {
+      const d = dist(g);
       if (d < bestD) {
         bestD = d;
         best = g;
@@ -212,8 +247,8 @@ export class CanvasBackend implements MapBackend {
     else this.openGroup(best.ids);
   }
 
-  /** Zoom in on the group far enough for it to split; at the deepest zoom
-   *  the APs are at one spot, so React lists them instead. */
+  /** Zoom in on the group far enough for it to split, at the deepest zoom
+   *  at the latest (nothing is grouped there). */
   private openGroup(ids: string[]): void {
     const pts = ids.flatMap((id) => {
       const ap = this.data.aps.find((a) => a.bssid === id);
@@ -226,14 +261,10 @@ export class CanvasBackend implements MapBackend {
     // Widest distance from the centre, metres.
     const kx = this.mPerDegLon();
     const spread = Math.max(...pts.map((p) => Math.hypot((p[0] - lat) * M_PER_DEG_LAT, (p[1] - lon) * kx)));
-    if (this.mPerPx <= MIN_M_PER_PX || spread / MIN_M_PER_PX < GROUP_RADIUS_PX) {
-      this.events.onGroup(ids);
-      return;
-    }
     this.center = [lat, lon];
     // Each AP lands at least a group radius from the centre, so they part.
     const target = spread / (GROUP_RADIUS_PX * 1.5);
-    this.mPerPx = Math.max(MIN_M_PER_PX, Math.min(this.mPerPx / 2, target));
+    this.setScale(Math.min(this.mPerPx / 2, target));
     this.draw();
   }
 
@@ -288,7 +319,8 @@ export class CanvasBackend implements MapBackend {
       if (ap.bssid === this.selected) sel = [x, y, ap.rssi];
       else items.push({ id: ap.bssid, x, y, rssi: ap.rssi });
     }
-    this.groups = groupPx(items, GROUP_RADIUS_PX);
+    // Deepest zoom: every AP its own dot (radius < 0 merges nothing).
+    this.groups = groupPx(items, this.atMaxZoom() ? -1 : GROUP_RADIUS_PX);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `bold ${theme.fontSize.sm} ${theme.font.mono}`;

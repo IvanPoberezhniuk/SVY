@@ -7,6 +7,7 @@ import {
   bssidStr, F_HIDDEN, F_POS_INTERP, HDOP_UNKNOWN, isoTime, lat, lon, posValid, REC_MARK, REC_OBS,
   REC_TRACK, ssidStr, timeValid, type SvyRecord,
 } from '../crypto/record';
+import { HDOP_UERE_M } from '../statusEvents';
 
 function csvCell(v: string | number): string {
   const s = String(v);
@@ -112,7 +113,7 @@ export function exportWigle(records: SvyRecord[]): string {
   for (const r of records) {
     if (r.type !== REC_OBS || !posValid(r) || !timeValid(r)) continue;
     const seen = new Date(r.unixS * 1000).toISOString().replace('T', ' ').slice(0, 19);
-    const acc = r.hdopCenti !== HDOP_UNKNOWN ? 2.5 * (r.hdopCenti / 100) : 10;
+    const acc = r.hdopCenti !== HDOP_UNKNOWN ? HDOP_UERE_M * (r.hdopCenti / 100) : 10;
     out += csvRow([
       bssidStr(r.bssid), ssidStr(r.ssid), wigleAuth(r), seen, r.channel, r.rssi,
       lat(r).toFixed(7), lon(r).toFixed(7), r.altDm / 10, acc.toFixed(1), 'WIFI',

@@ -1,0 +1,13 @@
+/* Square, sized by --size-ring (the HUD sets it to its icon size). */
+.ring {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: var(--size-ring, var(--size-icon-hud)); height: var(--size-ring, var(--size-icon-hud));
+}
+/* Default arc colour at zero specificity, so a tone class wins. */
+:where(.ring) { color: var(--color-text-dim); }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.track, .arc { fill: none; stroke-width: 3.5; }
+.track { stroke: var(--color-bg-alt); }
+.arc { stroke: currentColor; stroke-linecap: round; transition: stroke-dasharray var(--motion-hover) var(--motion-ease); }
+.num { position: relative; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: var(--color-text); }
+.unit { font-size: 7px; font-weight: 400; color: var(--color-text-dim); }

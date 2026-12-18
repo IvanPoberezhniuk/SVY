@@ -1,0 +1,17 @@
+/* Same popup look as Select's list (form/Select.module.css). */
+.menu {
+  z-index: var(--z-popover); box-sizing: border-box; min-width: 220px; padding: var(--space-2); outline: 0;
+  background: var(--color-bg-window); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: 0 var(--space-4) var(--space-8) var(--color-scrim);
+}
+.item {
+  display: flex; flex-direction: column; justify-content: center; gap: var(--space-1); min-height: var(--size-hit);
+  padding: var(--space-3) var(--space-5); border-radius: var(--radius-sm); cursor: pointer; outline: 0;
+  color: var(--color-text);
+}
+.active { background: var(--color-bg-hover); }
+.label { font-weight: 700; }
+.hint { font-size: var(--fs-xs); color: var(--color-text-dim); }
+.chevron { --size-icon: var(--size-icon-sm); transition: transform var(--motion-hover) var(--motion-ease); }
+.chevronOpen { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

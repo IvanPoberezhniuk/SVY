@@ -19,10 +19,13 @@
 .sheet { position: absolute; inset: 0; background: var(--color-bg-base); }
 
 .nav {
-  display: flex; justify-content: center;
+  position: relative; display: flex; justify-content: center;
   background: var(--color-bg-window); border-top: 1px solid var(--color-border);
   padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
 }
+/* A view's bar portalled into the nav (data-covers-tabs, see TabBarContext)
+   takes the tabs' place: they are hidden, out of the tab order too. */
+.nav:has(> [data-covers-tabs]) > :not([data-covers-tabs]) { visibility: hidden; }
 /* --tabs: the number of tabs (set inline). `.nav .tabs` so these beat the
    group's own rules whatever order the CSS loads in. */
 .nav .tabs {

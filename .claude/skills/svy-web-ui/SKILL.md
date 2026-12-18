@@ -58,7 +58,7 @@ src/
                        useOnLinkSettled, useUnlockedKey
   shared/
     ui/                Button, Card/Row/Col/Stack, Field, KeyValue, Text (tone), Icon,
-                       StatusDot, ProgressBar, toast()/<Toaster/>
+                       StatusDot, ProgressRing, toast()/<Toaster/>
     lib/, hooks/       cx, download, errMsg, useThrottledValue
   features/            one folder per screen/widget, public API via index.ts
     hud/ connect/ live/ map/ (SvyMap, MapSettings, mapPrefs + backends/maplibre.ts, style.ts, canvas.ts) ap-table/

@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
-import { ChromeContext, type Island } from '@/shared/hooks/chrome';
+import { ChromeContext, TabBarContext, type Island } from '@/shared/hooks/chrome';
 
 import { ConnectOverlay } from '@/features/connect';
 import { Hud } from '@/features/hud';
@@ -59,6 +59,7 @@ export function App() {
   const bottom = useRef<HTMLDivElement>(null);
   const topIsland = useIsland(top);
   const bottomIsland = useIsland(bottom);
+  const [tabBar, setTabBar] = useState<HTMLElement | null>(null);
   const chrome = useMemo(() => ({ top: topIsland, bottom: bottomIsland }), [topIsland, bottomIsland]);
   const insets = { '--inset-top': `${topIsland?.height ?? 0}px`, '--inset-bottom': `${bottomIsland?.height ?? 0}px` } as CSSProperties;
   // The islands float over the light live map: solid, borderless (global.css).
@@ -67,6 +68,7 @@ export function App() {
 
   return (
     <ChromeContext value={chrome}>
+      <TabBarContext value={tabBar}>
       <div className={s.body} style={insets} data-map-light={lightMap || undefined}>
         <div ref={top} className={s.top}>
           <Hud />
@@ -89,7 +91,7 @@ export function App() {
           <ConnectOverlay />
         </main>
         <div ref={bottom} className={s.bottom}>
-          <nav className={s.nav} aria-label="views">
+          <nav ref={setTabBar} className={s.nav} aria-label="views">
             <ToggleButtonGroup bare size="large" value={route} className={s.tabs} style={{ '--tabs': ROUTES.length } as CSSProperties}>
               {ROUTES.map((r) => <ToggleButton key={r.id} value={r.id} href={`#${r.id}`}>{r.label}</ToggleButton>)}
             </ToggleButtonGroup>
@@ -99,6 +101,7 @@ export function App() {
       <Toaster />
       <ModalHost />
       <KeyGateHost />
+      </TabBarContext>
     </ChromeContext>
   );
 }

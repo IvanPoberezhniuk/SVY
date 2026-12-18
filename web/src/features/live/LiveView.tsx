@@ -203,7 +203,7 @@ export function LiveView({ active }: { active: boolean }) {
             <Icon name="chevronDown" className={cx(s.chevron, !drawerOpen && s.chevronUp)} />
           </Button>
         </div>
-        <ApTable className={s.table} rows={data.aps} selected={selected} onPick={setSelected} onCount={setCount} />
+        <ApTable className={s.table} rows={data.aps} selected={selected} onPick={setSelected} onZoom={(b) => map.current?.zoomTo(b)} onCount={setCount} />
         <Button iconOnly variant="danger" className={s.clear} aria-label="clear AP table" title="clear AP table" onClick={() => void clearTable()}>
           <Icon name="trash" />
         </Button>

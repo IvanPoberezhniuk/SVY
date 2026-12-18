@@ -1,7 +1,9 @@
 // Sortable, filterable AP table. Renders at most MAX_ROWS rows; the filter
 // narrows the rest. Live rows are re-rendered at most once per second.
+// A click on a row picks the AP (the map pans to it); a double click also
+// zooms the map in on it (onZoom).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { authClass, authName, cipherStr, phyStr, utcStr } from '@/core/format';
 import type { ApRow } from '@/core/survey/aggregate';
@@ -17,10 +19,17 @@ import s from './ApTable.module.css';
 const MAX_ROWS = 400;
 const SEC_CLASS = { open: s.secOpen, weak: s.secWeak, ok: s.secOk };
 
+/** The second press of a double click would select the cell's word. */
+const noTextSelect = (e: MouseEvent): void => {
+  if (e.detail > 1) e.preventDefault();
+};
+
 interface Props {
   rows: ApRow[];
   selected: string | null;
   onPick: (bssid: string) => void;
+  /** Row double-clicked (after its two clicks picked it): zoom the map in on it. */
+  onZoom?: (bssid: string) => void;
   /** Throttle re-renders for live data (ms). */
   throttleMs?: number;
   /** Cap the scroll area at half the screen (when not inside a drawer). */
@@ -31,7 +40,7 @@ interface Props {
   onCount?: (label: string) => void;
 }
 
-export function ApTable({ rows, selected, onPick, throttleMs = 1000, bounded, className, onCount }: Props) {
+export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bounded, className, onCount }: Props) {
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'rssi', desc: true });
   const shownRows = useThrottledValue(rows, throttleMs);
@@ -84,7 +93,8 @@ export function ApTable({ rows, selected, onPick, throttleMs = 1000, bounded, cl
           </TableHead>
           <TableBody ref={body}>
             {sorted.slice(0, MAX_ROWS).map((ap) => (
-              <TableRow key={ap.bssid} data-bssid={ap.bssid} selected={ap.bssid === selected} onClick={() => onPick(ap.bssid)}>
+              <TableRow key={ap.bssid} data-bssid={ap.bssid} selected={ap.bssid === selected} onClick={() => onPick(ap.bssid)}
+                onDoubleClick={onZoom && (() => onZoom(ap.bssid))} onMouseDown={onZoom && noTextSelect}>
                 <TableCell align="left" muted={ap.hidden} title={ap.hidden ? undefined : ap.ssid}>{ap.hidden || !ap.ssid ? '<hidden>' : ap.ssid}</TableCell>
                 <TableCell>{ap.bssid}</TableCell>
                 <TableCell>{ap.ch}</TableCell>

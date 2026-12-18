@@ -49,7 +49,15 @@ export interface GpsSkyRaw {
 
 export interface LiveApsPage { seq: number; next: number; more: boolean; aps: (ApRow & { seq: number })[] }
 export interface TrackPage { seq: number; pts: [number, number, number, number][] }
-export interface SessionInfo { id: number; bytes: number; open: boolean }
+export interface SessionInfo {
+  id: number;
+  bytes: number;
+  open: boolean;
+  /** From the file header (newer firmware): UTC seconds, 0 = no GPS time yet. */
+  created?: number;
+  /** Owner key id the file is sealed to (16 hex); null if the header is unreadable. */
+  kid?: string | null;
+}
 
 export interface Config {
   scan_mode: 'passive' | 'active';

@@ -1,0 +1,13 @@
+/* Lock screen in the middle of the empty viewer. */
+.center {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-5); padding: var(--space-6); text-align: center;
+}
+.lock { --size-icon: 56px; color: var(--color-accent); stroke-width: 1.5; }
+.heading { margin: 0; color: var(--color-text); text-transform: none; letter-spacing: 0; font-size: var(--fs-md); }
+.text { margin: 0; max-width: 42ch; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* The key form as a card, the width of the popover it also lives in. */
+.form {
+  box-sizing: border-box; width: 320px; max-width: 100%; padding: var(--space-6); text-align: left;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-island);
+}

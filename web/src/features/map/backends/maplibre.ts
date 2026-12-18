@@ -14,7 +14,7 @@ import { apPos } from '@/core/survey/aggregate';
 import { currentTheme, theme } from '@/theme';
 
 import type { MapPrefs } from '../mapPrefs';
-import { boundsPoints, CARD_LIFT_PX, cardShift, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../types';
+import { boundsPoints, CARD_LIFT_PX, cardShift, FOCUS_ZOOM, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../types';
 import { AP_LAYERS, buildStyle, GROUP_LAYER, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
 
 type StyleSpec = Exclude<Parameters<MapLibre.Map['setStyle']>[0], string | null>;
@@ -73,12 +73,14 @@ export class MapLibreBackend implements MapBackend {
       // Labels in CJK are drawn from a local font, not downloaded glyphs.
       localIdeographFontFamily: 'sans-serif',
     });
-    for (const id of AP_LAYERS) {
-      this.map.on('click', id, (e) => {
-        const b: unknown = e.features?.[0]?.properties.bssid;
-        if (typeof b === 'string') this.events.onPick(b);
-      });
-    }
+    // Topmost AP under the pointer. At the deepest zoom APs are not grouped,
+    // so those at one spot overlap: a click on several lists them.
+    this.map.on('click', [...AP_LAYERS], (e) => {
+      const ids = [...new Set((e.features ?? []).map((f) => f.properties.bssid as unknown))]
+        .filter((b): b is string => typeof b === 'string');
+      if (ids.length > 1 && this.map.getZoom() >= MAX_ZOOM - 0.01) this.events.onGroup(ids);
+      else if (ids.length > 0) this.events.onPick(ids[0]!);
+    });
     this.map.on('click', GROUP_LAYER, (e) => void this.openGroup(e.features?.[0]));
     for (const id of [...AP_LAYERS, GROUP_LAYER]) {
       this.map.on('mouseenter', id, () => { this.map.getCanvas().style.cursor = 'pointer'; });
@@ -168,8 +170,8 @@ export class MapLibreBackend implements MapBackend {
     if (!this.fitted) this.fit();
   }
 
-  /** Zoom in just far enough for the group to split; a group that never
-   *  splits (APs at one spot) is handed to React as a list. */
+  /** Zoom in just far enough for the group to split (at the deepest zoom at
+   *  the latest, where nothing is grouped). */
   private async openGroup(f: MapLibre.MapGeoJSONFeature | undefined): Promise<void> {
     const src = this.map.getSource<MapLibre.GeoJSONSource>(OVERLAY_SOURCES.aps);
     const id: unknown = f?.properties.cluster_id;
@@ -261,9 +263,19 @@ export class MapLibreBackend implements MapBackend {
     if (pos) this.map.panTo([pos[1], pos[0]]);
   }
 
+  /** Replaces the pan still running from select(); the card is revealed on moveend. */
+  zoomTo(bssid: string): void {
+    const ap = this.data.aps.find((a) => a.bssid === bssid);
+    const pos = ap ? apPos(ap) : null;
+    if (pos) this.map.easeTo({ center: [pos[1], pos[0]], zoom: Math.max(this.map.getZoom(), FOCUS_ZOOM) });
+  }
+
   resize(): void {
+    // resize() clears the canvas and repaints on the next frame, so a drag
+    // (panel separator, window edge) flashes a blank map; redraw() paints now.
     this.map.resize();
     this.fitMinZoom();
+    this.map.redraw();
   }
 
   destroy(): void {

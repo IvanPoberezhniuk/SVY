@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Status } from '@/core/api';
-import { gpsHint, hdopQuality, nmeaRate, statusEvents } from '@/core/statusEvents';
+import { formatAccuracy, gpsHint, hdopAccuracyM, hdopQuality, nmeaRate, statusEvents } from '@/core/statusEvents';
+import { gpsView, storageView } from '@/features/hud/hudModel';
 
 function status(over: { gps?: Partial<Status['gps']>; uptime_ms?: number; scanRun?: boolean; rec?: Status['rec']['state'] } = {}): Status {
   return {
@@ -64,6 +65,33 @@ describe('GPS helpers', () => {
     expect(hdopQuality(0.9).label).toBe('excellent');
     expect(hdopQuality(3).label).toBe('moderate');
     expect(hdopQuality(25).label).toBe('poor');
+  });
+
+  it('estimates and formats accuracy from HDOP', () => {
+    expect(hdopAccuracyM(null)).toBeNull();
+    expect(formatAccuracy(hdopAccuracyM(0.8) ?? 0)).toBe('±2 m');
+    expect(formatAccuracy(hdopAccuracyM(7.9) ?? 0)).toBe('±20 m');
+    expect(formatAccuracy(0.2)).toBe('±1 m');
+    expect(formatAccuracy(250)).toBe('>±100 m');
+  });
+
+  it('labels the HUD GPS cell only when there is no fix', () => {
+    const fix = gpsView(status({ gps: { status: 'fix', sats: 8, hdop: 7.9 } }));
+    expect(fix.label).toBe('');
+    expect(fix.sats).toBe('8 sats');
+    expect(fix.acc).toEqual({ text: '±20 m', tone: 'caution' });
+    expect(fix.title).toContain('HDOP 7.9 (fair)');
+    const noFix = gpsView(status({ gps: { sats: 1, hdop: 3 } }));
+    expect(noFix.label).toBe('NO FIX');
+    expect(noFix.sats).toBe('1 sat');
+    expect(noFix.acc).toBeNull();
+  });
+
+  it('shows free storage in bytes over USB and percent over BLE', () => {
+    const usb = storageView({ ...status(), storage: { total: 10 * 1024 * 1024, used: 2 * 1024 * 1024 } });
+    expect(usb).toMatchObject({ pct: 20, tone: null, main: '8.00 MB free', sub: 'of 10.00 MB' });
+    const ble = storageView({ ...status(), partial: true, storage: { total: 100, used: 98 } });
+    expect(ble).toMatchObject({ pct: 98, tone: 'err', main: '2% free' });
   });
 
   it('hints at the likely GPS problem', () => {
