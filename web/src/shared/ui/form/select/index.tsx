@@ -12,7 +12,6 @@ import { type ReactNode } from 'react';
 import { type SelectProps, type Value } from './select.types';
 import { NativeSelect } from './components/native-select';
 import { ListboxSelect } from './components/listbox-select';
-export { type SelectProps } from './select.types';
 
 export function Select<T extends Value>(props: SelectProps<T>) {
   return props.native ? <NativeSelect {...props} /> : <ListboxSelect {...props} />;

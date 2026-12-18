@@ -6,33 +6,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { cx } from '@/shared/lib/cx';
-import { AccentPicker, Icon, MenuItem, popClass, Select, ToggleButton, ToggleButtonGroup, usePresence } from '@/shared/ui';
+import {
+  AccentPicker, Icon, MenuItem, popClass, Select, ToggleButton, ToggleButtonGroup, usePresence,
+} from '@/shared/ui';
 import { theme } from '@/theme';
 
 import { probeTiles } from '../backends/tiles';
 import { LANG_OPTIONS, setMapPrefs, useMapPrefs, type LangPref, type MapPrefs } from '../map-prefs';
 import s from './map-settings.module.css';
 
-interface Props {
-  /** Class of the host's FAB, and the one it adds while the panel is open;
-   *  default: the round island FAB of the Live view. */
-  fabClass?: string;
-  openClass?: string;
-  className?: string;
-}
-
-type ChoiceKey = 'view' | 'theme' | 'base' | 'streets';
-
-interface Choice<K extends ChoiceKey> {
-  key: K;
-  label: string;
-  options: readonly { value: MapPrefs[K]; label: string }[];
-}
-
-const VIEW: Choice<'view'> = { key: 'view', label: 'View', options: [{ value: '2d', label: '2D' }, { value: '3d', label: '3D' }] };
-const THEME: Choice<'theme'> = { key: 'theme', label: 'Theme', options: [{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] };
-const BASE: Choice<'base'> = { key: 'base', label: 'Map', options: [{ value: 'plain', label: 'Plain' }, { value: 'satellite', label: 'Satellite' }] };
-const STREETS: Choice<'streets'> = { key: 'streets', label: 'Streets', options: [{ value: 'show', label: 'Show' }, { value: 'hide', label: 'Hide' }] };
+import { type Choice, type ChoiceKey, type Props } from './map-settings.types';
+import { BASE, STREETS, THEME, VIEW } from './map-settings.constants';
 
 export function MapSettings({ fabClass = s.fab, openClass = s.open, className }: Props) {
   const prefs = useMapPrefs();

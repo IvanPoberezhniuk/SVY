@@ -6,12 +6,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { store, useLink, useLive } from '@/store';
 import { download } from '@/shared/lib/download';
-import { Button, Card, InputAdornment, Icon, Text, TextField, toast, toneClass, type Tone } from '@/shared/ui';
+import { Button, Card, InputAdornment, Icon, Text, TextField, toast, toneClass } from '@/shared/ui';
 
 import s from '../status.module.css';
 
-const LEVEL_TONE: Record<string, Tone> = { E: 'err', W: 'warn', D: 'muted', V: 'muted' };
-const lineTone = (line: string): Tone | undefined => (line[1] === ' ' ? LEVEL_TONE[line[0] ?? ''] : undefined);
+import { lineTone } from './device-log-card.helpers';
 
 export function DeviceLogCard() {
   const { full } = useLink();

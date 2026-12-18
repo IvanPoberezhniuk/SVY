@@ -1,4 +1,4 @@
-// Sessions table logic (src/features/sessions/sessionTable.ts).
+// Sessions table logic (src/features/sessions/session-table.ts).
 
 import { describe, expect, it } from 'vitest';
 

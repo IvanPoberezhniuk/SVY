@@ -1,4 +1,4 @@
-// Hash parsing (src/shared/hooks/useHash.ts).
+// Hash parsing (src/shared/hooks/use-hash.ts).
 
 import { describe, expect, it } from 'vitest';
 

@@ -9,7 +9,7 @@ import { Card, CardSkeleton, KeyValue, type KvItem, type Tone } from '@/shared/u
 import { CARD_H } from '../card-heights';
 import { clock, useNow } from '../hooks/use-now';
 
-const LINK_NAME = { usb: 'USB (full API)', ble: 'Bluetooth (status + control)', mock: 'mock device', connecting: 'connecting…', down: 'not connected' };
+import { LINK_NAME } from './connection-card.constants';
 
 export function ConnectionCard({ active }: { active: boolean }) {
   const { link, error, name } = useLink();

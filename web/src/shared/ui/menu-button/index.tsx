@@ -20,7 +20,6 @@ import { tipFrom } from '../tip';
 
 import { type MenuAction } from './menu-button.types';
 import { EDGE, GAP } from './menu-button.constants';
-export { type MenuAction } from './menu-button.types';
 
 export function MenuButton({ label, items, look, className, disabled, title, 'aria-label': ariaLabel }: {
   label: ReactNode;

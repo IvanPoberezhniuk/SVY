@@ -3,42 +3,19 @@
 // A click on a row picks the AP (the map pans to it); a double click also
 // zooms the map in on it (onZoom).
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { authClass, authName, cipherStr, phyStr, utcStr } from '@/core/format';
-import type { ApRow } from '@/core/survey/aggregate';
 import { useThrottledValue } from '@/shared/hooks/use-throttled-value';
 import { cx } from '@/shared/lib/cx';
 import {
   Icon, InputAdornment, Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow, Text, TextField,
 } from '@/shared/ui';
 
-import { colCh, COLUMNS, filterSort, posStr, TABLE_WIDTH, type SortKey } from './ap-table.constants';
+import { COLUMNS, MAX_ROWS, SEC_CLASS, TABLE_WIDTH } from './ap-table.constants';
+import { colCh, filterSort, noTextSelect, posStr } from './ap-table.helpers';
 import s from './ap-table.module.css';
-
-const MAX_ROWS = 400;
-const SEC_CLASS = { open: s.secOpen, weak: s.secWeak, ok: s.secOk };
-
-/** The second press of a double click would select the cell's word. */
-const noTextSelect = (e: MouseEvent): void => {
-  if (e.detail > 1) e.preventDefault();
-};
-
-interface Props {
-  rows: ApRow[];
-  selected: string | null;
-  onPick: (bssid: string) => void;
-  /** Row double-clicked (after its two clicks picked it): zoom the map in on it. */
-  onZoom?: (bssid: string) => void;
-  /** Throttle re-renders for live data (ms). */
-  throttleMs?: number;
-  /** Cap the scroll area at half the screen (when not inside a drawer). */
-  bounded?: boolean;
-  className?: string;
-  /** Report the "shown / total" label to the parent, which then renders it
-   *  (the live drawer puts it in its header); the table then leaves it out. */
-  onCount?: (label: string) => void;
-}
+import { type Props, type SortKey } from './ap-table.types';
 
 export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bounded, className, onCount }: Props) {
   const [filter, setFilter] = useState('');

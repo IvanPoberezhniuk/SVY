@@ -3,22 +3,17 @@
 // and the AP table. Browsers only open the device picker from a click, so
 // each card's title is the button (stretched over the whole card).
 
-import { useState, type ReactNode } from 'react';
-
-import { bleSupported } from '@/core/link/ble';
+import { useState } from 'react';
 import type { LinkKind } from '@/core/link/device';
-import { serialSupported } from '@/core/link/serial';
 import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';
-import { Dots, Icon, Text, type IconName } from '@/shared/ui';
+import { Text } from '@/shared/ui';
 
 import s from './connect-overlay.module.css';
 
-const secure = window.isSecureContext;
-const USB_OFF = !secure ? 'Needs HTTPS or localhost.' : serialSupported() ? null : 'Needs Chrome or Edge on a computer.';
-const BLE_OFF = !secure
-  ? 'Needs HTTPS or localhost.'
-  : bleSupported() ? null : 'Needs Chrome on Android or a computer. iPhone browsers have no Web Bluetooth.';
+import { type Focus, type LinkState } from './connect-overlay.types';
+import { LinkOption } from './components/link-option';
+import { BLE_OFF, USB_OFF } from './connect-overlay.constants';
 
 export function ConnectOverlay() {
   const { link, error } = useLink();
@@ -87,79 +82,6 @@ export function ConnectOverlay() {
           <button type="button" className={s.mock} onClick={go('mock')}>use mock device (dev)</button>
         )}
       </div>
-    </div>
-  );
-}
-
-type LinkState = { busy: true } | { error: string } | null;
-/** While a link connects: the picked card is centred, the other is gone
- *  (both faded while the dev mock connects). */
-type Focus = 'center' | 'gone' | 'faded' | null;
-
-interface OptionProps {
-  icon: IconName;
-  title: string;
-  summary: string;
-  have: string[];
-  lack?: string[];
-  steps?: ReactNode[];
-  footer: string;
-  /** Why this link cannot be used in this browser, or null. */
-  off: string | null;
-  state: LinkState;
-  busyElsewhere: boolean;
-  /** The card the user picked (accent border kept). */
-  selected: boolean;
-  focus: Focus;
-  onClick: () => void;
-}
-
-function LinkOption({ icon, title, summary, have, lack = [], steps = [], footer, off, state, busyElsewhere, selected, focus, onClick }: OptionProps) {
-  const id = `link-${icon}`;
-  const gone = focus === 'gone';
-  return (
-    // The slot does the move (slide, shrink, collapse); the card inside keeps its own look.
-    <div className={cx(s.slot, focus !== null && s[focus])} inert={gone} aria-hidden={gone || undefined}>
-      <article className={cx(s.option, off !== null && s.disabled, selected && s.selected)}>
-        <div className={s.head}>
-          <span className={s.icon}><Icon name={icon} /></span>
-          <button
-            type="button"
-            className={s.title}
-            disabled={off !== null || busyElsewhere}
-            aria-busy={state !== null && 'busy' in state}
-            aria-describedby={id}
-            onClick={onClick}
-          >
-            {title}
-          </button>
-        </div>
-        <div id={id} className={s.content}>
-          <p className={s.summary}>{summary}</p>
-          <ul className={s.features}>
-            {have.map((f) => <li key={f}><Icon name="check" /><span>{f}</span></li>)}
-            {lack.map((f) => <li key={f} className={s.lack}><Icon name="x" /><span>{f}</span></li>)}
-          </ul>
-          {steps.length > 0 && (
-            <ol className={s.steps}>
-              {steps.map((st, i) => <li key={i}>{st}</li>)}
-            </ol>
-          )}
-          <p className={s.footer}>{footer}</p>
-        </div>
-        {off !== null && <Text as="p" tone="caution" className={s.status}>{off}</Text>}
-        {/* "connecting…" is always laid out and only made visible (opacity), so
-            picking a card never changes its height or shifts the centred dialog. */}
-        {off === null && (
-          state !== null && 'error' in state
-            ? <Text as="p" tone="err" role="alert" className={s.status}>{state.error}</Text>
-            : (
-              <Text as="p" aria-live="polite" aria-hidden={state === null} className={cx(s.status, s.busy, state === null && s.hidden)}>
-                connecting<Dots />
-              </Text>
-            )
-        )}
-      </article>
     </div>
   );
 }

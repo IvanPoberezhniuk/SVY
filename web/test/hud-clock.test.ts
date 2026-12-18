@@ -1,4 +1,4 @@
-// HUD session clock (clockStr in src/features/hud/hudModel.ts).
+// HUD session clock (clockStr in src/features/hud/hud-model.ts).
 
 import { describe, expect, it } from 'vitest';
 

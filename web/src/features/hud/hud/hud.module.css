@@ -61,7 +61,7 @@
 /* Record ring: always red, the size of the other status icons. Off it is
    dim and empty (also the placeholder before the first status); recording
    it holds the session number and its glow swells and fades like the record
-   FAB on the map (fab-blink in LiveView.module.css, same timing). */
+   FAB on the map (fab-blink in live-view.module.css, same timing). */
 .recRing {
   flex: none; display: inline-grid; place-items: center; box-sizing: border-box;
   width: var(--size-icon-hud); height: var(--size-icon-hud); border-radius: var(--radius-round);

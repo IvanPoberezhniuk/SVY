@@ -5,12 +5,12 @@
 // rebuilds the map. Those pages are mounted on first visit and then kept
 // (hidden) so they keep their state. From md the HUD and tab bar are islands floating over the
 // views, which then fill the whole window: --inset-top / --inset-bottom
-// (App.module.css) tell a view how much of its top and bottom they cover,
+// (app.module.css) tell a view how much of its top and bottom they cover,
 // and ChromeContext where exactly they are (for panels at the sides).
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 
-import { ChromeContext, TabBarContext, type Island } from '@/shared/hooks/use-chrome';
+import { ChromeContext, TabBarContext } from '@/shared/hooks/use-chrome';
 
 import { ConnectOverlay } from '@/features/connect';
 import { Hud } from '@/features/hud';
@@ -23,33 +23,7 @@ import { ROUTES, type RouteId } from '../routes';
 import { useHashRoute } from '../hooks/use-hash-route';
 import s from './app.module.css';
 
-const sameIsland = (a: Island | null, b: Island | null): boolean =>
-  a === b || (a !== null && b !== null && a.left === b.left && a.right === b.right && a.height === b.height);
-
-/** The island inside wrapper `el` while it floats (position absolute, md and
- *  up), else null. Height is the wrapper's: the island plus its margins (el
- *  is a flex column, so they count). */
-function useIsland(el: RefObject<HTMLElement | null>): Island | null {
-  const [island, setIsland] = useState<Island | null>(null);
-  useEffect(() => {
-    const w = el.current;
-    const bar = w?.firstElementChild;
-    if (!w || !bar) return undefined;
-    const measure = (): void => {
-      const r = bar.getBoundingClientRect();
-      const next = getComputedStyle(w).position === 'absolute'
-        ? { left: Math.round(r.left), right: Math.round(r.right), height: w.offsetHeight }
-        : null;
-      setIsland((cur) => (sameIsland(cur, next) ? cur : next));
-    };
-    // The wrapper spans the window, so it also reports window resizes.
-    const ro = new ResizeObserver(measure);
-    ro.observe(w);
-    ro.observe(bar);
-    return () => ro.disconnect();
-  }, [el]);
-  return island;
-}
+import { useIsland } from './hooks/use-island';
 
 export function App() {
   const route = useHashRoute();

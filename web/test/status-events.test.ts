@@ -1,4 +1,4 @@
-// Status timeline and GPS hints (src/core/statusEvents.ts).
+// Status timeline and GPS hints (src/core/status-events.ts).
 
 import { describe, expect, it } from 'vitest';
 

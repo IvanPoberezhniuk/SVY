@@ -1,49 +1,36 @@
 // Sealed sessions: a table to search, sort and select; download (one file or
 // a zip of the selection), decrypt on the phone, view, export, delete.
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type SessionInfo } from '@/core/api';
 import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/crypto/session';
-import { bytesStr, utcStr } from '@/core/format';
 import { unlockedKey } from '@/core/keys';
-import { clickAnchor, useKeyGate, type GateAnchor } from '@/features/owner-key';
-import { useTabBar } from '@/shared/hooks/use-chrome';
+import { useKeyGate, type GateAnchor } from '@/features/owner-key';
 import { sessionIdFromHash, useHash } from '@/shared/hooks/use-hash';
 import { download } from '@/shared/lib/download';
 import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';
 import {
-  Button, Card, Checkbox, FileButton, Icon, InputAdornment, ProgressRing, Row, Table, TableBody, TableCell,
-  TableContainer, TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm,
+  Button, Card, Checkbox, FileButton, Icon, InputAdornment, Row, Table, TableBody, TableCell, TableContainer,
+  TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm,
 } from '@/shared/ui';
 
-import { pendingMeta, sessionFileName } from '../session-model';
-import { filterSort, firstDesc, loadView, saveView, selectionState, statusWord, type SortKey, type TableView } from '../session-table';
-import { PendingBody } from '../pending-session';
-import { SessionPending, SessionViewer } from '../session-viewer';
-import { useSessions, type SessionList } from '../hooks/use-sessions';
+import { sessionFileName } from '../session-model';
+import {
+  filterSort, firstDesc, loadView, saveView, selectionState, type SortKey, type TableView,
+} from '../session-table';
+import { SessionViewer } from '../session-viewer';
+import { useSessions } from '../hooks/use-sessions';
 import s from './sessions-view.module.css';
 
-const NONE: SessionInfo[] = [];
-const COLS = 7;
-const BIN = 'application/octet-stream';
-
-const stopClick = (e: MouseEvent): void => e.stopPropagation();
-
-/** Local time, for the zip name: svy-sessions-20261218-1432.zip */
-function stamp(d = new Date()): string {
-  const p = (n: number): string => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
-}
-
-const ABOUT = 'Files on the payload are encrypted. They are decrypted here, on the phone, with your owner key.';
-
-const idList = (xs: SessionInfo[]): string => xs.map((x) => `#${x.id}`).join(', ');
-
-interface Busy { verb: string; done: number; total: number; pct: number }
+import { type Busy } from './sessions-view.types';
+import { ABOUT, BIN, COLS, NONE } from './sessions-view.constants';
+import { idList, stamp } from './sessions-view.helpers';
+import { SessionRow } from './components/session-row';
+import { SelectionBar } from './components/selection-bar';
+import { PendingPage } from './components/pending-page';
 
 export function SessionsView({ active }: { active: boolean }) {
   const { list, refresh } = useSessions(active);
@@ -329,137 +316,5 @@ export function SessionsView({ active }: { active: boolean }) {
         <PendingPage id={routeId} list={list} onBack={back} openWith={openDevice} />
       )}
     </div>
-  );
-}
-
-/** #sessions/<id> before it is decrypted: the reason in the header, the lock screen below. */
-function PendingPage({ id, list, onBack, openWith }: {
-  id: number; list: SessionList; onBack: () => void; openWith: (si: SessionInfo) => Promise<void>;
-}) {
-  const meta = pendingMeta(list, id);
-  const si = list.kind === 'ok' ? list.sessions.find((x) => x.id === id) : undefined;
-  return (
-    <SessionPending title={`Session #${id}`} onBack={onBack} meta={<Text tone={meta.tone}>{meta.text}</Text>}>
-      {si && <PendingBody key={si.id} si={si} openWith={openWith} />}
-    </SessionPending>
-  );
-}
-
-interface RowProps {
-  info: SessionInfo;
-  localKid: string | null;
-  checked: boolean;
-  busy: boolean;
-  onToggle: () => void;
-  onView: (anchor: GateAnchor) => void;
-  onDownload: () => void;
-  onDelete: () => void;
-}
-
-function SessionRow({ info, localKid, checked, busy, onToggle, onView, onDownload, onDelete }: RowProps) {
-  return (
-    <TableRow selected={checked} onClick={(e) => onView(clickAnchor(e))}>
-      <TableCell align="left" className={s.check} onClick={stopClick}>
-        <Checkbox aria-label={`select session #${info.id}`} checked={checked} onChange={onToggle} />
-      </TableCell>
-      <TableCell align="left"><strong>{`#${info.id}`}</strong></TableCell>
-      <TableCell align="left" muted={!info.created} title={info.created === 0 ? 'started before GPS time' : undefined}>
-        {info.created ? utcStr(info.created) : '—'}
-      </TableCell>
-      <TableCell>{bytesStr(info.bytes)}</TableCell>
-      <KeyCell kid={info.kid} localKid={localKid} />
-      <TableCell align="left">
-        {info.open
-          ? <Text tone="warn">recording</Text>
-          : (
-            <span className={s.sealed}>
-              <Icon name="lock" />
-              {statusWord(info)}
-            </span>
-          )}
-      </TableCell>
-      <TableCell className={s.actionsCell} onClick={stopClick}>
-        <span className={s.rowActions}>
-          <Button iconOnly size="small" aria-label={`view session #${info.id}`} disabled={busy}
-            onClick={(e) => onView(e.currentTarget)}>
-            <Icon name="eye" />
-          </Button>
-          <Button iconOnly size="small" aria-label={`download session #${info.id}`} disabled={busy} onClick={onDownload}>
-            <Icon name="download" />
-          </Button>
-          <Button iconOnly size="small" variant="danger" aria-label={`delete session #${info.id}`}
-            disabled={busy || info.open} title={info.open ? 'Stop recording first' : undefined} onClick={onDelete}>
-            <Icon name="trash" />
-          </Button>
-        </span>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-/** "yours" when the file is sealed to the key file on this phone; otherwise
- *  the start of the key id (full id in the tooltip). */
-function KeyCell({ kid, localKid }: { kid: string | null | undefined; localKid: string | null }) {
-  if (kid === undefined) return <TableCell align="left" className={s.colKey} muted>—</TableCell>;
-  if (kid === null) return <TableCell align="left" className={s.colKey} muted title="header unreadable">?</TableCell>;
-  if (kid === localKid) {
-    return <TableCell align="left" className={s.colKey} title={`key ${kid}`}><Text tone="ok">yours</Text></TableCell>;
-  }
-  return (
-    <TableCell align="left" className={s.colKey} muted
-      title={`sealed to key ${kid}${localKid ? `; this phone has ${localKid}` : '; no key file on this phone'}`}>
-      {kid.slice(0, 8)}
-    </TableCell>
-  );
-}
-
-interface BarProps {
-  picked: SessionInfo[];
-  busy: Busy | null;
-  onDownload: () => void;
-  onDelete: () => void;
-  onCancel: () => void;
-  onClear: () => void;
-}
-
-/** Selection actions laid exactly over the bottom tab bar (portalled into
- *  it), so they take the tabs' place instead of adding a second island.
- *  Rendered only while this page is shown and something is selected or a
- *  bulk job runs. */
-function SelectionBar({ picked, busy, onDownload, onDelete, onCancel, onClear }: BarProps) {
-  const tabBar = useTabBar();
-  if (!tabBar) return null;
-  const allRecording = picked.every((si) => si.open);
-  const many = picked.length > 1;
-  return createPortal(
-    <div className={s.selBar} role="toolbar" aria-label="selected sessions" data-covers-tabs>
-      {busy ? (
-        <>
-          <ProgressRing pct={busy.pct} tone="ok" label={`${busy.verb} progress`} />
-          <Text role="status">{`${busy.verb} ${busy.done + 1} of ${busy.total}`}</Text>
-          {busy.verb === 'Downloading' && (
-            <Button iconOnly aria-label="cancel download" title="Cancel download" onClick={onCancel}>
-              <Icon name="x" />
-            </Button>
-          )}
-        </>
-      ) : (
-        <>
-          <Button iconOnly aria-label="clear selection" title="Clear selection (Esc)" onClick={onClear}>
-            <Icon name="x" />
-          </Button>
-          <Text className={s.selCount}>{`${picked.length} selected`}</Text>
-          <Button iconOnly aria-label={many ? 'download selected as zip' : 'download selected'}
-            title={many ? 'Download as .zip' : 'Download'} onClick={onDownload}>
-            <Icon name="download" />
-          </Button>
-          <Button iconOnly variant="danger" aria-label="delete selected" disabled={allRecording}
-            title={allRecording ? 'Stop recording first' : 'Delete'} onClick={onDelete}>
-            <Icon name="trash" />
-          </Button>
-        </>
-      )}
-    </div>,
-    tabBar,
   );
 }

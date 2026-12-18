@@ -8,7 +8,7 @@ export const CARD_H = {
   conn: 248,
   /** Link, device, last status, USB host on device. */
   connBle: 155,
-  /** Also the min-height of the Connection + GPS row at md+ (Status.module.css).
+  /** Also the min-height of the Connection + GPS row at md+ (status.module.css).
    *  Two-line hint + 12 rows over USB ("Rejected lines" on two lines, plus
    *  "Last rejected"). A good link has no "Last rejected" row: 387. */
   gps: 411,

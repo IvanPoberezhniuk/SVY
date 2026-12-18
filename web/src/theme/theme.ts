@@ -3,7 +3,7 @@
 // default (amber) theme; accents.ts overrides its tint tokens for the other
 // colour themes and current.ts holds the one in use.
 //
-// CSS reads them as custom properties (see cssVars.ts: theme.colors.textDim
+// CSS reads them as custom properties (see css-vars.ts: theme.colors.textDim
 // -> var(--color-text-dim)); canvas and MapLibre code read currentTheme()
 // when they draw, so a theme change reaches them too.
 

@@ -1,4 +1,4 @@
-// Promise-based key popover for components (see keyGate.ts):
+// Promise-based key popover for components (see key-gate.ts):
 //
 //   const gate = useKeyGate();
 //   if (!(await gate.unlock(e.currentTarget))) return;

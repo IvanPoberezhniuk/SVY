@@ -4,20 +4,15 @@
 // position; the values follow the live table.
 
 import { authName } from '@/core/format';
-import { apPos, type ApRow } from '@/core/survey/aggregate';
+import { apPos } from '@/core/survey/aggregate';
 import { vendorOf } from '@/core/survey/oui';
 import { Icon } from '@/shared/ui';
 import { rssiColor, useAccent } from '@/theme';
 
 import s from './ap-card.module.css';
 
-interface Props {
-  ap: ApRow;
-  onClose: () => void;
-}
-
-/** The card is over the map: a drag or wheel on it must not move the map. */
-const stop = (e: { stopPropagation(): void }): void => e.stopPropagation();
+import { type Props } from './ap-card.types';
+import { stop } from './ap-card.helpers';
 
 export function ApCard({ ap, onClose }: Props) {
   useAccent(); // re-render on a colour theme change (signal dot colour)

@@ -8,14 +8,8 @@ import { cx } from '@/shared/lib/cx';
 import { cnoClass } from '../sky-style';
 import s from '../sky.module.css';
 
-const R = 100;
-const PAD = 16;
-
-function xy(el: number, az: number): [number, number] {
-  const r = (R * (90 - Math.max(0, Math.min(90, el)))) / 90;
-  const a = (az * Math.PI) / 180;
-  return [r * Math.sin(a), -r * Math.cos(a)];
-}
+import { PAD, R } from './sky-plot.constants';
+import { xy } from './sky-plot.helpers';
 
 export function SkyPlot({ sats }: { sats: Sat[] }) {
   const placed = sats.filter((x) => x.elevation !== null && x.azimuth !== null);

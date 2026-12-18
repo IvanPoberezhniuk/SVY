@@ -20,6 +20,9 @@ import { Button, Icon, Text, toast, useConfirm } from '@/shared/ui';
 import { useLiveMapData } from '../hooks/use-live-map-data';
 import s from './live-view.module.css';
 
+import { ISLAND_GAP } from './live-view.constants';
+import { type FabId, type Hint } from './live-view.types';
+
 async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
   try {
     await fn();
@@ -28,14 +31,6 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
     toast(errMsg(e), 'err');
   }
 }
-
-/** Least room (px) between the AP panel and an island before it steps aside. */
-const ISLAND_GAP = 8;
-
-type FabId = 'scan' | 'rec' | 'mark';
-/** Result of a FAB press, shown as a label left of that button. `key`
- *  restarts the animation when the same button is pressed again. */
-interface Hint { fab: FabId; text: string; err: boolean; key: number }
 
 export function LiveView({ active }: { active: boolean }) {
   const status = useStatus();

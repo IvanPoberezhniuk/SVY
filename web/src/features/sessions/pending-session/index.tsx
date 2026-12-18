@@ -15,8 +15,7 @@ import { Button, Icon, Text } from '@/shared/ui';
 
 import s from './pending-session.module.css';
 
-/** Last try with the current key: a wrong key or another failure. */
-type Attempt = { wrong: string } | { error: string } | null;
+import { type Attempt } from './pending-session.types';
 
 /** `openWith` fetches and decrypts with the unlocked key; on success the
  *  viewer replaces this page. It throws WrongKeyError for another owner's session. */

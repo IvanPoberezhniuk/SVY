@@ -46,6 +46,25 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
     format. Crypto and codec code is covered by vitest against `Tests/vectors/`.
   - `src/features/<name>/` owns one screen or widget: components, its hooks, its
     `*.module.css`, and an `index.ts` that is its only public entry.
+- File layout: kebab-case file and folder names everywhere (`test/layout.test.ts`
+  enforces it). Each component is a folder whose `index.tsx` holds only the component;
+  what it needs sits beside it, a file only when there is something to put in it:
+
+  ```text
+  sessions-view/
+    index.tsx                     SessionsView
+    sessions-view.constants.ts    module-level constants
+    sessions-view.helpers.ts      pure functions (no React; testable from test/)
+    sessions-view.types.ts        types and props interfaces
+    sessions-view.module.css
+    hooks/use-x.ts                hooks only this component uses
+    components/session-row/       private sub-components, same layout
+  ```
+
+  `.tsx` is only for `index.tsx` (and `src/main.tsx`). A feature keeps hooks in
+  `hooks/use-*.ts`, feature-wide models (`session-model.ts`, `hud-model.ts`) at its root,
+  and a CSS module several of its components share as `<feature>.module.css`. Import
+  across component folders through `@/`; relative paths stay inside one component.
 - Breakpoints: the Material UI scale in `src/theme/breakpoints.ts` (xs 0,
   sm 600, md 900, lg 1200, xl 1536), mobile first. CSS writes them literally:
   `@media (min-width: 900px)` = `up('md')`, `@media (max-width: 599.95px)` =

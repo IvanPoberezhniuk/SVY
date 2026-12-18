@@ -1,19 +1,13 @@
 // List of the APs in a group that cannot split (they share one spot), drawn
 // above the group like ApCard. Picking a row selects that AP.
 
-import type { ApRow } from '@/core/survey/aggregate';
 import { Icon } from '@/shared/ui';
 import { rssiColor, useAccent } from '@/theme';
 
 import s from '../ap-card/ap-card.module.css';
 
-interface Props {
-  aps: ApRow[];
-  onPick: (bssid: string) => void;
-  onClose: () => void;
-}
-
-const stop = (e: { stopPropagation(): void }): void => e.stopPropagation();
+import { type Props } from './group-card.types';
+import { stop } from './group-card.helpers';
 
 export function GroupCard({ aps, onPick, onClose }: Props) {
   useAccent(); // re-render on a colour theme change (signal dot colours)

@@ -15,7 +15,7 @@
 
 /* Selection actions, portalled into the bottom tab bar (App's nav) and laid
    exactly over it. The bar keeps its own surface and the tabs under it are
-   hidden (App.module.css, [data-covers-tabs]), so the actions take the tabs'
+   hidden (app.module.css, [data-covers-tabs]), so the actions take the tabs'
    place instead of adding a second island. */
 .selBar {
   position: absolute; inset: 0; padding: inherit;

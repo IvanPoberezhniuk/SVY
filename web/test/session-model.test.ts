@@ -1,4 +1,4 @@
-// Session viewer header text (src/features/sessions/sessionModel.ts).
+// Session viewer header text (src/features/sessions/session-model.ts).
 
 import { describe, expect, it } from 'vitest';
 

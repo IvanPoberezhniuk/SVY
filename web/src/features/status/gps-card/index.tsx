@@ -4,13 +4,12 @@
 import { gpsHint, hdopQuality } from '@/core/status-events';
 import { gpsView } from '@/features/hud';
 import { useLink, useLive } from '@/store';
-import { Card, CardSkeleton, KeyValue, Text, staleClass, type KvItem, type Tone } from '@/shared/ui';
+import { Card, CardSkeleton, KeyValue, Text, staleClass, type KvItem } from '@/shared/ui';
 
 import { CARD_H } from '../card-heights';
 
-const FIX_LABEL = { fix: 'FIX', no_fix: 'NO FIX', stale: 'STALE (no new position)', not_present: 'NO GPS DATA' } as const;
-
-const satTone = (n: number): Tone => (n === 0 ? 'err' : n < 4 ? 'warn' : n < 6 ? 'caution' : 'ok');
+import { FIX_LABEL } from './gps-card.constants';
+import { satTone } from './gps-card.helpers';
 
 export function GpsCard() {
   const { s, rate } = useLive(['status'], (st) => ({ s: st.status, rate: st.nmeaPerS }));

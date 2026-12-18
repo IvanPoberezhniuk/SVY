@@ -5,10 +5,9 @@
 // layout works): Space/K play, ←/→ 5 s, J/L 10 s, ,/. one record, Home/End,
 // 0-9 to 0-90 %, Shift+,/. speed, F follow.
 
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { clockAt, elapsedStr, inGap, seenAt, stepRecord, type Timeline } from '@/core/survey/timeline';
+import { clockAt, elapsedStr, seenAt, stepRecord, type Timeline } from '@/core/survey/timeline';
 import { cx } from '@/shared/lib/cx';
 import { Button, Icon, MenuButton } from '@/shared/ui';
 
@@ -16,20 +15,9 @@ import { SPEEDS, type PlaybackClock } from '../clock';
 import { useClockState } from '../hooks/use-playback';
 import s from './playback-bar.module.css';
 
-const SEEK_MS = 5_000;
-const JUMP_MS = 10_000;
-
-/** Keys go to whatever owns them: a field, a menu or dialog, the map (arrows pan it). */
-function ownedElsewhere(e: KeyboardEvent): boolean {
-  const el = e.target instanceof Element ? e.target : null;
-  return el?.closest('[role="menu"], [role="dialog"], dialog, .maplibregl-map') != null;
-}
-
-/** Space on a focused button presses that button, as on YouTube. */
-const onButton = (e: KeyboardEvent): boolean =>
-  ownedElsewhere(e) || (e.target instanceof Element && e.target.closest('button, a, [role="button"], [role="menuitem"]') != null);
-
-const speedLabel = (v: number): string => `${v}×`;
+import { onButton, ownedElsewhere, speedLabel } from './playback-bar.helpers';
+import { JUMP_MS, SEEK_MS } from './playback-bar.constants';
+import { Scrubber } from './components/scrubber';
 
 export function PlaybackBar({ tl, clock, active }: { tl: Timeline; clock: PlaybackClock; active: boolean }) {
   const st = useClockState(clock);
@@ -83,83 +71,6 @@ export function PlaybackBar({ tl, clock, active }: { tl: Timeline; clock: Playba
           label={speedLabel(st.speed)}
           items={SPEEDS.map((v) => ({ key: String(v), label: speedLabel(v), checked: v === st.speed, onSelect: () => clock.setSpeed(v) }))} />
       </div>
-    </div>
-  );
-}
-
-/** The track: click to jump, drag to scrub (playing pauses meanwhile and resumes). */
-function Scrubber({ tl, clock, t }: { tl: Timeline; clock: PlaybackClock; t: number }) {
-  const el = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<number | null>(null);
-  const [drag, setDrag] = useState<{ resume: boolean } | null>(null);
-  const D = tl.duration;
-  const pct = (ms: number): string => `${D > 0 ? (ms / D) * 100 : 100}%`;
-
-  const timeAt = (clientX: number): number => {
-    const r = el.current?.getBoundingClientRect();
-    if (!r || r.width === 0) return 0;
-    return Math.min(D, Math.max(0, ((clientX - r.left) / r.width) * D));
-  };
-
-  const down = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    if (D <= 0 || e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const resume = clock.get().playing;
-    clock.pause();
-    setDrag({ resume });
-    clock.seek(timeAt(e.clientX));
-  };
-  const move = (e: ReactPointerEvent<HTMLDivElement>): void => {
-    const at = timeAt(e.clientX);
-    setHover(at);
-    if (drag) clock.seek(at);
-  };
-  const up = (): void => {
-    if (drag?.resume) clock.play();
-    setDrag(null);
-  };
-
-  const max = Math.max(1, ...tl.activity);
-  const graph = `M0,24 ${tl.activity.map((v, i) => `L${i + 0.5},${24 - (v / max) * 22}`).join(' ')} L${tl.activity.length},24 Z`;
-  const preview = hover ?? (drag ? t : null);
-  const valueText = `${elapsedStr(t)} of ${elapsedStr(D)}, ${seenAt(tl, t)} APs`;
-
-  return (
-    <div
-      ref={el}
-      className={cx(s.scrub, drag && s.dragging, D <= 0 && s.disabled)}
-      role="slider"
-      tabIndex={D > 0 ? 0 : -1}
-      aria-label="playback position"
-      aria-valuemin={0}
-      aria-valuemax={Math.round(D / 1000)}
-      aria-valuenow={Math.round(t / 1000)}
-      aria-valuetext={valueText}
-      aria-disabled={D <= 0}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
-      onPointerLeave={() => setHover(null)}
-    >
-      <svg className={s.graph} viewBox={`0 0 ${tl.activity.length} 24`} preserveAspectRatio="none" aria-hidden>
-        <path d={graph} />
-      </svg>
-      <div className={s.rail} aria-hidden>
-        {tl.gaps.map(([a, b]) => (
-          <span key={a} className={s.gap} style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }} />
-        ))}
-        <span className={s.played} style={{ width: pct(t) }} />
-        {hover !== null && hover > t && <span className={s.hovered} style={{ left: pct(t), width: `calc(${pct(hover)} - ${pct(t)})` }} />}
-        {tl.marks.map((m) => <span key={m} className={s.mark} style={{ left: pct(m) }} />)}
-        <span className={s.thumb} style={{ left: pct(t) }} />
-      </div>
-      {preview !== null && (
-        <span className={s.tip} style={{ left: `clamp(56px, ${pct(preview)}, calc(100% - 56px))` }} aria-hidden>
-          <strong>{clockAt(tl, preview) ?? elapsedStr(preview)}</strong>
-          <span>{`${clockAt(tl, preview) ? `${elapsedStr(preview)} · ` : ''}${seenAt(tl, preview)} APs${inGap(tl, preview) ? ' · no fix' : ''}`}</span>
-        </span>
-      )}
     </div>
   );
 }

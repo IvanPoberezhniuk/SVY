@@ -37,31 +37,32 @@ Layers import only "downward": theme, core -> store -> shared -> features -> app
 ```
 src/
   main.tsx             applyTheme() -> <App/> -> boot()
-  app/                 shell: App.tsx (HUD, kept-alive views, tab bar, toaster),
-                       routes.ts, useHashRoute.ts (#live/#status/#sessions/#settings), boot.ts (?mock, OUI)
+  app/                 shell: app/index.tsx (HUD, kept-alive views, tab bar, toaster),
+                       routes.ts, hooks/use-hash-route.ts (#live/#status/#sessions/#settings), boot.ts (?mock, OUI)
   theme/
     breakpoints.ts     MUI breakpoints (xs/sm/md/lg/xl) + media.up/down
     theme.ts           design tokens: the ONLY place colours/sizes/z-index live (amber = default)
     accents.ts         colour themes (amber/blue/green/white/red/purple): tint overrides, themeFor()
     current.ts         theme in use (localStorage svy.accent): get/set/useAccent, currentTheme, rssiColor
-    cssVars.ts         theme -> :root CSS variables (--color-text-dim, --space-4, --z-drawer…)
+    css-vars.ts        theme -> :root CSS variables (--color-text-dim, --space-4, --z-drawer…)
     global.css         element defaults only
   core/                FRAMEWORK-FREE, vitest-covered
     api.ts             typed calls over the active Device (call/raw/sessionBytes)
     format.ts, keys.ts (unlocked owner key in memory)
-    link/              frame.ts, serial.ts (VID 0x1a86), ble.ts, blecodec.ts, device.ts,
+    link/              frame.ts, serial.ts (VID 0x1a86), ble.ts, ble-codec.ts, device.ts,
                        connection.ts, mock.ts (dev only, `?mock`)
     crypto/            session.ts (.svy parse+decrypt), record.ts, keyfile.ts (scrypt N=2^15), bytes.ts
     survey/            aggregate.ts, export.ts (CSV/GeoJSON/KML/WiGLE), oui.ts
-  store/               liveStore.ts (connect/disconnect, status, aps Map, track, logs;
+  store/               live-store.ts (connect/disconnect, status, aps Map, track, logs;
                        topic revisions) + hooks: useLive, useStatus, useLink,
                        useOnLinkSettled, useUnlockedKey
   shared/
-    ui/                Button, Card/Row/Col/Stack, Field, KeyValue, Text (tone), Icon,
-                       StatusDot, ProgressRing, toast()/<Toaster/>
-    lib/, hooks/       cx, download, errMsg, useThrottledValue
-  features/            one folder per screen/widget, public API via index.ts
-    hud/ connect/ live/ map/ (SvyMap, MapSettings, mapPrefs + backends/maplibre.ts, style.ts, canvas.ts) ap-table/
+    ui/                button/, card/ (Row/Col/Stack), form/*, key-value/, text/ (tone), icon/,
+                       status-dot/, progress-ring/, toast/ (toast() + toaster/), modal/, ...; index.ts barrel
+    lib/, hooks/       cx, download, errMsg, use-throttled-value, use-hash, use-chrome
+  features/            one folder per screen/widget, public API via index.ts;
+                       each component is <name>/index.tsx (layout: docs/code-style.md)
+    hud/ connect/ live/ map/ (svy-map/, map-settings/, map-prefs.ts + backends/maplibre.ts, style.ts, canvas.ts) ap-table/
     status/ (connection, GPS + hint, satellites: sky plot + C/N0 table from /api/gps/sky,
              scanner/recording, event timeline, device log); the HUD GPS cell links to #status
     sessions/ settings/ (owner key, appearance, payload config) owner-key/

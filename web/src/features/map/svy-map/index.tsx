@@ -6,7 +6,7 @@
 // gets an info card (ApCard), rendered here and pinned by the backend; a
 // group of APs at one spot gets a list (GroupCard) in the same place.
 
-import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { apPos } from '@/core/survey/aggregate';
@@ -21,30 +21,10 @@ import { CanvasBackend } from '../backends/canvas';
 import { MapLibreBackend } from '../backends/maplibre';
 import { probeTiles } from '../backends/tiles';
 import { useMapPrefs } from '../map-prefs';
-import type { MapBackend, MapData, MapEvents } from '../map.types';
+import type { MapBackend, MapEvents } from '../map.types';
 import s from './svy-map.module.css';
 
-export interface MapHandle {
-  fit(): void;
-  /** Centre on the AP and zoom in (table row double-click). */
-  zoomTo(bssid: string): void;
-}
-
-interface Props {
-  data: MapData;
-  selected: string | null;
-  onPick: (bssid: string) => void;
-  /** `fill`: covers its positioned parent (live view); `panel`: bordered block (session viewer). */
-  variant?: 'fill' | 'panel';
-  /** Map only: zoom, badge and the AP card are hidden (the live map under
-   *  another page). */
-  idle?: boolean;
-  /** Keep `data.here` in the middle (session playback). */
-  follow?: boolean;
-  ref?: Ref<MapHandle>;
-}
-
-type Kind = 'probing' | 'online' | 'canvas';
+import { type Kind, type Props } from './svy-map.types';
 
 export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false, follow = false, ref }: Props) {
   const [kind, setKind] = useState<Kind>('probing');

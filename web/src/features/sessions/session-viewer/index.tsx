@@ -15,55 +15,14 @@ import { MapSettings, SvyMap, type MapData, type MapHandle } from '@/features/ma
 import { PlaybackBar, usePlaybackClock, useThrottledClockState } from '@/features/playback';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { download } from '@/shared/lib/download';
-import { cx } from '@/shared/lib/cx';
-import { Button, Icon, MenuButton, Text, toneClass, type Tone } from '@/shared/ui';
+import { Icon, MenuButton } from '@/shared/ui';
 import { media } from '@/theme';
 
 import { needsNotice, sessionMapData, sessionMeta, STATE_CHIP, STATE_TEXT } from '../session-model';
 import s from './session-viewer.module.css';
 
-/** Download menu: format, what it holds. */
-/** How often the map and table follow the playhead, ms (the bar follows every frame). */
-const PLAYBACK_UPDATE_MS = 66;
-
-const EXPORTS: [ExportFormat, string, string][] = [
-  ['csv', 'CSV', 'every record, one row each'],
-  ['geojson', 'GeoJSON', 'APs as points + track, for GIS'],
-  ['kml', 'KML', 'APs + track, for Google Earth'],
-  ['wigle', 'WiGLE CSV', 'for upload to wigle.net'],
-];
-
-interface TopProps {
-  title: string;
-  onBack: () => void;
-  /** State chip after the title: tone, short label, full sentence (tooltip). */
-  chip?: { tone: Tone; label: string; full: string };
-  /** The dim line under the title. */
-  meta: ReactNode;
-  /** Right end of the row (Download). */
-  actions?: ReactNode;
-  /** A toned line under the meta, for states that need the full sentence. */
-  notice?: { tone: Tone; text: string };
-}
-
-/** Header row: back | title + chip / meta (/ notice) | actions. Shared by the
- *  viewer and its pending state. */
-function Top({ title, onBack, chip, meta, actions, notice }: TopProps) {
-  return (
-    <header className={s.top}>
-      <Button iconOnly aria-label="back to sessions" title="Back to sessions" onClick={onBack}><Icon name="arrowLeft" /></Button>
-      <div className={s.heading}>
-        <div className={s.titleRow}>
-          <h2 className={s.title}>{title}</h2>
-          {chip && <span className={cx(s.chip, toneClass(chip.tone))} title={chip.full}>{chip.label}</span>}
-        </div>
-        <div className={s.meta}>{meta}</div>
-        {notice && <Text tone={notice.tone} className={s.notice}>{notice.text}</Text>}
-      </div>
-      {actions && <div className={s.actions}>{actions}</div>}
-    </header>
-  );
-}
+import { Top } from './components/top';
+import { EXPORTS, PLAYBACK_UPDATE_MS } from './session-viewer.constants';
 
 /** The viewer before the session is decrypted: same header, `children` fill the body. */
 export function SessionPending({ title, onBack, meta, children }: { title: string; onBack: () => void; meta: ReactNode; children?: ReactNode }) {

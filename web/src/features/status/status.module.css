@@ -37,5 +37,5 @@
   .eventsArea > *, .logArea > * { height: 480px; display: flex; flex-direction: column; }
   .eventsArea .events, .logArea .log { flex: 1 1 0; min-height: 0; max-height: none; }
 }
-/* Satellites: at least its usual height (= its skeleton, Sky.module.css). */
+/* Satellites: at least its usual height (= its skeleton, sky.module.css). */
 @media (min-width: 600px) { .skyArea > * { min-height: 610px; } }
