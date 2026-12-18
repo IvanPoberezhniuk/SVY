@@ -13,5 +13,8 @@
 .text { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
 .picked { color: var(--color-ok); }
+/* Drop-zone prompt stays on one line; the accepted format goes below it. */
+.oneLine { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint { margin: calc(-1 * var(--space-2)) 0 0; font-size: var(--fs-xs); }
 
 .actions { display: flex; justify-content: flex-end; gap: var(--space-4); }

@@ -123,13 +123,14 @@ function KeyForm({ req, title }: { req: GateRequest; title: string }) {
         autoFocus={!startInPass} aria-label="key file: drop a .svykey here or press to choose">
         {(over) => (
           <>
-            <Icon name={file ? 'check' : 'folder'} className={file ? s.picked : undefined} />
+            <Icon name={file ? 'check' : 'upload'} className={file ? s.picked : undefined} />
             {file
               ? <span><strong>{file.file.name}</strong><br />{`key ${file.doc.kid}`}</span>
-              : <span>{over ? 'Drop the key file' : local ? 'Or drop another .svykey, or press to choose' : 'Drop your .svykey here, or press to choose'}</span>}
+              : <span className={s.oneLine}>{over ? 'Drop the key file' : local ? 'Drop or choose another key' : 'Drop or choose a key file'}</span>}
           </>
         )}
       </FileDropZone>
+      {!file && <Text as="p" tone="muted" className={s.hint}>Accepts a .svykey file.</Text>}
       {replaces && <Text as="p" tone="caution" className={s.text}>Replaces the key file on this phone.</Text>}
       {needPass && (local || file) && (
         <PasswordField ref={passRef} label="Passphrase" size="small" fullWidth autoComplete="current-password"
