@@ -24,7 +24,7 @@
 #include <stdint.h>
 
 #define SVY_API_BODY_MAX 1024u
-#define SVY_API_STATUS_JSON_MAX 1536u
+#define SVY_API_STATUS_JSON_MAX 2048u
 
 typedef enum {
     SVY_API_KIND_JSON = 0,

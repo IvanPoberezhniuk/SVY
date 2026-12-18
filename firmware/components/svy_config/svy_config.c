@@ -158,3 +158,22 @@ esp_err_t svy_config_next_session_id(uint32_t *id)
     }
     return err;
 }
+
+esp_err_t svy_config_ensure_session_floor(uint32_t floor)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    uint32_t next = 1u;
+    (void)nvs_get_u32(h, "next_sess", &next);
+    if (next < floor) {
+        ESP_LOGW(TAG, "session counter %lu below files on storage; raised to %lu",
+                 (unsigned long)next, (unsigned long)floor);
+        err = nvs_set_u32(h, "next_sess", floor);
+        if (err == ESP_OK) err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}

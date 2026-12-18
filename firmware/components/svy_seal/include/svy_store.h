@@ -4,10 +4,11 @@
 /* Sealed session files on LittleFS (partition "storage", mounted at /svy),
  * named /svy/NNNNNN.svy. Files only ever receive ciphertext from svy_seal.
  *
- * Failure behaviour: if mounting fails the partition is NOT formatted
- * automatically when it holds data we cannot read; it is formatted only when
- * it has never been formatted (fresh flash). Callers see
- * svy_store_mounted() == false and the recorder reports `error`. */
+ * Failure behaviour: if mounting fails and either superblock still carries
+ * the LittleFS magic, the partition is NOT formatted (it may hold sessions);
+ * it is formatted only when it holds no LittleFS at all (erased flash or
+ * foreign data). Callers see svy_store_mounted() == false and the recorder
+ * reports `error`. */
 
 #include "esp_err.h"
 #include "svy_seal_format.h"
@@ -33,6 +34,8 @@ typedef struct {
 
 esp_err_t svy_store_mount(void);
 bool svy_store_mounted(void);
+/* Cached: a full LittleFS walk runs after mount/close/delete and at most
+ * every 30 s; appended bytes are added in between. */
 void svy_store_usage(size_t *total, size_t *used);
 uint8_t svy_store_used_pct(void);
 
@@ -47,5 +50,7 @@ void svy_store_close(FILE *f);
  * fields (one 112-byte read per file). Returns the count. */
 uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max);
 esp_err_t svy_store_delete(uint32_t id);
+/* Highest session id on the partition, 0 if none (or not mounted). */
+uint32_t svy_store_max_id(void);
 
 #endif /* SVY_STORE_H */

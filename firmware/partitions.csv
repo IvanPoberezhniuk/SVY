@@ -1,9 +1,12 @@
 # Name,     Type, SubType,  Offset,   Size,     Flags
-# Same 16 MB split as the UGV AUX node. "storage" holds only sealed .svy
-# files and is deliberately not flagged `encrypted` (docs/crypto.md).
+# 16 MB split from the UGV AUX node, with a 64 KB core dump taken from the end
+# of ota_1 (2026-12-18; the app is ~1.1 MB). "storage" holds only sealed .svy
+# files and is deliberately not flagged `encrypted` (docs/crypto.md). The
+# core dump holds task stacks in plaintext until phase 6 (svy_crash.h).
 nvs,        data, nvs,      0x9000,   0x6000,
 otadata,    data, ota,      0xF000,   0x2000,
 phy_init,   data, phy,      0x11000,  0x1000,
 ota_0,      app,  ota_0,    0x20000,  0x300000,
-ota_1,      app,  ota_1,    0x320000, 0x300000,
+ota_1,      app,  ota_1,    0x320000, 0x2F0000,
+coredump,   data, coredump, 0x610000, 0x10000,
 storage,    data, littlefs, 0x620000, 0x9E0000,

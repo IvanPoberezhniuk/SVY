@@ -30,10 +30,17 @@ export interface Status {
     state: RecState; session: number; records: number; bytes: number; chunks: number; kid: string | null;
     /** Seconds since the open session started; 0 when not recording. USB only (not in the BLE status). */
     elapsed_s?: number;
+    /** Records lost since boot to a full writer queue; should stay 0. USB only. */
+    dropped?: number;
   };
   storage: { total: number; used: number };
   link: { usb: boolean; rx_frames: number; rx_errors: number };
   ble: { on: boolean; connected: boolean };
+  /** Stored core dump summary (USB only). bt/pc are hex strings. */
+  crash?: {
+    stored: boolean; this_boot: boolean; task?: string; pc?: string; cause?: number; vaddr?: string;
+    bt?: string[]; bt_corrupted?: boolean;
+  };
   /** Set when the status came over BLE: only the 20-byte subset is real. */
   partial?: boolean;
 }

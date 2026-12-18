@@ -36,8 +36,8 @@ static const ble_uuid128_t s_feed_uuid = SVY_UUID(0x04);
 
 static uint16_t s_status_handle;
 static uint16_t s_feed_handle;
-static uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
-static bool s_subscribed;
+static volatile uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
+static volatile bool s_subscribed;  /* written by the NimBLE host task */
 static volatile bool s_feed_on;
 static volatile bool s_feed_reset;    /* (re)subscribed: send the whole table */
 static uint32_t s_feed_since;         /* survey seq of the last AP sent */

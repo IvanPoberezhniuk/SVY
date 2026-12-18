@@ -34,6 +34,8 @@ try {
     $api = "firmware/components/svy_api"
     $link = "firmware/components/svy_link"
     $board = "firmware/components/svy_board"
+    $app = "firmware/components/svy_app"
+    $scan = "firmware/components/svy_scanner"
 
     # Vendored minmea: built once with its own (relaxed) warnings, then linked.
     $minmeaDir = "firmware/components/minmea"
@@ -58,6 +60,17 @@ try {
     ))
     Build-And-Run "test_seal_format" ($common + @(
         "-I$rec/include", "-I$seal/include", "Tests/esp32/test_seal_format.c", "$seal/svy_seal_format.c"
+    ))
+    Build-And-Run "test_recorder" ($common + @(
+        "-I$rec/include", "-I$seal/include", "-I$app/include",
+        "Tests/esp32/test_recorder.c", "$app/svy_recorder.c", "$rec/svy_record.c"
+    ))
+    Build-And-Run "test_scan_util" ($common + @(
+        "-I$gps/include", "-I$rec/include", "-I$scan/include", "-isystem", $minmeaDir,
+        "Tests/esp32/test_scan_util.c", "$scan/svy_scan_util.c"
+    ))
+    Build-And-Run "test_store_probe" ($common + @(
+        "-I$seal/include", "Tests/esp32/test_store_probe.c", "$seal/svy_store_probe.c"
     ))
     Build-And-Run "test_ble_status" ($common + @(
         "-I$rec/include", "-I$srv/include", "-I$ble/include",

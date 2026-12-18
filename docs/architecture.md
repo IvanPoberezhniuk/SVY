@@ -9,13 +9,14 @@
                   |                              |                      |
    fix ring (5 s, 10 Hz) ── position_at(t) ──▶ [scanner task, prio 5]   |
                   |                              |  per channel: SCAN_DONE
-                  |                              v                      |
+                  |                              v  (one channel later)  |
                   |                    svy_app_on_sighting()            |
                   |                     /                 \             |
-                  |          svy_survey (PSRAM)      svy_seal writer    |
-                  |           AP table, mutex        chunk buffer, mutex|
-                  |                 ^                     |  every 5 s / full
-   [app task, 1 Hz] track point ────┴─────────────────────┤             |
+                  |          svy_survey (PSRAM)      record queue (PSRAM)|
+                  |           AP table, mutex             v             |
+                  |                 ^           [svy_writer task, prio 3]|
+                  |                 |            svy_recorder + seal,   |
+   [main task, 1 Hz] track ring ────┘            1 Hz tick, every 5 s / full
    status snapshot ──▶ BLE status notify, AP feed         v             |
                                                   LittleFS /svy/sessions|
    [link task] UART0 (CH343 USB) ◀── PC/phone browser (Web Serial) or svy.py
@@ -33,8 +34,12 @@ radio alone; pressing the BOOT button turns it on for pairing or a check,
 and it turns off on the next press or after 3 min without a connection.
 
 All shared state goes through `svy_app` (one mutex per resource: survey,
-seal writer, status snapshot). The pure-C modules (`svy_nmea`, `svy_gps`,
-`svy_survey`, `svy_record`, `svy_seal_format`) do not lock. Their callers do.
+recorder; a spinlock for the published recorder snapshot). The scanner only
+enqueues records; sealing and fsync run in `svy_writer`, so a slow flash
+write never stalls scanning, and status readers never wait for a write. The
+pure-C modules (`svy_nmea`, `svy_gps`, `svy_survey`, `svy_record`,
+`svy_seal_format`, `svy_recorder`, `svy_scan_util`, `svy_store_probe`) do not
+lock. Their callers do.
 
 ## Tasks
 
@@ -42,7 +47,8 @@ seal writer, status snapshot). The pure-C modules (`svy_nmea`, `svy_gps`,
 |---|---:|---:|---|
 | `gps` | 6 | 4 KB | UART1 events, ~600 B per 100 ms burst |
 | `scanner` | 5 | 6 KB | one `esp_wifi_scan_start` per channel, waits for `WIFI_EVENT_SCAN_DONE` |
-| `app` | 4 | 6 KB | 1 Hz: track point, flush check, status snapshot, BLE notify, LED |
+| `svy_writer` | 3 | 8 KB | drains the record queue (512 records, PSRAM) into the recorder; 1 Hz recorder tick (open, track record, 5 s flush, full check) |
+| main | 1 | 3.5 KB | 50 ms: BOOT button, BLE ops/feed; 1 Hz: track ring, status, BLE notify, LED |
 | `link` | 4 | 6 KB | UART0 RX frames (request driven), 1 Hz status event and log forwarding while a host is attached |
 | NimBLE host | IDF | IDF | event driven |
 
@@ -57,7 +63,10 @@ one beacon from each AP in range on that channel.
 
 Every result is stamped with the channel's mid-dwell time
 `t = start + dwell/2`. Its position is interpolated from the two GPS fixes
-around `t` (10 Hz → fixes 100 ms apart). At 15 m/s the error from timing alone is
+around `t` (10 Hz → fixes 100 ms apart). The results are handed on one channel
+later (≥ one dwell after `t`), so the fix after `t` has usually arrived;
+stamped right after the dwell they would mostly get the last fix held, not
+interpolated. At 15 m/s the error from timing alone is
 about ±0.9 m (60 ms × 15 m/s), well under GPS error. A whole-sweep stamp would
 be ±15 m.
 
@@ -85,7 +94,11 @@ half speed (≈ 3.2 s per sweep) and IDF logs a coexistence warning about
 | Survey table full (8192 APs) | New BSSIDs are counted as dropped and not added. Existing ones still update. Sealed recording continues (every sighting is still logged). |
 | Storage ≥ 98 % | Close the session with FINAL, `rec.state = full`, keep scanning live. |
 | Write/fsync error | Zero the key, `rec.state = error`, retry opening a new session after 30 s. |
+| Writer stalled (> ~1 s of records queued) | Records that do not fit the 512-record queue are dropped and counted (`rec.dropped`). |
+| Storage mount fails | Formatted only if neither superblock carries the LittleFS magic (erased or foreign). A damaged LittleFS is left alone: storage unavailable, recording `error`, live view works. |
+| NVS erased while sessions exist | At boot the session counter is raised above the highest id on storage, so new sessions never collide with old files. |
 | Power cut | At most one open chunk (≤ 5 s) is lost. The reader reports `open`/`truncated`. |
-| Scan start fails | Count the error, wait 500 ms, continue with the next channel. |
+| Scan start fails, SCAN_DONE with an error or timeout | Count the error, free the AP list, wait 500 ms, continue with the next channel. |
 | USB link / BLE failures | Isolated. They never stop scan or record. Bad frames are counted (`link.rx_errors`) and dropped. With no frame for 5 s the host counts as detached. |
-| Watchdog | Task WDT on `gps`, `scanner`, `app`. On reset, a new session is opened. |
+| Watchdog | Task WDT (10 s, panics → reboot) on `gps`, `scanner`, `svy_writer`, `link`, main. After the reboot autostart opens a new session. |
+| Crash (panic, watchdog) | The panic handler writes a core dump (ELF, task stacks only) to the 64 KB `coredump` partition, then reboots. Boot logs its summary; `/api/status` shows it as `crash`; `idf.py coredump-info` reads it, `DELETE /api/coredump` erases it. Task stacks can hold recent plaintext records: unencrypted until phase 6 (decided 2026-12-18, user). |

@@ -21,17 +21,17 @@ embedded in the firmware.
 | `svy_gps` | `svy_nmea.c`, `svy_gps.c` yes | UART1 driver task (prio 6), NMEA GGA/RMC + date, staleness, 64-fix ring, interpolation |
 | `svy_record` | yes | 80-byte record codec, LE helpers, `svy_secure_zero` |
 | `svy_survey` | yes | BSSID hash table in PSRAM, change-ordered list, RSSI-weighted centroid |
-| `svy_seal` | `svy_seal_format.c` yes | `.svy` header/frame/nonce/AAD (pure). `svy_seal_psa.c` does ECDH-P256, HKDF and AES-GCM through PSA, with a boot self-test against `Tests/vectors`. `svy_store.c` is LittleFS `/svy` |
+| `svy_seal` | `svy_seal_format.c` yes | `.svy` header/frame/nonce/AAD (pure). `svy_seal_psa.c` does ECDH-P256, HKDF and AES-GCM through PSA, with a boot self-test against `Tests/vectors`. `svy_store.c` is LittleFS `/svy` (cached usage); `svy_store_probe.c` (pure) guards formatting |
 | `svy_config` | — | NVS settings, owner public key, session counter |
 | `minmea` | vendored (WTFPL) | NMEA field scanner used by `svy_nmea.c` |
 | `svy_radio` | — | Wi-Fi STA, scan only (no SoftAP), device name `SVY-xxxx`, radio lock |
-| `svy_scanner` | — | per-channel scan task (prio 5), IDF to record mapping |
-| `svy_app` | — | hub: survey, track ring, recorder state machine, the single control API for USB and BLE |
+| `svy_scanner` | `svy_scan_util.c` yes | per-channel scan task (prio 5), IDF to record mapping, deferred GPS stamping |
+| `svy_app` | `svy_recorder.c` yes | hub: survey, track ring, writer task + record queue, recorder state machine (pure), the single control API for USB and BLE |
 | `svy_api` | `svy_api_json.c` yes | transport-free request handlers (`docs/api.md`), streamed through an output sink |
 | `svy_link` | `svy_frame.c` yes | UART0 host link: COBS + CRC frames, requests to `svy_api`, 1 Hz status and log events (`docs/link-protocol.md`) |
 | `svy_ble` | `svy_ble_status.c` yes | NimBLE GATT status/control/live AP feed (`docs/ble-gatt.md`), LE SC passkey, bonding |
 
-`main/main.c` contains only the init order and the 1 Hz loop. That loop runs the BOOT button (Bluetooth on/off), the recorder tick, the BLE
+`main/main.c` contains only the init order and the 1 Hz loop. That loop runs the BOOT button (Bluetooth on/off), the track ring, the BLE
 status push and the queued BLE commands, plus the LED (magenta half-blink = Bluetooth on).
 
 ## Boot order and failure behaviour

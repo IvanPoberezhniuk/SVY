@@ -6,6 +6,7 @@
 #include "svy_board.h"
 #include "svy_button.h"
 #include "svy_config.h"
+#include "svy_crash.h"
 #include "svy_gps_uart.h"
 #include "svy_link.h"
 #include "svy_radio.h"
@@ -80,6 +81,7 @@ static void log_status(const svy_status_t *st)
 void app_main(void)
 {
     ESP_LOGI(TAG, "SVY survey payload %s", SVY_FW_VERSION);
+    svy_crash_init();
     ESP_ERROR_CHECK(svy_config_init());
     ESP_ERROR_CHECK(svy_seal_init());
     /* A crypto mismatch would produce files no reader can open: refuse to

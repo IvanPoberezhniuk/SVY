@@ -40,5 +40,10 @@ esp_err_t svy_config_set_owner_pub(const uint8_t pub[65]);
 /* Returns a new id and persists the counter before returning, so a power
  * cut never reuses an id. */
 esp_err_t svy_config_next_session_id(uint32_t *id);
+/* Raises the session counter to at least `floor`. Called at boot with
+ * (highest id on storage + 1): after NVS is erased (incompatible layout, or
+ * enabling NVS encryption) the counter would otherwise restart at 1 and
+ * collide with files already on the partition. */
+esp_err_t svy_config_ensure_session_floor(uint32_t floor);
 
 #endif /* SVY_CONFIG_H */

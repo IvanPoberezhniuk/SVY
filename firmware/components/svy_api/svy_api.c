@@ -281,10 +281,11 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
                     (unsigned long)st->survey_capacity, (unsigned long)st->survey_dropped,
                     st->survey_aps >= st->survey_capacity ? "true" : "false");
     svy_json_printf(j, "\"rec\":{\"state\":\"%s\",\"session\":%lu,\"records\":%lu,\"bytes\":%lu,"
-                       "\"chunks\":%lu,\"elapsed_s\":%lu,\"kid\":",
+                       "\"chunks\":%lu,\"elapsed_s\":%lu,\"dropped\":%lu,\"kid\":",
                     rec_state_name(st->rec_state), (unsigned long)st->rec_session,
                     (unsigned long)st->rec_records, (unsigned long)st->rec_bytes,
-                    (unsigned long)st->rec_chunks, (unsigned long)st->rec_elapsed_s);
+                    (unsigned long)st->rec_chunks, (unsigned long)st->rec_elapsed_s,
+                    (unsigned long)st->rec_dropped);
     if (st->key_set) {
         const uint8_t *k = st->key_id;
         svy_json_printf(j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"},", k[0], k[1], k[2], k[3], k[4],
@@ -297,8 +298,27 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
     svy_json_printf(j, "\"link\":{\"usb\":%s,\"rx_frames\":%lu,\"rx_errors\":%lu},",
                     st->usb_attached ? "true" : "false", (unsigned long)st->usb_rx_frames,
                     (unsigned long)st->usb_rx_errors);
-    svy_json_printf(j, "\"ble\":{\"on\":%s,\"connected\":%s}}", st->ble_on ? "true" : "false",
+    svy_json_printf(j, "\"ble\":{\"on\":%s,\"connected\":%s},", st->ble_on ? "true" : "false",
                     st->ble_connected ? "true" : "false");
+    const svy_crash_info_t *c = &st->crash;
+    if (!c->present) {
+        svy_json_printf(j, "\"crash\":{\"stored\":false,\"this_boot\":%s}}",
+                        c->this_boot ? "true" : "false");
+        return;
+    }
+    /* Task names are set in our code and IDF; drop JSON specials anyway. */
+    svy_json_raw(j, "\"crash\":{\"stored\":true,\"task\":\"");
+    for (const char *p = c->task; p < c->task + sizeof(c->task) && *p != '\0'; ++p) {
+        if (*p != '"' && *p != '\\') svy_json_printf(j, "%c", *p);
+    }
+    svy_json_printf(j, "\",\"this_boot\":%s,\"pc\":\"0x%08lx\",\"cause\":%lu,\"vaddr\":\"0x%08lx\","
+                       "\"bt_corrupted\":%s,\"bt\":[",
+                    c->this_boot ? "true" : "false", (unsigned long)c->pc, (unsigned long)c->exc_cause,
+                    (unsigned long)c->exc_vaddr, c->bt_corrupted ? "true" : "false");
+    for (uint8_t i = 0u; i < c->bt_depth; ++i) {
+        svy_json_printf(j, "%s\"0x%08lx\"", i > 0u ? "," : "", (unsigned long)c->bt[i]);
+    }
+    svy_json_raw(j, "]}}");
 }
 
 static void h_status(svy_api_out_t *out)
@@ -356,25 +376,39 @@ static void h_live_aps(const request_t *r, svy_api_out_t *out)
     if (query_u32(r, "limit", &limit) && (limit == 0u || limit > APS_PAGE_MAX)) {
         limit = APS_PAGE_MAX;
     }
+    /* The page is copied under the survey lock and sent after it is
+     * released: streaming 200 APs takes ~0.7 s at 921600 baud, which must
+     * not stall the scanner, the writer or the status. One-time PSRAM
+     * buffer (~20 KB), allocated on the first request. */
     static const svy_ap_t *page[APS_PAGE_MAX];
-    stream_t s;
-    stream_begin(&s, out);
-
-    /* The survey lock is held for the whole page so the pointers stay valid:
-     * 200 APs x ~330 B at 91 KB/s is ~0.7 s, during which sightings wait. */
+    static svy_ap_t *copy;
+    if (copy == NULL) {
+        copy = heap_caps_malloc(APS_PAGE_MAX * sizeof(svy_ap_t), MALLOC_CAP_SPIRAM);
+        if (copy == NULL) {
+            send_error(out, 503u, "unavailable", "out of memory");
+            return;
+        }
+    }
     svy_app_survey_lock();
     const svy_survey_t *sv = svy_app_survey();
     bool more = false;
     const uint32_t n = svy_survey_changed_since(sv, since, page, limit, &more);
-    const uint32_t next = n > 0u ? page[n - 1u]->seq : since;
-    svy_json_printf(&s.j, "{\"seq\":%lu,\"next\":%lu,\"more\":%s,\"aps\":[", (unsigned long)sv->seq,
+    for (uint32_t i = 0u; i < n; ++i) {
+        copy[i] = *page[i];
+    }
+    const uint32_t seq = sv->seq;
+    svy_app_survey_unlock();
+
+    const uint32_t next = n > 0u ? copy[n - 1u].seq : since;
+    stream_t s;
+    stream_begin(&s, out);
+    svy_json_printf(&s.j, "{\"seq\":%lu,\"next\":%lu,\"more\":%s,\"aps\":[", (unsigned long)seq,
                     (unsigned long)next, more ? "true" : "false");
     for (uint32_t i = 0u; i < n && s.err == ESP_OK; ++i) {
         if (i > 0u) svy_json_raw(&s.j, ",");
-        svy_json_ap(&s.j, page[i]);
+        svy_json_ap(&s.j, &copy[i]);
         stream_maybe_flush(&s);
     }
-    svy_app_survey_unlock();
     svy_json_raw(&s.j, "]}");
     stream_end(&s);
 }
@@ -559,7 +593,8 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
         const cJSON *ch;
         if (!cJSON_IsArray(v)) bad = true;
         cJSON_ArrayForEach(ch, v) {
-            if (!cJSON_IsNumber(ch) || ch->valueint < 1 || ch->valueint > 13) { bad = true; break; }
+            if (!cJSON_IsNumber(ch) || ch->valuedouble != (double)ch->valueint || ch->valueint < 1 ||
+                ch->valueint > 13) { bad = true; break; }
             mask |= (uint16_t)(1u << ch->valueint);
         }
         cfg.channel_mask = mask;
@@ -673,6 +708,8 @@ void svy_api_handle(const char *req, size_t len, svy_api_out_t *out)
         h_key_get(out);
     } else if (post && strcmp(p, "/api/key") == 0) {
         h_key_post(&r, out);
+    } else if (del && strcmp(p, "/api/coredump") == 0) {
+        if (svy_crash_erase() == ESP_OK) send_ok(out); else send_error(out, 500u, "internal", "erase failed");
     } else {
         send_error(out, 404u, "not_found", p);
     }

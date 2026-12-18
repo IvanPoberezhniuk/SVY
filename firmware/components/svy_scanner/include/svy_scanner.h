@@ -7,10 +7,13 @@
  * mid-dwell time and a GPS position interpolated at that time instead of a
  * whole-sweep stamp. Passive by default: the payload transmits nothing to
  * scan. Results are mapped to OBS records (IDF enums -> svy_auth_t etc.) and
- * handed to the sink in the scanner task.
+ * handed to the sink in the scanner task one channel later (~one dwell),
+ * once the GPS fix after their mid-dwell time has arrived; stopping the
+ * scan or a scan error hands over the pending batch at once.
  *
- * Failure behaviour: a failed scan start or a SCAN_DONE timeout is counted,
- * the loop waits 500 ms and moves to the next channel. More than
+ * Failure behaviour: a failed scan start, a SCAN_DONE with an error status
+ * or a SCAN_DONE timeout is counted (the AP list is freed), the loop waits
+ * 500 ms and moves to the next channel. More than
  * SVY_SCANNER_MAX_APS results on one channel keep the strongest (IDF sorts
  * by RSSI) and count the rest as overflow. */
 

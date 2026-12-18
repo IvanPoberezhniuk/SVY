@@ -1,6 +1,7 @@
 #include "svy_scanner.h"
 
 #include "svy_board.h"
+#include "svy_scan_util.h"
 #include "svy_gps_uart.h"
 #include "svy_radio.h"
 
@@ -22,6 +23,7 @@ static const char *TAG = "scanner";
 #define SCAN_TASK_PRIO     5
 #define SCAN_RETRY_MS      500u
 #define SCAN_TIMEOUT_EXTRA 500u
+#define SCAN_STOP_WAIT_MS  100u          /* late SCAN_DONE after a stop */
 
 static svy_scanner_sink_t s_sink;
 static EventGroupHandle_t s_events;
@@ -33,13 +35,20 @@ static svy_scanner_stats_t s_stats;
 static uint16_t s_dwell_ms = 120u;
 static uint16_t s_mask = 0x3FFEu;
 static wifi_ap_record_t s_aps[SVY_SCANNER_MAX_APS];   /* scanner task only */
+/* Results of the previous channel, waiting for a GPS fix newer than their
+ * mid-dwell time (scanner task only). */
+static svy_record_t s_pending[SVY_SCANNER_MAX_APS];
+static uint16_t s_pending_n;
+static uint32_t s_pending_t_mid;
+static volatile uint32_t s_done_status;  /* wifi_event_sta_scan_done_t.status, 0 = ok */
 
 static void on_scan_done(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
     (void)base;
     (void)id;
-    (void)data;
+    const wifi_event_sta_scan_done_t *ev = data;
+    s_done_status = ev != NULL ? ev->status : 1u;
     xEventGroupSetBits(s_events, SCAN_DONE_BIT);
 }
 
@@ -84,9 +93,9 @@ static uint8_t map_cipher(wifi_cipher_type_t c)
     }
 }
 
-static void to_record(const wifi_ap_record_t *ap, uint32_t t_ms, const svy_position_t *pos,
-                      bool pos_ok, bool time_ok, uint32_t unix_s, uint16_t unix_ms, bool active,
-                      svy_record_t *rec)
+/* Position and time are stamped later (svy_scan_apply_fix) once a GPS fix
+ * newer than the mid-dwell instant has arrived. */
+static void to_record(const wifi_ap_record_t *ap, uint32_t t_ms, bool active, svy_record_t *rec)
 {
     memset(rec, 0, sizeof(*rec));
     rec->type = SVY_REC_OBS;
@@ -111,41 +120,29 @@ static void to_record(const wifi_ap_record_t *ap, uint32_t t_ms, const svy_posit
         rec->flags |= SVY_REC_F_ACTIVE_SCAN;
     }
     rec->uptime_ms = t_ms;
-    if (time_ok) {
-        rec->flags |= SVY_REC_F_TIME_VALID;
-        rec->unix_s = unix_s;
-        rec->ms = unix_ms;
-    }
-    /* Without a fix the position fields stay zero; POS_VALID is the only
-     * thing a reader may trust. */
-    if (pos_ok) {
-        rec->flags |= (uint8_t)(pos->flags & (SVY_REC_F_POS_VALID | SVY_REC_F_POS_INTERP));
-        rec->lat_e7 = pos->lat_e7;
-        rec->lon_e7 = pos->lon_e7;
-        rec->alt_dm = pos->alt_dm;
-        rec->hdop_centi = pos->hdop_centi;
-        rec->speed_dkmh = pos->speed_dkmh;
-        rec->course_cdeg = pos->course_cdeg;
-        rec->sats = pos->sats;
-    } else {
-        rec->hdop_centi = 0xFFFFu;
-    }
+    rec->hdop_centi = 0xFFFFu;
 }
 
-static uint8_t next_channel(uint8_t current, uint16_t mask)
+/* Stamps the pending batch and hands it to the sink. Called one channel
+ * later (>= one dwell after its mid-dwell time), so the GPS ring usually
+ * holds a fix on both sides of t_mid and the position is interpolated
+ * instead of held from the last fix: at 15 m/s and 10 Hz that is the
+ * difference between <= ~1.5 m and ~0.1 m of timing error. */
+static void emit_pending(void)
 {
-    for (uint8_t i = 1u; i <= 13u; ++i) {
-        const uint8_t ch = (uint8_t)(((current + i - 1u) % 13u) + 1u);
-        if ((mask & (1u << ch)) != 0u) {
-            return ch;
-        }
+    if (s_pending_n == 0u) {
+        return;
     }
-    return 1u;
-}
-
-static uint8_t first_channel(uint16_t mask)
-{
-    return next_channel(13u, mask);
+    svy_position_t pos;
+    const bool pos_ok = svy_gps_get_position_at(s_pending_t_mid, &pos);
+    uint32_t unix_s = 0u;
+    uint16_t unix_ms = 0u;
+    const bool time_ok = svy_gps_get_unix_at(s_pending_t_mid, &unix_s, &unix_ms);
+    for (uint16_t i = 0u; i < s_pending_n; ++i) {
+        svy_scan_apply_fix(&s_pending[i], &pos, pos_ok, time_ok, unix_s, unix_ms);
+        s_sink(&s_pending[i]);
+    }
+    s_pending_n = 0u;
 }
 
 static void scanner_task(void *arg)
@@ -163,12 +160,13 @@ static void scanner_task(void *arg)
         const uint16_t mask = s_mask;
         taskEXIT_CRITICAL(&s_lock);
         if (!running) {
+            emit_pending();
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
             channel = 0u;
             continue;
         }
-        channel = channel == 0u ? first_channel(mask) : next_channel(channel, mask);
-        if (channel == first_channel(mask)) {
+        channel = channel == 0u ? svy_scan_first_channel(mask) : svy_scan_next_channel(channel, mask);
+        if (channel == svy_scan_first_channel(mask)) {
             sweep_start = svy_uptime_ms();
         }
 
@@ -196,12 +194,21 @@ static void scanner_task(void *arg)
                 pdMS_TO_TICKS(dwell + SCAN_TIMEOUT_EXTRA));
             if ((bits & SCAN_DONE_BIT) == 0u) {
                 (void)esp_wifi_scan_stop();
+                /* Consume a SCAN_DONE the stop may still post, so it cannot
+                 * complete the next channel's wait early; free any list. */
+                (void)xEventGroupWaitBits(s_events, SCAN_DONE_BIT, pdTRUE, pdFALSE,
+                                          pdMS_TO_TICKS(SCAN_STOP_WAIT_MS));
+                (void)esp_wifi_clear_ap_list();
                 err = ESP_ERR_TIMEOUT;
+            } else if (s_done_status != 0u) {
+                (void)esp_wifi_clear_ap_list();
+                err = ESP_FAIL;
             } else {
                 (void)esp_wifi_scan_get_ap_num(&total);
                 found = SVY_SCANNER_MAX_APS;
                 if (esp_wifi_scan_get_ap_records(&found, s_aps) != ESP_OK) {
                     found = 0u;
+                    (void)esp_wifi_clear_ap_list();
                 }
             }
         }
@@ -214,24 +221,21 @@ static void scanner_task(void *arg)
             taskEXIT_CRITICAL(&s_lock);
             ESP_LOGW(TAG, "ch %u scan: %s", (unsigned)channel, esp_err_to_name(err));
             vTaskDelay(pdMS_TO_TICKS(SCAN_RETRY_MS));
+            emit_pending();
             continue;
         }
 
         /* Mid-dwell is the best single estimate of when each beacon was
-         * heard; at 15 m/s the timing error is under +-1 m. */
-        const uint32_t t_mid = t0 + dwell / 2u;
-        svy_position_t pos;
-        const bool pos_ok = svy_gps_get_position_at(t_mid, &pos);
-        uint32_t unix_s = 0u;
-        uint16_t unix_ms = 0u;
-        const bool time_ok = svy_gps_get_unix_at(t_mid, &unix_s, &unix_ms);
+         * heard (a beacon lands anywhere in the dwell: +-dwell/2, i.e.
+         * +-0.9 m at 15 m/s for 120 ms). */
+        emit_pending();
+        s_pending_t_mid = t0 + dwell / 2u;
         for (uint16_t i = 0u; i < found; ++i) {
-            svy_record_t rec;
-            to_record(&s_aps[i], t_mid, &pos, pos_ok, time_ok, unix_s, unix_ms, active, &rec);
-            s_sink(&rec);
+            to_record(&s_aps[i], s_pending_t_mid, active, &s_pending[i]);
         }
+        s_pending_n = found;
 
-        const bool sweep_end = next_channel(channel, mask) == first_channel(mask);
+        const bool sweep_end = svy_scan_next_channel(channel, mask) == svy_scan_first_channel(mask);
         taskENTER_CRITICAL(&s_lock);
         s_stats.channel = channel;
         s_stats.sightings += found;

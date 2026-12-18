@@ -1,7 +1,12 @@
 #include "svy_store.h"
 
+#include "svy_store_probe.h"
+
 #include "esp_littlefs.h"
 #include "esp_log.h"
+#include "esp_partition.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -13,24 +18,54 @@
 
 static const char *TAG = "store";
 static const char *PARTITION = "storage";
+#define USAGE_RESYNC_US (30LL * 1000LL * 1000LL)
+
 static bool s_mounted;
+static portMUX_TYPE s_usage_lock = portMUX_INITIALIZER_UNLOCKED;
+static size_t s_total;
+static size_t s_used;
+static int64_t s_usage_at_us;
+static volatile bool s_usage_dirty = true;
+
+/* True when the partition holds a LittleFS superblock (possibly damaged).
+ * A read error counts as "has data": never format what we could not read. */
+static bool partition_has_lfs(void)
+{
+    const esp_partition_t *part =
+        esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION);
+    if (part == NULL) {
+        return true;
+    }
+    uint8_t b0[SVY_LFS_PROBE_LEN];
+    uint8_t b1[SVY_LFS_PROBE_LEN];
+    if (esp_partition_read(part, 0u, b0, sizeof(b0)) != ESP_OK ||
+        esp_partition_read(part, part->erase_size, b1, sizeof(b1)) != ESP_OK) {
+        return true;
+    }
+    return svy_store_has_lfs_magic(b0, b1);
+}
 
 esp_err_t svy_store_mount(void)
 {
     const esp_vfs_littlefs_conf_t conf = {
         .base_path = SVY_STORE_BASE,
         .partition_label = PARTITION,
-        /* Only a never-formatted partition gets formatted; a mount error on
-         * existing data is reported, not wiped. */
         .format_if_mount_failed = false,
         .dont_mount = false,
     };
     esp_err_t err = esp_vfs_littlefs_register(&conf);
     if (err == ESP_FAIL) {
-        ESP_LOGW(TAG, "mount failed; formatting a fresh '%s' partition", PARTITION);
-        err = esp_littlefs_format(PARTITION);
-        if (err == ESP_OK) {
-            err = esp_vfs_littlefs_register(&conf);
+        /* Only a partition without a LittleFS superblock (erased flash or
+         * foreign data) is formatted. A damaged LittleFS may still hold
+         * sessions: it is reported, not wiped. */
+        if (partition_has_lfs()) {
+            ESP_LOGE(TAG, "mount failed on an existing LittleFS; NOT formatting (sessions kept)");
+        } else {
+            ESP_LOGW(TAG, "no LittleFS on '%s'; formatting", PARTITION);
+            err = esp_littlefs_format(PARTITION);
+            if (err == ESP_OK) {
+                err = esp_vfs_littlefs_register(&conf);
+            }
         }
     }
     s_mounted = err == ESP_OK;
@@ -38,6 +73,7 @@ esp_err_t svy_store_mount(void)
         ESP_LOGE(TAG, "storage unavailable: %s", esp_err_to_name(err));
         return err;
     }
+    s_usage_dirty = true;
     size_t total = 0u, used = 0u;
     svy_store_usage(&total, &used);
     ESP_LOGI(TAG, "mounted %s: %u / %u KB used", SVY_STORE_BASE, (unsigned)(used / 1024u),
@@ -50,13 +86,50 @@ bool svy_store_mounted(void)
     return s_mounted;
 }
 
+/* lfs_fs_size() walks every block of the file system (tens to hundreds of
+ * ms on a full 9.9 MB partition), so the result is cached: recomputed after
+ * mount/close/delete and at most every USAGE_RESYNC_MS, with appended bytes
+ * added in between. */
+static void usage_add(size_t bytes)
+{
+    taskENTER_CRITICAL(&s_usage_lock);
+    s_used += bytes;
+    if (s_used > s_total) {
+        s_used = s_total;
+    }
+    taskEXIT_CRITICAL(&s_usage_lock);
+}
+
 void svy_store_usage(size_t *total, size_t *used)
 {
     *total = 0u;
     *used = 0u;
-    if (s_mounted) {
-        (void)esp_littlefs_info(PARTITION, total, used);
+    if (!s_mounted) {
+        return;
     }
+    const int64_t now_us = esp_timer_get_time();
+    taskENTER_CRITICAL(&s_usage_lock);
+    const bool resync = s_usage_dirty || now_us - s_usage_at_us >= USAGE_RESYNC_US;
+    taskEXIT_CRITICAL(&s_usage_lock);
+    if (resync) {
+        size_t t = 0u, u = 0u;
+        if (esp_littlefs_info(PARTITION, &t, &u) == ESP_OK) {
+            const int64_t took_us = esp_timer_get_time() - now_us;
+            if (took_us > 20000) {
+                ESP_LOGI(TAG, "usage scan took %lu ms", (unsigned long)(took_us / 1000));
+            }
+            taskENTER_CRITICAL(&s_usage_lock);
+            s_total = t;
+            s_used = u;
+            s_usage_dirty = false;
+            s_usage_at_us = now_us;
+            taskEXIT_CRITICAL(&s_usage_lock);
+        }
+    }
+    taskENTER_CRITICAL(&s_usage_lock);
+    *total = s_total;
+    *used = s_used;
+    taskEXIT_CRITICAL(&s_usage_lock);
 }
 
 uint8_t svy_store_used_pct(void)
@@ -92,8 +165,10 @@ esp_err_t svy_store_append(FILE *f, const uint8_t *data, size_t len)
 {
     if (fwrite(data, 1, len, f) != len || fflush(f) != 0 || fsync(fileno(f)) != 0) {
         ESP_LOGE(TAG, "write failed: errno %d", errno);
+        s_usage_dirty = true;
         return ESP_FAIL;
     }
+    usage_add(len);
     return ESP_OK;
 }
 
@@ -101,6 +176,7 @@ void svy_store_close(FILE *f)
 {
     if (f != NULL) {
         fclose(f);
+        s_usage_dirty = true;
     }
 }
 
@@ -142,16 +218,15 @@ uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max)
     uint32_t n = 0u;
     struct dirent *e;
     while ((e = readdir(dir)) != NULL && n < max) {
-        char *end = NULL;
-        const unsigned long id = strtoul(e->d_name, &end, 10);
-        if (end == NULL || strcmp(end, ".svy") != 0) {
+        uint32_t id = 0u;
+        if (!svy_store_parse_name(e->d_name, &id)) {
             continue;
         }
         char path[32];
-        svy_store_path((uint32_t)id, path, sizeof(path));
+        svy_store_path(id, path, sizeof(path));
         struct stat st;
         memset(&out[n], 0, sizeof(out[n]));
-        out[n].id = (uint32_t)id;
+        out[n].id = id;
         out[n].bytes = stat(path, &st) == 0 ? (uint32_t)st.st_size : 0u;
         read_header(path, &out[n]);
         n++;
@@ -165,5 +240,30 @@ esp_err_t svy_store_delete(uint32_t id)
 {
     char path[32];
     svy_store_path(id, path, sizeof(path));
-    return unlink(path) == 0 ? ESP_OK : ESP_ERR_NOT_FOUND;
+    if (unlink(path) != 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    s_usage_dirty = true;
+    return ESP_OK;
+}
+
+uint32_t svy_store_max_id(void)
+{
+    if (!s_mounted) {
+        return 0u;
+    }
+    DIR *dir = opendir(SVY_STORE_BASE);
+    if (dir == NULL) {
+        return 0u;
+    }
+    uint32_t max = 0u;
+    struct dirent *e;
+    while ((e = readdir(dir)) != NULL) {
+        uint32_t id = 0u;
+        if (svy_store_parse_name(e->d_name, &id) && id > max) {
+            max = id;
+        }
+    }
+    closedir(dir);
+    return max;
 }

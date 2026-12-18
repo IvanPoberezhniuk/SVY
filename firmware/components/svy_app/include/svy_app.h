@@ -5,17 +5,19 @@
  * recorder (sealed session writer). USB (svy_api) and BLE call only these functions,
  * so both control paths behave identically.
  *
- * Locks: survey (s_survey_lock), recorder (s_rec_lock). Sightings arrive in
- * the scanner task; the 1 Hz tick runs in the main task; queries come from
- * the USB link and NimBLE tasks.
+ * Tasks and locks: sightings arrive in the scanner task, which updates the
+ * survey (s_survey_lock) and only enqueues the record. The "svy_writer" task
+ * drains the queue into the recorder and runs its 1 Hz tick; sealing and
+ * fsync happen there, under s_rec_lock. Control paths (USB link, BLE via the
+ * main task) take s_rec_lock briefly; status reads a published snapshot and
+ * never waits for a write. The main task's 1 Hz tick feeds the track ring.
  *
- * Recorder failure behaviour (docs/architecture.md):
- *   no owner key      -> NO_KEY, nothing written
- *   no GPS time       -> NO_TIME for up to 60 s, then record without it
- *   storage >= 98 %   -> close with FINAL, FULL
- *   write/crypto error-> zero key, ERROR, retry after 30 s */
+ * Recorder failure behaviour: see svy_recorder.h. A full record queue (the
+ * writer stalled > ~1 s) drops records and counts them (rec_dropped). */
 
+#include "svy_crash.h"
 #include "svy_gps_uart.h"
+#include "svy_recorder.h"
 #include "svy_scanner.h"
 #include "svy_survey.h"
 
@@ -23,15 +25,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-
-typedef enum {
-    SVY_REC_STATE_OFF = 0,
-    SVY_REC_STATE_RECORDING = 1,
-    SVY_REC_STATE_NO_KEY = 2,
-    SVY_REC_STATE_NO_TIME = 3,
-    SVY_REC_STATE_FULL = 4,
-    SVY_REC_STATE_ERROR = 5,
-} svy_rec_state_t;
 
 typedef struct {
     svy_gps_snapshot_t gps;
@@ -46,6 +39,7 @@ typedef struct {
     uint32_t rec_bytes;
     uint32_t rec_chunks;
     uint32_t rec_elapsed_s;   /* seconds since the session opened; 0 when not recording */
+    uint32_t rec_dropped;     /* records lost to a full writer queue, since boot */
     bool key_set;
     uint8_t key_id[8];
     uint32_t storage_total;
@@ -55,6 +49,7 @@ typedef struct {
     uint32_t usb_rx_errors;
     bool ble_on;
     bool ble_connected;
+    svy_crash_info_t crash;   /* stored core dump summary */
     uint32_t uptime_ms;
 } svy_status_t;
 
@@ -70,11 +65,14 @@ esp_err_t svy_app_init(void);
 
 /* Scanner sink. */
 void svy_app_on_sighting(const svy_record_t *obs);
-/* 1 Hz from the main task: track point, chunk flush, recorder state. */
+/* 1 Hz from the main task: track ring point (the writer task records the
+ * track record and runs the recorder on its own 1 Hz tick). */
 void svy_app_tick(void);
 
 esp_err_t svy_app_scan(bool run);
-esp_err_t svy_app_record(bool run);        /* true: (re)open a new session */
+/* true: close any open session; a new one opens on the writer's next tick
+ * (<= 1 s). The change shows in the status snapshot right away. */
+esp_err_t svy_app_record(bool run);
 /* false: every svy_app_record(true) is refused (ESP_ERR_INVALID_STATE) and the
  * recorder shows `error`. Set after a failed seal self-test, before any
  * control path (USB, BLE, autostart) is up. */

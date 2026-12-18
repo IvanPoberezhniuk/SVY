@@ -28,6 +28,7 @@ return `{"error":"<code>","detail":"..."}` with a 4xx/5xx status.
 | POST | `/api/config` | partial update, see fields below |
 | GET | `/api/key` | `{"set":bool,"kid":"hex","pub":"b64"}` |
 | POST | `/api/key` | `{"pub":"<b64 65-byte SEC1>"}` |
+| DELETE | `/api/coredump` | erase the stored core dump (after reading it with `idf.py -p COMx coredump-info`) |
 
 ## `GET /api/status`
 
@@ -45,10 +46,11 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
             "obs": 1890, "last_sweep_ms": 1980, "errors": 0 },
   "survey": { "aps": 312, "seq": 5521, "capacity": 8192, "full": false },
   "rec": { "state": "recording", "session": 7, "records": 2300, "bytes": 185280,
-           "chunks": 46, "elapsed_s": 754, "kid": "a1b2c3d4e5f60718" },
+           "chunks": 46, "elapsed_s": 754, "dropped": 0, "kid": "a1b2c3d4e5f60718" },
   "storage": { "total": 10354688, "used": 2097152 },
   "link": { "usb": true, "rx_frames": 812, "rx_errors": 0 },
-  "ble": { "on": true, "connected": false }
+  "ble": { "on": true, "connected": false },
+  "crash": { "stored": false, "this_boot": false }
 }
 ```
 
@@ -59,6 +61,14 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
   or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
 - `rec.elapsed_s`: seconds since the open session started (device uptime, so it
   needs no GPS time); `0` when not recording. Not in the BLE status.
+- `crash`: the core dump stored by the last panic or watchdog reset. `this_boot` is true when
+  this boot followed one. With `stored: true` it adds `task`, `pc`, `cause` (Xtensa EXCCAUSE),
+  `vaddr`, `bt` (backtrace PCs as hex strings; decode with `xtensa-esp32s3-elf-addr2line -e
+  build/svy_survey_payload.elf`) and `bt_corrupted`. The full dump: `idf.py -p COMx coredump-info`.
+  It stays until `DELETE /api/coredump` or the next crash. The dump holds task stacks in
+  plaintext (recent records), so erase it after reading.
+- `rec.dropped`: records lost since boot because the writer queue was full
+  (sealing/fsync stalled for more than ~1 s). Should stay `0`; USB only.
 - `rec.state`: `off` | `recording` | `no_key` (no owner key, so nothing is
   written) | `no_time` (waiting for the first GPS time, max 60 s, then it records anyway) | `full` | `error`.
 

@@ -29,11 +29,22 @@ changing anything here.
 | Record codec | `svy_record/svy_record.c` | yes |
 | Header/nonce/AAD/frame codec, key id | `svy_seal/svy_seal_format.c` | yes (SHA-256 passed in by the caller) |
 | ECDH/HKDF/GCM via PSA | `svy_seal/svy_seal_psa.c` | ESP |
-| Session files on LittleFS (`/svy/sessions/%06u.svy`), list/delete/fsync | `svy_seal/svy_session_store.c` | ESP |
+| Session files on LittleFS (`/svy/NNNNNN.svy`), list/delete/fsync, cached usage | `svy_seal/svy_store.c` | ESP |
+| Format guard (LittleFS magic), session file names | `svy_seal/svy_store_probe.c` | yes |
+| Recorder state machine (open/flush/close/fail/retry) | `svy_app/svy_recorder.c` (ops injected by `svy_app.c`, run by the `svy_writer` task) | yes |
 
 - Chunk = up to 51 records (4080 B), flushed when full or every 5 s, then `fsync`.
 - `session_id` comes from the NVS counter `svy/next_sess`, incremented before
-  opening, so a power cut never reuses an id.
+  opening, so a power cut never reuses an id. At boot the counter is raised
+  above the highest id on storage (`svy_config_ensure_session_floor`), so an
+  erased NVS (incompatible layout, enabling NVS encryption) cannot collide.
+- Core dump to flash (decided 2026-12-18, user, knowing the trade-off): the
+  `coredump` partition (64 KB at 0x610000, taken from the end of `ota_1`)
+  gets task stacks only (`CONFIG_ESP_COREDUMP_CAPTURE_DRAM` must stay off, so
+  the recorder's static plaintext buffer and the survey table are never
+  dumped). Stacks can still hold the last records in plaintext: a documented
+  exception to rule 1 until phase 6 encrypts the partition. Erase it after
+  reading (`DELETE /api/coredump`).
 - PSA calls: `psa_generate_key` (ECC_KEY_PAIR(SECP_R1), 256, usage DERIVE,
   alg ECDH) → `psa_export_public_key` → `psa_raw_key_agreement(PSA_ALG_ECDH)` →
   `psa_destroy_key(eph)` → `psa_key_derivation_*` with `PSA_ALG_HKDF(SHA_256)`
