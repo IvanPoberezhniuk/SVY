@@ -1,0 +1,7 @@
+/* Dims the page under a card-style modal and takes every pointer event, so
+   nothing behind it can be hovered, clicked or wheel-scrolled. From md only:
+   below md such modals are opaque full sheets. */
+.backdrop { display: none; }
+@media (min-width: 900px) {
+  .backdrop { display: block; position: absolute; inset: 0; z-index: var(--z-viewer); background: var(--color-scrim); }
+}

@@ -13,7 +13,7 @@ import { download } from '@/shared/lib/download';
 import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';
 import {
-  Button, Card, Checkbox, FileButton, Icon, InputAdornment, Row, Table, TableBody, TableCell, TableContainer,
+  Button, Card, Checkbox, FileButton, Icon, InputAdornment, ModalBackdrop, Row, Table, TableBody, TableCell, TableContainer,
   TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm,
 } from '@/shared/ui';
 
@@ -243,88 +243,95 @@ export function SessionsView({ active }: { active: boolean }) {
     </TableCell>
   );
 
+  // The viewer / locked page is a modal: rendered outside the list's scroll
+  // box (so it cannot scroll away) over a backdrop, with the list inert.
+  const modalOpen = !!viewing || routeId !== null;
+
   return (
-    <div className={s.view}>
-      <div className={s.page}>
-        <Card title={(
-          <span className={s.title}>
-            Sessions
-            <span className={s.about} role="img" aria-label={ABOUT} title={ABOUT}><Icon name="info" /></span>
-          </span>
-        )} actions={(
-          <Row className={s.actions}>
-            <span ref={fileAnchor} className={s.anchor}>
-              <FileButton iconOnly accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
-                <Icon name="upload" />
-              </FileButton>
+    <>
+      <div className={s.view} inert={modalOpen}>
+        <div className={s.page}>
+          <Card title={(
+            <span className={s.title}>
+              Sessions
+              <span className={s.about} role="img" aria-label={ABOUT} title={ABOUT}><Icon name="info" /></span>
             </span>
-            <Button iconOnly aria-label="refresh" disabled={!!busy} onClick={() => void refresh()}>
-              <Icon name="refresh" />
-            </Button>
-          </Row>
-        )}>
-          {list.kind === 'unavailable' && <Text as="p" tone="muted">{list.reason}</Text>}
-          {list.kind === 'error' && <Text as="p" tone="err">{`Cannot list sessions: ${list.message}`}</Text>}
-          {list.kind === 'ok' && (
-            <>
-              <div className={s.bar}>
-                <TextField
-                  type="search"
-                  size="small"
-                  className={s.search}
-                  placeholder="search # / date / key / status"
-                  aria-label="search sessions"
-                  value={view.query}
-                  onChange={(e) => setView((v) => ({ ...v, query: e.target.value }))}
-                  startAdornment={<InputAdornment position="start"><Icon name="search" /></InputAdornment>}
-                />
-                <Text tone="muted" className={s.count}>
-                  {rows.length === sessions.length ? `${sessions.length} sessions` : `${rows.length} / ${sessions.length}`}
-                </Text>
-              </div>
-              <TableContainer className={s.scroll}>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell align="left" className={s.check}>
-                        <Checkbox aria-label="select all shown sessions" disabled={rows.length === 0}
-                          checked={headState === 'all'} indeterminate={headState === 'some'} onChange={toggleShown} />
-                      </TableCell>
-                      {sortCell('id', '#', { left: true })}
-                      {sortCell('created', 'Created (UTC)', { left: true })}
-                      {sortCell('bytes', 'Size')}
-                      {sortCell('key', 'Key', { left: true, className: s.colKey })}
-                      {sortCell('status', 'Status', { left: true })}
-                      <TableCell><span className={s.srOnly}>actions</span></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {rows.map((si) => (
-                      <SessionRow key={si.id} info={si} localKid={localKid} checked={selected.has(si.id)} busy={!!busy}
-                        onToggle={() => toggle(si.id)} onView={(at) => viewSession(si, at)}
-                        onDownload={() => void fetchBytes(si).then((d) => download(sessionFileName(si.id), d, BIN), fail)}
-                        onDelete={() => void remove([si])} />
-                    ))}
-                    {rows.length === 0 && (
-                      <TableEmptyRow colSpan={COLS}>
-                        {sessions.length === 0 ? 'No sessions on the payload.' : 'No sessions match the search.'}
-                      </TableEmptyRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </>
-          )}
-        </Card>
+          )} actions={(
+            <Row className={s.actions}>
+              <span ref={fileAnchor} className={s.anchor}>
+                <FileButton iconOnly accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
+                  <Icon name="upload" />
+                </FileButton>
+              </span>
+              <Button iconOnly aria-label="refresh" disabled={!!busy} onClick={() => void refresh()}>
+                <Icon name="refresh" />
+              </Button>
+            </Row>
+          )}>
+            {list.kind === 'unavailable' && <Text as="p" tone="muted">{list.reason}</Text>}
+            {list.kind === 'error' && <Text as="p" tone="err">{`Cannot list sessions: ${list.message}`}</Text>}
+            {list.kind === 'ok' && (
+              <>
+                <div className={s.bar}>
+                  <TextField
+                    type="search"
+                    size="small"
+                    className={s.search}
+                    placeholder="search # / date / key / status"
+                    aria-label="search sessions"
+                    value={view.query}
+                    onChange={(e) => setView((v) => ({ ...v, query: e.target.value }))}
+                    startAdornment={<InputAdornment position="start"><Icon name="search" /></InputAdornment>}
+                  />
+                  <Text tone="muted" className={s.count}>
+                    {rows.length === sessions.length ? `${sessions.length} sessions` : `${rows.length} / ${sessions.length}`}
+                  </Text>
+                </div>
+                <TableContainer className={s.scroll}>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell align="left" className={s.check}>
+                          <Checkbox aria-label="select all shown sessions" disabled={rows.length === 0}
+                            checked={headState === 'all'} indeterminate={headState === 'some'} onChange={toggleShown} />
+                        </TableCell>
+                        {sortCell('id', '#', { left: true })}
+                        {sortCell('created', 'Created (UTC)', { left: true })}
+                        {sortCell('bytes', 'Size')}
+                        {sortCell('key', 'Key', { left: true, className: s.colKey })}
+                        {sortCell('status', 'Status', { left: true })}
+                        <TableCell><span className={s.srOnly}>actions</span></TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {rows.map((si) => (
+                        <SessionRow key={si.id} info={si} localKid={localKid} checked={selected.has(si.id)} busy={!!busy}
+                          onToggle={() => toggle(si.id)} onView={(at) => viewSession(si, at)}
+                          onDownload={() => fetchBytes(si).then((d) => download(sessionFileName(si.id), d, BIN), fail)}
+                          onDelete={() => void remove([si])} />
+                      ))}
+                      {rows.length === 0 && (
+                        <TableEmptyRow colSpan={COLS}>
+                          {sessions.length === 0 ? 'No sessions on the payload.' : 'No sessions match the search.'}
+                        </TableEmptyRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </>
+            )}
+          </Card>
+        </div>
+        {active && !modalOpen && (busy || picked.length > 0) && (
+          <SelectionBar picked={picked} busy={busy} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
+            onCancel={() => { cancel.current = true; }} onClear={() => setSelected(new Set())} />
+        )}
       </div>
-      {active && (busy || picked.length > 0) && (
-        <SelectionBar picked={picked} busy={busy} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
-          onCancel={() => { cancel.current = true; }} onClear={() => setSelected(new Set())} />
-      )}
+      {modalOpen && <ModalBackdrop />}
       {viewing && <SessionViewer title={viewing.title} session={viewing.session} active={active} onBack={back} />}
       {routeId !== null && viewing?.id !== routeId && (
         <PendingPage id={routeId} list={list} onBack={back} openWith={openDevice} />
       )}
-    </div>
+    </>
   );
 }
