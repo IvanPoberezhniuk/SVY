@@ -26,6 +26,7 @@ class MockDevice implements Device {
   private key: { set: boolean; kid: string | null; pub: string | null } = { set: false, kid: null, pub: null };
   private scanRun = true;
   private rec = 'no_key';
+  private recStart = 0;
   private seq = 0;
   private aps = new Map<string, ApRow & { seq: number }>();
   private track: [number, number, number, number][] = [];
@@ -82,7 +83,8 @@ class MockDevice implements Device {
         obs: this.seq, last_sweep_ms: 1980, errors: 0, overflow: 0 },
       survey: { aps: this.aps.size, seq: this.seq, capacity: 12288, dropped: 0, full: false },
       rec: { state: this.rec as Status['rec']['state'], session: recording ? 3 : 0, records: recording ? this.seq : 0,
-        bytes: this.seq * 80, chunks: Math.floor(this.seq / 51), kid: this.key.kid },
+        bytes: this.seq * 80, chunks: Math.floor(this.seq / 51), kid: this.key.kid,
+        elapsed_s: recording ? Math.floor((Date.now() - this.recStart) / 1000) : 0 },
       storage: { total: 10354688, used: 2097152 },
       link: { usb: true, rx_frames: 0, rx_errors: 0 },
       ble: { on: true, connected: false },
@@ -146,6 +148,7 @@ class MockDevice implements Device {
     if (p === '/api/scan') { this.scanRun = b.run === true; return jsonReply(200, { ok: true }); }
     if (p === '/api/record') {
       this.rec = b.run === true ? (this.key.set ? 'recording' : 'no_key') : 'off';
+      if (this.rec === 'recording') this.recStart = Date.now();
       return jsonReply(200, { ok: true });
     }
     if (p === '/api/mark') return this.rec === 'recording' ? jsonReply(200, { ok: true }) : jsonReply(409, { error: 'busy', detail: 'not recording' });

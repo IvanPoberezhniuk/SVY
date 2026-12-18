@@ -26,7 +26,11 @@ export interface Status {
     last_sweep_ms: number; errors: number; overflow: number;
   };
   survey: { aps: number; seq: number; capacity: number; dropped: number; full: boolean };
-  rec: { state: RecState; session: number; records: number; bytes: number; chunks: number; kid: string | null };
+  rec: {
+    state: RecState; session: number; records: number; bytes: number; chunks: number; kid: string | null;
+    /** Seconds since the open session started; 0 when not recording. USB only (not in the BLE status). */
+    elapsed_s?: number;
+  };
   storage: { total: number; used: number };
   link: { usb: boolean; rx_frames: number; rx_errors: number };
   ble: { on: boolean; connected: boolean };

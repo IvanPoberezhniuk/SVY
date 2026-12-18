@@ -45,6 +45,7 @@ typedef struct {
     uint32_t rec_records;
     uint32_t rec_bytes;
     uint32_t rec_chunks;
+    uint32_t rec_elapsed_s;   /* seconds since the session opened; 0 when not recording */
     bool key_set;
     uint8_t key_id[8];
     uint32_t storage_total;

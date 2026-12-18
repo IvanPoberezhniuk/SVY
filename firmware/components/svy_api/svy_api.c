@@ -281,10 +281,10 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
                     (unsigned long)st->survey_capacity, (unsigned long)st->survey_dropped,
                     st->survey_aps >= st->survey_capacity ? "true" : "false");
     svy_json_printf(j, "\"rec\":{\"state\":\"%s\",\"session\":%lu,\"records\":%lu,\"bytes\":%lu,"
-                       "\"chunks\":%lu,\"kid\":",
+                       "\"chunks\":%lu,\"elapsed_s\":%lu,\"kid\":",
                     rec_state_name(st->rec_state), (unsigned long)st->rec_session,
                     (unsigned long)st->rec_records, (unsigned long)st->rec_bytes,
-                    (unsigned long)st->rec_chunks);
+                    (unsigned long)st->rec_chunks, (unsigned long)st->rec_elapsed_s);
     if (st->key_set) {
         const uint8_t *k = st->key_id;
         svy_json_printf(j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"},", k[0], k[1], k[2], k[3], k[4],

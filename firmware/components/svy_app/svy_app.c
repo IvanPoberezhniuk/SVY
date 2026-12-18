@@ -44,6 +44,7 @@ static uint32_t s_session;
 static uint32_t s_rec_seq;
 static uint32_t s_rec_bytes;
 static uint32_t s_rec_chunks;
+static uint32_t s_rec_opened_ms;          /* uptime when the session opened */
 static uint32_t s_chunk_started_ms;
 static uint32_t s_plain_len;
 static uint8_t s_plain[SVY_SEAL_CHUNK_MAX];
@@ -169,6 +170,7 @@ static void open_locked(uint32_t now)
     s_rec_seq = 0u;
     s_rec_bytes = SVY_SEAL_HEADER_LEN;
     s_rec_chunks = 0u;
+    s_rec_opened_ms = svy_uptime_ms();
     s_plain_len = 0u;
     s_rec_failed = false;
     s_rec_state = SVY_REC_STATE_RECORDING;
@@ -386,6 +388,9 @@ void svy_app_status(svy_status_t *out)
     out->rec_records = s_rec_seq;
     out->rec_bytes = s_rec_bytes;
     out->rec_chunks = s_rec_chunks;
+    out->rec_elapsed_s = s_rec_state == SVY_REC_STATE_RECORDING
+                             ? (uint32_t)(now - s_rec_opened_ms) / 1000u   /* wrap-safe */
+                             : 0u;
     xSemaphoreGive(s_rec_lock);
 
     uint8_t pub[65];

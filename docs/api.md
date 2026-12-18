@@ -45,7 +45,7 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
             "obs": 1890, "last_sweep_ms": 1980, "errors": 0 },
   "survey": { "aps": 312, "seq": 5521, "capacity": 8192, "full": false },
   "rec": { "state": "recording", "session": 7, "records": 2300, "bytes": 185280,
-           "chunks": 46, "kid": "a1b2c3d4e5f60718" },
+           "chunks": 46, "elapsed_s": 754, "kid": "a1b2c3d4e5f60718" },
   "storage": { "total": 10354688, "used": 2097152 },
   "link": { "usb": true, "rx_frames": 812, "rx_errors": 0 },
   "ble": { "on": true, "connected": false }
@@ -57,6 +57,8 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 - `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: normally
   UBX binary interleaved with NMEA, expected), too long (`long`), bad or missing `*hh` (`checksum`),
   or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
+- `rec.elapsed_s`: seconds since the open session started (device uptime, so it
+  needs no GPS time); `0` when not recording. Not in the BLE status.
 - `rec.state`: `off` | `recording` | `no_key` (no owner key, so nothing is
   written) | `no_time` (waiting for the first GPS time, max 60 s, then it records anyway) | `full` | `error`.
 
