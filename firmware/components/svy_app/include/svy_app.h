@@ -33,17 +33,14 @@ typedef struct {
     uint32_t survey_seq;
     uint32_t survey_capacity;
     uint32_t survey_dropped;
-    svy_rec_state_t rec_state;
-    uint32_t rec_session;
-    uint32_t rec_records;
-    uint32_t rec_bytes;
-    uint32_t rec_chunks;
-    uint32_t rec_elapsed_s;   /* seconds since the session opened; 0 when not recording */
+    bool survey_full;         /* survey_aps >= survey_capacity */
+    svy_recorder_status_t rec;
     uint32_t rec_dropped;     /* records lost to a full writer queue, since boot */
     bool key_set;
     uint8_t key_id[8];
     uint32_t storage_total;
     uint32_t storage_used;
+    uint8_t storage_pct;      /* used / total; 0 when storage is not mounted */
     bool usb_attached;
     uint32_t usb_rx_frames;
     uint32_t usb_rx_errors;

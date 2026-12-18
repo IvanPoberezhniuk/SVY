@@ -128,6 +128,30 @@ void svy_json_bssid(svy_json_t *j, const uint8_t b[6])
     svy_json_printf(j, "\"%02x:%02x:%02x:%02x:%02x:%02x\"", b[0], b[1], b[2], b[3], b[4], b[5]);
 }
 
+void svy_json_kid(svy_json_t *j, const uint8_t k[8])
+{
+    svy_json_printf(j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"", k[0], k[1], k[2], k[3], k[4], k[5], k[6],
+                    k[7]);
+}
+
+void svy_json_latlon(svy_json_t *j, int32_t lat_e7, int32_t lon_e7)
+{
+    svy_json_raw(j, "[");
+    svy_json_fixed(j, lat_e7, 7u);
+    svy_json_raw(j, ",");
+    svy_json_fixed(j, lon_e7, 7u);
+    svy_json_raw(j, "]");
+}
+
+void svy_json_dop(svy_json_t *j, uint16_t centi)
+{
+    if (centi == 0xFFFFu) {
+        svy_json_raw(j, "null");
+    } else {
+        svy_json_fixed(j, centi, 2u);
+    }
+}
+
 void svy_json_ap(svy_json_t *j, const svy_ap_t *ap)
 {
     svy_json_raw(j, "{\"bssid\":");
@@ -141,24 +165,18 @@ void svy_json_ap(svy_json_t *j, const svy_ap_t *ap)
                     (unsigned long)ap->count, (unsigned long)ap->first_unix,
                     (unsigned long)ap->last_unix, (unsigned long)ap->seq);
     if ((ap->flags & SVY_AP_F_HAS_BEST) != 0u) {
-        svy_json_raw(j, "[");
-        svy_json_fixed(j, ap->best_lat_e7, 7u);
-        svy_json_raw(j, ",");
-        svy_json_fixed(j, ap->best_lon_e7, 7u);
-        svy_json_raw(j, "]");
+        svy_json_latlon(j, ap->best_lat_e7, ap->best_lon_e7);
     } else {
         svy_json_raw(j, "null");
     }
+    svy_json_raw(j, ",\"est\":");
     int32_t lat, lon;
     if (svy_ap_estimate(ap, &lat, &lon)) {
-        svy_json_raw(j, ",\"est\":[");
-        svy_json_fixed(j, lat, 7u);
-        svy_json_raw(j, ",");
-        svy_json_fixed(j, lon, 7u);
-        svy_json_raw(j, "]}");
+        svy_json_latlon(j, lat, lon);
     } else {
-        svy_json_raw(j, ",\"est\":null}");
+        svy_json_raw(j, "null");
     }
+    svy_json_raw(j, "}");
 }
 
 static int b64_value(char c)

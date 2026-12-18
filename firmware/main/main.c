@@ -53,7 +53,7 @@ static void led_show(const svy_status_t *st, bool on)
         r = 10;
         b = 10;
     } else if (on) {
-        switch (st->rec_state) {
+        switch (st->rec.state) {
         case SVY_REC_STATE_RECORDING:
             if (st->gps.status == SVY_GPS_FIX) g = 12; else { r = 10; g = 8; }
             break;
@@ -70,12 +70,12 @@ static void led_show(const svy_status_t *st, bool on)
 
 static void log_status(const svy_status_t *st)
 {
-    static const char *const gps_names[] = {"not_present", "no_fix", "fix", "stale"};
-    ESP_LOGI(TAG, "gps %s sats %u | scan %s ch %u sweeps %lu obs %lu | aps %lu | rec %d sess %lu recs %lu",
-             gps_names[st->gps.status], (unsigned)st->gps.sats, st->scan.running ? "on" : "off",
+    ESP_LOGI(TAG, "gps %s sats %u | scan %s ch %u sweeps %lu obs %lu | aps %lu | rec %s sess %lu recs %lu",
+             svy_gps_status_name(st->gps.status), (unsigned)st->gps.sats, st->scan.running ? "on" : "off",
              (unsigned)st->scan.channel, (unsigned long)st->scan.sweeps,
-             (unsigned long)st->scan.sightings, (unsigned long)st->survey_aps, (int)st->rec_state,
-             (unsigned long)st->rec_session, (unsigned long)st->rec_records);
+             (unsigned long)st->scan.sightings, (unsigned long)st->survey_aps,
+             svy_rec_state_name(st->rec.state), (unsigned long)st->rec.session,
+             (unsigned long)st->rec.records);
 }
 
 void app_main(void)

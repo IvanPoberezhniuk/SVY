@@ -2,8 +2,8 @@
 
 uint8_t svy_scan_next_channel(uint8_t current, uint16_t mask)
 {
-    for (uint8_t i = 1u; i <= 13u; ++i) {
-        const uint8_t ch = (uint8_t)(((current + i - 1u) % 13u) + 1u);
+    for (uint8_t i = 1u; i <= SVY_CHANNEL_MAX; ++i) {
+        const uint8_t ch = (uint8_t)(((current + i - 1u) % SVY_CHANNEL_MAX) + 1u);
         if ((mask & (1u << ch)) != 0u) {
             return ch;
         }
@@ -13,7 +13,7 @@ uint8_t svy_scan_next_channel(uint8_t current, uint16_t mask)
 
 uint8_t svy_scan_first_channel(uint16_t mask)
 {
-    return svy_scan_next_channel(13u, mask);
+    return svy_scan_next_channel((uint8_t)SVY_CHANNEL_MAX, mask);
 }
 
 void svy_scan_apply_fix(svy_record_t *rec, const svy_position_t *pos, bool pos_ok, bool time_ok,
@@ -40,7 +40,7 @@ void svy_scan_apply_fix(svy_record_t *rec, const svy_position_t *pos, bool pos_o
         rec->lat_e7 = 0;
         rec->lon_e7 = 0;
         rec->alt_dm = 0;
-        rec->hdop_centi = 0xFFFFu;
+        rec->hdop_centi = SVY_DOP_NONE;
         rec->speed_dkmh = 0u;
         rec->course_cdeg = 0u;
         rec->sats = 0u;

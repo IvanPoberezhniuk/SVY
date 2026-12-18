@@ -93,6 +93,8 @@ void svy_gps_init(svy_gps_t *gps);
 void svy_gps_feed(svy_gps_t *gps, const uint8_t *data, size_t length, uint32_t now_ms);
 
 svy_gps_status_t svy_gps_status(const svy_gps_t *gps, uint32_t now_ms);
+/* "not_present" | "no_fix" | "fix" | "stale" (docs/api.md); unknown -> "not_present". */
+const char *svy_gps_status_name(svy_gps_status_t s);
 
 /* Position at uptime t_ms: interpolated between the two surrounding fixes,
  * or the newest fix if t_ms is at most SVY_GPS_MAX_HOLD_MS after it and the
@@ -105,6 +107,8 @@ bool svy_gps_unix_at(const svy_gps_t *gps, uint32_t t_ms, uint32_t *unix_s, uint
 
 /* Days since 1970-01-01 for a proleptic Gregorian date (H. Hinnant). */
 int32_t svy_days_from_civil(int32_t y, uint32_t m, uint32_t d);
+/* Inverse of svy_days_from_civil: date of day `days` since 1970-01-01. */
+void svy_civil_from_days(int32_t days, int32_t *y, uint32_t *m, uint32_t *d);
 
 /* NMEA ddmmyy + hhmmss -> unix seconds. Two-digit years are 2000..2099. */
 uint32_t svy_nmea_to_unix(uint32_t ddmmyy, uint32_t hhmmss);

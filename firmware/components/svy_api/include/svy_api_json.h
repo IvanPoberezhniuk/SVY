@@ -29,6 +29,12 @@ void svy_json_cstr(svy_json_t *j, const char *s);
 /* Fixed-point integer as a decimal number, e.g. (504501233, 7) -> 50.4501233. */
 void svy_json_fixed(svy_json_t *j, int32_t value, unsigned decimals);
 void svy_json_bssid(svy_json_t *j, const uint8_t bssid[6]);
+/* Owner key id as a 16-hex-digit string, e.g. "0123456789abcdef". */
+void svy_json_kid(svy_json_t *j, const uint8_t kid[8]);
+/* [lat,lon] from degrees x 1e7. */
+void svy_json_latlon(svy_json_t *j, int32_t lat_e7, int32_t lon_e7);
+/* DOP x 100 as a number with 2 decimals, or null for 0xFFFF (unknown). */
+void svy_json_dop(svy_json_t *j, uint16_t centi);
 /* One AP object as in GET /api/live/aps. */
 void svy_json_ap(svy_json_t *j, const svy_ap_t *ap);
 

@@ -19,7 +19,7 @@ void svy_config_defaults(svy_config_t *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
     cfg->scan_active = false;
-    cfg->dwell_ms = 120u;
+    cfg->dwell_ms = SVY_CFG_DWELL_DEFAULT_MS;
     cfg->channel_mask = SVY_CFG_CHANNEL_MASK_ALL;
     cfg->autostart = true;
     cfg->ble_passkey = (uint32_t)CONFIG_SVY_BLE_DEFAULT_PASSKEY;
@@ -27,10 +27,10 @@ void svy_config_defaults(svy_config_t *cfg)
 
 bool svy_config_validate(const svy_config_t *cfg)
 {
-    return cfg->dwell_ms >= 50u && cfg->dwell_ms <= 1500u &&
+    return cfg->dwell_ms >= SVY_CFG_DWELL_MIN_MS && cfg->dwell_ms <= SVY_CFG_DWELL_MAX_MS &&
            (cfg->channel_mask & SVY_CFG_CHANNEL_MASK_ALL) != 0u &&
            (cfg->channel_mask & (uint16_t)~SVY_CFG_CHANNEL_MASK_ALL) == 0u &&
-           cfg->ble_passkey <= 999999u;
+           cfg->ble_passkey <= SVY_CFG_PASSKEY_MAX;
 }
 
 static void load(nvs_handle_t h, svy_config_t *cfg)

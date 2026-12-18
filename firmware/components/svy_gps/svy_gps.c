@@ -21,6 +21,19 @@ int32_t svy_days_from_civil(int32_t y, uint32_t m, uint32_t d)
     return era * 146097 + (int32_t)doe - 719468;
 }
 
+void svy_civil_from_days(int32_t days, int32_t *y, uint32_t *m, uint32_t *d)
+{
+    const int32_t z = days + 719468;
+    const int32_t era = (z >= 0 ? z : z - 146096) / 146097;
+    const uint32_t doe = (uint32_t)(z - era * 146097);
+    const uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    const uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+    const uint32_t mp = (5u * doy + 2u) / 153u;
+    *d = doy - (153u * mp + 2u) / 5u + 1u;
+    *m = mp < 10u ? mp + 3u : mp - 9u;
+    *y = (int32_t)yoe + era * 400 + (*m <= 2u ? 1 : 0);
+}
+
 uint32_t svy_nmea_to_unix(uint32_t ddmmyy, uint32_t hhmmss)
 {
     const uint32_t day = ddmmyy / 10000u;
@@ -106,6 +119,16 @@ svy_gps_status_t svy_gps_status(const svy_gps_t *gps, uint32_t now_ms)
         return SVY_GPS_STALE;
     }
     return gps->parser.fix.has_fix ? SVY_GPS_FIX : SVY_GPS_NO_FIX;
+}
+
+const char *svy_gps_status_name(svy_gps_status_t s)
+{
+    switch (s) {
+    case SVY_GPS_NO_FIX: return "no_fix";
+    case SVY_GPS_FIX: return "fix";
+    case SVY_GPS_STALE: return "stale";
+    default: return "not_present";
+    }
 }
 
 static void copy_fix(const svy_fix_t *f, svy_position_t *out)

@@ -33,13 +33,16 @@
 /* NMEA caps a sentence at 82 characters; leave headroom for vendor ones. */
 #define SVY_NMEA_LINE_MAX 100u
 
+/* Any DOP (HDOP/PDOP/VDOP, x100) that is unknown or out of range. */
+#define SVY_DOP_NONE 0xFFFFu
+
 typedef struct {
     int32_t latitude_e7;       /* deg * 1e7, + = north */
     int32_t longitude_e7;      /* deg * 1e7, + = east */
     int32_t altitude_dm;       /* metres above MSL * 10 (GGA) */
     uint16_t speed_dkmh;       /* km/h * 10 (RMC) */
     uint16_t course_cdeg;      /* deg * 100, 0..35999 (RMC, empty = unchanged) */
-    uint16_t hdop_centi;       /* HDOP * 100 (GGA), 0xFFFF = unknown */
+    uint16_t hdop_centi;       /* HDOP * 100 (GGA), SVY_DOP_NONE = unknown */
     uint8_t satellites;        /* in use (GGA) */
     uint8_t fix_quality;       /* GGA field 6: 0 = none, 1 = GPS, 2 = DGPS, ... */
     bool has_fix;              /* last GGA/RMC said the fix is valid */
@@ -90,7 +93,7 @@ typedef struct {
     svy_nmea_used_t used[SVY_NMEA_USED_MAX];
     uint8_t used_count;
     uint8_t fix_mode;          /* GSA: 1 = no fix, 2 = 2D, 3 = 3D, 0 = unknown */
-    uint16_t pdop_centi;       /* GSA, 0xFFFF = unknown */
+    uint16_t pdop_centi;       /* GSA, SVY_DOP_NONE = unknown */
     uint16_t vdop_centi;
     uint32_t dropped;          /* satellites that did not fit, saturating */
 } svy_nmea_sky_t;

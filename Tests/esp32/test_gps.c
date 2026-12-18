@@ -44,6 +44,32 @@ static void test_civil_and_unix(void)
     /* Two-digit years are 2000..2099: "94" is 2094, not 1994. */
     assert(svy_nmea_to_unix(230394u, 123519u) ==
            (uint32_t)svy_days_from_civil(2094, 3, 23) * 86400u + 12u * 3600u + 35u * 60u + 19u);
+
+    /* civil_from_days is the exact inverse, every day 1900..2200 (both
+     * sides of the epoch, leap days, century rules). */
+    for (int32_t days = svy_days_from_civil(1900, 1, 1); days <= svy_days_from_civil(2200, 12, 31);
+         ++days) {
+        int32_t y;
+        uint32_t m, d;
+        svy_civil_from_days(days, &y, &m, &d);
+        assert(m >= 1u && m <= 12u && d >= 1u && d <= 31u);
+        assert(svy_days_from_civil(y, m, d) == days);
+    }
+    int32_t y;
+    uint32_t m, d;
+    svy_civil_from_days(1797408000 / 86400, &y, &m, &d);
+    assert(y == 2026 && m == 12u && d == 16u);
+    svy_civil_from_days(svy_days_from_civil(2000, 2, 29), &y, &m, &d);
+    assert(y == 2000 && m == 2u && d == 29u);
+}
+
+static void test_status_names(void)
+{
+    assert(strcmp(svy_gps_status_name(SVY_GPS_NOT_PRESENT), "not_present") == 0);
+    assert(strcmp(svy_gps_status_name(SVY_GPS_NO_FIX), "no_fix") == 0);
+    assert(strcmp(svy_gps_status_name(SVY_GPS_FIX), "fix") == 0);
+    assert(strcmp(svy_gps_status_name(SVY_GPS_STALE), "stale") == 0);
+    assert(strcmp(svy_gps_status_name((svy_gps_status_t)99), "not_present") == 0);
 }
 
 static void test_status_and_staleness(void)
@@ -140,6 +166,7 @@ static void test_unix_time(void)
 int main(void)
 {
     test_civil_and_unix();
+    test_status_names();
     test_status_and_staleness();
     test_interpolation();
     test_ring_wrap_and_uptime_wrap();

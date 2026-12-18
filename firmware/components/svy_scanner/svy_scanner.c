@@ -1,6 +1,7 @@
 #include "svy_scanner.h"
 
 #include "svy_board.h"
+#include "svy_config.h"
 #include "svy_scan_util.h"
 #include "svy_gps_uart.h"
 #include "svy_radio.h"
@@ -32,8 +33,8 @@ static EventGroupHandle_t s_events;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static TaskHandle_t s_task;
 static svy_scanner_stats_t s_stats;
-static uint16_t s_dwell_ms = 120u;
-static uint16_t s_mask = 0x3FFEu;
+static uint16_t s_dwell_ms = SVY_CFG_DWELL_DEFAULT_MS;
+static uint16_t s_mask = SVY_CFG_CHANNEL_MASK_ALL;
 static wifi_ap_record_t s_aps[SVY_SCANNER_MAX_APS];   /* scanner task only */
 /* Results of the previous channel, waiting for a GPS fix newer than their
  * mid-dwell time (scanner task only). */
@@ -120,7 +121,7 @@ static void to_record(const wifi_ap_record_t *ap, uint32_t t_ms, bool active, sv
         rec->flags |= SVY_REC_F_ACTIVE_SCAN;
     }
     rec->uptime_ms = t_ms;
-    rec->hdop_centi = 0xFFFFu;
+    rec->hdop_centi = SVY_DOP_NONE;
 }
 
 /* Stamps the pending batch and hands it to the sink. Called one channel

@@ -2,6 +2,7 @@
 
 #include "svy_board.h"
 #include "svy_config.h"
+#include "svy_scan_util.h"
 #include "svy_seal.h"
 #include "svy_store.h"
 
@@ -214,21 +215,24 @@ static void fill_position_record(svy_record_t *rec, uint8_t type, uint32_t now)
     memset(rec, 0, sizeof(*rec));
     rec->type = type;
     rec->uptime_ms = now;
-    rec->hdop_centi = 0xFFFFu;
     svy_position_t pos;
-    if (svy_gps_get_position_at(now, &pos)) {
-        rec->flags |= (uint8_t)(pos.flags & (SVY_REC_F_POS_VALID | SVY_REC_F_POS_INTERP));
-        rec->lat_e7 = pos.lat_e7;
-        rec->lon_e7 = pos.lon_e7;
-        rec->alt_dm = pos.alt_dm;
-        rec->hdop_centi = pos.hdop_centi;
-        rec->speed_dkmh = pos.speed_dkmh;
-        rec->course_cdeg = pos.course_cdeg;
-        rec->sats = pos.sats;
-    }
-    if (svy_gps_get_unix_at(now, &rec->unix_s, &rec->ms)) {
-        rec->flags |= SVY_REC_F_TIME_VALID;
-    }
+    uint32_t unix_s = 0u;
+    uint16_t unix_ms = 0u;
+    const bool pos_ok = svy_gps_get_position_at(now, &pos);
+    const bool time_ok = svy_gps_get_unix_at(now, &unix_s, &unix_ms);
+    svy_scan_apply_fix(rec, &pos, pos_ok, time_ok, unix_s, unix_ms);
+}
+
+static void rec_lock(void)
+{
+    xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+}
+
+/* Publishes the recorder snapshot for status readers, then releases. */
+static void rec_unlock_publish(void)
+{
+    publish_locked();
+    xSemaphoreGive(s_rec_lock);
 }
 
 /* Drains queued records into the recorder and runs its 1 Hz tick (session
@@ -243,13 +247,12 @@ static void writer_task(void *arg)
         const int32_t wait = (int32_t)(next_tick - svy_uptime_ms());
         svy_record_t rec;
         if (xQueueReceive(s_queue, &rec, wait > 0 ? pdMS_TO_TICKS((uint32_t)wait) : 0) == pdTRUE) {
-            xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+            rec_lock();
             uint32_t n = 0u;
             do {
                 (void)svy_recorder_append(&s_rec, &rec, svy_uptime_ms());
             } while (++n < DRAIN_MAX && xQueueReceive(s_queue, &rec, 0) == pdTRUE);
-            publish_locked();
-            xSemaphoreGive(s_rec_lock);
+            rec_unlock_publish();
         }
 
         const uint32_t now = svy_uptime_ms();
@@ -262,10 +265,9 @@ static void writer_task(void *arg)
         }
         svy_record_t track;
         fill_position_record(&track, SVY_REC_TRACK, now);
-        xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+        rec_lock();
         svy_recorder_tick(&s_rec, now, &track);
-        publish_locked();
-        xSemaphoreGive(s_rec_lock);
+        rec_unlock_publish();
     }
 }
 
@@ -362,19 +364,17 @@ esp_err_t svy_app_scan(bool run)
 
 esp_err_t svy_app_record(bool run)
 {
-    xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+    rec_lock();
     const bool ok = svy_recorder_set_want(&s_rec, run, svy_uptime_ms());
-    publish_locked();
-    xSemaphoreGive(s_rec_lock);
+    rec_unlock_publish();
     return ok ? ESP_OK : ESP_ERR_INVALID_STATE;
 }
 
 void svy_app_set_recording_allowed(bool allowed)
 {
-    xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+    rec_lock();
     svy_recorder_set_allowed(&s_rec, allowed);
-    publish_locked();
-    xSemaphoreGive(s_rec_lock);
+    rec_unlock_publish();
 }
 
 esp_err_t svy_app_mark(void)
@@ -409,10 +409,9 @@ esp_err_t svy_app_set_owner_key(const uint8_t pub[65])
     load_key_cache();
     /* Close the session sealed to the old key; the next tick opens one
      * sealed to the new key. */
-    xSemaphoreTake(s_rec_lock, portMAX_DELAY);
+    rec_lock();
     svy_recorder_key_changed(&s_rec, svy_uptime_ms());
-    publish_locked();
-    xSemaphoreGive(s_rec_lock);
+    rec_unlock_publish();
     return ESP_OK;
 }
 
@@ -443,24 +442,20 @@ void svy_app_status(svy_status_t *out)
     out->survey_capacity = s_survey.max_entries;
     out->survey_dropped = s_survey.dropped;
     xSemaphoreGive(s_survey_lock);
+    out->survey_full = out->survey_aps >= out->survey_capacity;
 
     taskENTER_CRITICAL(&s_snap_lock);
-    const svy_recorder_status_t rec = s_snap;
+    out->rec = s_snap;
     out->rec_dropped = s_rec_dropped;
     out->key_set = s_key_set;
     memcpy(out->key_id, s_key_id, sizeof(out->key_id));
     taskEXIT_CRITICAL(&s_snap_lock);
-    out->rec_state = rec.state;
-    out->rec_session = rec.session;
-    out->rec_records = rec.records;
-    out->rec_bytes = rec.bytes;
-    out->rec_chunks = rec.chunks;
-    out->rec_elapsed_s = rec.elapsed_s;
 
     size_t total = 0u, used = 0u;
     svy_store_usage(&total, &used);
     out->storage_total = (uint32_t)total;
     out->storage_used = (uint32_t)used;
+    out->storage_pct = total == 0u ? 0u : (uint8_t)((uint64_t)used * 100u / total);
     out->usb_attached = s_usb_attached;
     out->usb_rx_frames = s_usb_rx_frames;
     out->usb_rx_errors = s_usb_rx_errors;

@@ -109,8 +109,8 @@ static svy_nmea_event_t apply_gga(svy_nmea_fix_t *fix, const char *sentence)
     apply_time(&time, fix);
     fix->satellites = sats >= 0 && sats <= 255 ? (uint8_t)sats : 0u;
     int64_t hdop_c;
-    fix->hdop_centi = scaled(hdop, 2u, &hdop_c) && hdop_c >= 0 && hdop_c < 0xFFFF
-                          ? (uint16_t)hdop_c : 0xFFFFu;
+    fix->hdop_centi = scaled(hdop, 2u, &hdop_c) && hdop_c >= 0 && hdop_c < SVY_DOP_NONE
+                          ? (uint16_t)hdop_c : SVY_DOP_NONE;
     fix->fix_quality = (uint8_t)quality;
 
     int32_t lat_e7, lon_e7;
@@ -247,13 +247,13 @@ static int32_t field_int(const char *s, size_t len)
     return neg ? -v : v;
 }
 
-/* "1.23" -> 123 (hundredths), empty or garbage -> 0xFFFF. */
+/* "1.23" -> 123 (hundredths), empty or garbage -> SVY_DOP_NONE. */
 static uint16_t field_centi(const char *s, size_t len)
 {
     uint32_t v = 0u;
     int frac = -1;
     if (len == 0u) {
-        return 0xFFFFu;
+        return SVY_DOP_NONE;
     }
     for (size_t i = 0u; i < len; ++i) {
         if (s[i] == '.' && frac < 0) {
@@ -262,13 +262,13 @@ static uint16_t field_centi(const char *s, size_t len)
             if (frac >= 2) continue;
             v = v * 10u + (uint32_t)(s[i] - '0');
             if (frac >= 0) frac++;
-            if (v > 655340u) return 0xFFFFu;
+            if (v > 655340u) return SVY_DOP_NONE;
         } else {
-            return 0xFFFFu;
+            return SVY_DOP_NONE;
         }
     }
     for (int f = frac < 0 ? 0 : frac; f < 2; ++f) v *= 10u;
-    return v < 0xFFFFu ? (uint16_t)v : 0xFFFFu;
+    return v < SVY_DOP_NONE ? (uint16_t)v : SVY_DOP_NONE;
 }
 
 static svy_nmea_event_t apply_gsv(svy_nmea_sky_t *sky, const char *body, const char *end)
@@ -456,9 +456,9 @@ void svy_nmea_init(svy_nmea_parser_t *parser)
     }
     memset(parser, 0, sizeof(*parser));
     parser->line[0] = '$';
-    parser->fix.hdop_centi = 0xFFFFu;
-    parser->sky.pdop_centi = 0xFFFFu;
-    parser->sky.vdop_centi = 0xFFFFu;
+    parser->fix.hdop_centi = SVY_DOP_NONE;
+    parser->sky.pdop_centi = SVY_DOP_NONE;
+    parser->sky.vdop_centi = SVY_DOP_NONE;
 }
 
 svy_nmea_event_t svy_nmea_push_byte(svy_nmea_parser_t *parser, uint8_t byte)

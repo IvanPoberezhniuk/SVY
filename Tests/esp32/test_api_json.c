@@ -90,6 +90,23 @@ static void test_ap_object(void)
     assert(strstr(buf, "\"best\":[50.4501300,30.5234700]") != NULL);
 }
 
+static void test_kid_latlon_dop(void)
+{
+    char buf[128];
+    svy_json_t j;
+    svy_json_init(&j, buf, sizeof(buf));
+    const uint8_t kid[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef};
+    svy_json_kid(&j, kid);
+    svy_json_raw(&j, ",");
+    svy_json_latlon(&j, 504501233, -305234700);
+    svy_json_raw(&j, ",");
+    svy_json_dop(&j, 123u);
+    svy_json_raw(&j, ",");
+    svy_json_dop(&j, 0xFFFFu);
+    assert(!j.overflow);
+    assert(strcmp(buf, "\"0123456789abcdef\",[50.4501233,-30.5234700],1.23,null") == 0);
+}
+
 static void test_base64(void)
 {
     const uint8_t data[] = {'f', 'o', 'o', 'b', 'a', 'r'};
@@ -119,6 +136,7 @@ int main(void)
     test_fixed();
     test_overflow_keeps_nul();
     test_ap_object();
+    test_kid_latlon_dop();
     test_base64();
     puts("test_api_json: OK");
     return 0;

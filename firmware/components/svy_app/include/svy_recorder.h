@@ -43,6 +43,10 @@ typedef enum {
     SVY_REC_STATE_ERROR = 5,
 } svy_rec_state_t;
 
+/* "off" | "recording" | "no_key" | "no_time" | "full" | "error" (docs/api.md);
+ * unknown -> "off". */
+const char *svy_rec_state_name(svy_rec_state_t s);
+
 typedef enum {
     SVY_REC_EV_OPENED = 0,         /* value = created_unix */
     SVY_REC_EV_CLOSED = 1,         /* value = records */

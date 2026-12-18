@@ -9,6 +9,7 @@
 
 #define SVY_RECORD_SIZE 80u
 #define SVY_SSID_MAX 32u
+#define SVY_CHANNEL_MAX 13u            /* 2.4 GHz channels 1..13 (world-safe regdomain) */
 
 typedef enum {
     SVY_REC_OBS = 1,

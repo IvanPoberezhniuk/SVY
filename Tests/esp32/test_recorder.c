@@ -341,8 +341,20 @@ static void test_wrap(void)
     assert(st.elapsed_s == 10u);
 }
 
+static void test_state_names(void)
+{
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_OFF), "off") == 0);
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_RECORDING), "recording") == 0);
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_NO_KEY), "no_key") == 0);
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_NO_TIME), "no_time") == 0);
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_FULL), "full") == 0);
+    assert(strcmp(svy_rec_state_name(SVY_REC_STATE_ERROR), "error") == 0);
+    assert(strcmp(svy_rec_state_name((svy_rec_state_t)99), "off") == 0);
+}
+
 int main(void)
 {
+    test_state_names();
     test_open_append_close();
     test_track_record_first();
     test_no_key_then_key();

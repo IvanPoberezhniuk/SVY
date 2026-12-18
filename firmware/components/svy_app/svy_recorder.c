@@ -4,6 +4,18 @@
 
 #include <string.h>
 
+const char *svy_rec_state_name(svy_rec_state_t s)
+{
+    switch (s) {
+    case SVY_REC_STATE_RECORDING: return "recording";
+    case SVY_REC_STATE_NO_KEY: return "no_key";
+    case SVY_REC_STATE_NO_TIME: return "no_time";
+    case SVY_REC_STATE_FULL: return "full";
+    case SVY_REC_STATE_ERROR: return "error";
+    default: return "off";
+    }
+}
+
 static void emit(const svy_recorder_t *r, svy_rec_event_t ev, uint32_t value)
 {
     if (r->ops->event != NULL) {

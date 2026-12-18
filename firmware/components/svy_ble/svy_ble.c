@@ -41,7 +41,7 @@ static volatile bool s_subscribed;  /* written by the NimBLE host task */
 static volatile bool s_feed_on;
 static volatile bool s_feed_reset;    /* (re)subscribed: send the whole table */
 static uint32_t s_feed_since;         /* survey seq of the last AP sent */
-static volatile uint16_t s_mtu = 23u;
+static volatile uint16_t s_mtu = BLE_ATT_MTU_DFLT;
 static uint8_t s_own_addr_type;
 static uint8_t s_status[SVY_BLE_STATUS_LEN];
 static QueueHandle_t s_ops;
@@ -51,6 +51,15 @@ static volatile bool s_stopping;      /* suppress re-advertising during stop */
 static volatile uint32_t s_idle_since; /* uptime when the last connection ended */
 
 static void advertise(void);
+
+/* No connection: nothing subscribed, default MTU. */
+static void reset_conn_state(void)
+{
+    s_conn = BLE_HS_CONN_HANDLE_NONE;
+    s_subscribed = false;
+    s_feed_on = false;
+    s_mtu = BLE_ATT_MTU_DFLT;
+}
 
 static int status_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
@@ -148,10 +157,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         }
         return 0;
     case BLE_GAP_EVENT_DISCONNECT:
-        s_conn = BLE_HS_CONN_HANDLE_NONE;
-        s_subscribed = false;
-        s_feed_on = false;
-        s_mtu = 23u;
+        reset_conn_state();
         s_idle_since = svy_uptime_ms();
         if (!s_stopping) {
             svy_app_set_ble_state(true, false);
@@ -319,10 +325,7 @@ esp_err_t svy_ble_set_enabled(bool on)
     if (nimble_port_stop() == 0) {
         (void)nimble_port_deinit();
     }
-    s_conn = BLE_HS_CONN_HANDLE_NONE;
-    s_subscribed = false;
-    s_feed_on = false;
-    s_mtu = 23u;
+    reset_conn_state();
     (void)xQueueReset(s_ops);
     svy_app_set_ble_state(false, false);
     ESP_LOGI(TAG, "Bluetooth off");
@@ -340,19 +343,18 @@ void svy_ble_notify_status(const svy_status_t *st)
         .lat_e7 = st->gps.lat_e7,
         .lon_e7 = st->gps.lon_e7,
         .ap_count = st->survey_aps,
-        .session_id = st->rec_session,
+        .session_id = st->rec.session,
         .hdop_centi = st->gps.hdop_centi,
         .gps_status = (uint8_t)st->gps.status,
         .sats = st->gps.sats,
-        .storage_pct = st->storage_total == 0u ? 0u
-                       : (uint8_t)((uint64_t)st->storage_used * 100u / st->storage_total),
-        .rec_state = (uint8_t)st->rec_state,
+        .storage_pct = st->storage_pct,
+        .rec_state = (uint8_t)st->rec.state,
     };
     in.flags = (uint8_t)((st->scan.running ? SVY_BLE_F_SCANNING : 0u) |
-                         (st->rec_state == SVY_REC_STATE_RECORDING ? SVY_BLE_F_RECORDING : 0u) |
+                         (st->rec.state == SVY_REC_STATE_RECORDING ? SVY_BLE_F_RECORDING : 0u) |
                          (st->usb_attached ? SVY_BLE_F_USB_HOST : 0u) |
                          (st->key_set ? SVY_BLE_F_KEY_SET : 0u) |
-                         (st->survey_aps >= st->survey_capacity ? SVY_BLE_F_SURVEY_FULL : 0u) |
+                         (st->survey_full ? SVY_BLE_F_SURVEY_FULL : 0u) |
                          (in.storage_pct >= 90u ? SVY_BLE_F_STORAGE_HIGH : 0u));
     svy_ble_status_encode(&in, s_status);
 

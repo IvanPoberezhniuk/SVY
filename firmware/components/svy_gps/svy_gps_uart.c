@@ -134,7 +134,7 @@ void svy_gps_get_snapshot(uint32_t now_ms, svy_gps_snapshot_t *out)
 void svy_gps_get_sky(uint32_t now_ms, svy_gps_sky_t *out)
 {
     memset(out, 0, sizeof(*out));
-    out->pdop_centi = out->hdop_centi = out->vdop_centi = 0xFFFFu;
+    out->pdop_centi = out->hdop_centi = out->vdop_centi = SVY_DOP_NONE;
     if (s_lock == NULL) {
         return;
     }

@@ -197,28 +197,6 @@ static cJSON *read_json(const request_t *r, svy_api_out_t *out)
 
 /* ---- status ------------------------------------------------------------- */
 
-static const char *gps_status_name(svy_gps_status_t s)
-{
-    switch (s) {
-    case SVY_GPS_NO_FIX: return "no_fix";
-    case SVY_GPS_FIX: return "fix";
-    case SVY_GPS_STALE: return "stale";
-    default: return "not_present";
-    }
-}
-
-static const char *rec_state_name(svy_rec_state_t s)
-{
-    switch (s) {
-    case SVY_REC_STATE_RECORDING: return "recording";
-    case SVY_REC_STATE_NO_KEY: return "no_key";
-    case SVY_REC_STATE_NO_TIME: return "no_time";
-    case SVY_REC_STATE_FULL: return "full";
-    case SVY_REC_STATE_ERROR: return "error";
-    default: return "off";
-    }
-}
-
 void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
 {
     svy_json_printf(j, "{\"fw\":\"%s\",\"uptime_ms\":%lu,\"heap_free\":%u,\"psram_free\":%u,",
@@ -226,30 +204,23 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     const svy_gps_snapshot_t *g = &st->gps;
-    svy_json_printf(j, "\"gps\":{\"status\":\"%s\",\"has_position\":%s,\"lat\":", gps_status_name(g->status),
-                    g->has_position ? "true" : "false");
+    svy_json_printf(j, "\"gps\":{\"status\":\"%s\",\"has_position\":%s,\"lat\":",
+                    svy_gps_status_name(g->status), g->has_position ? "true" : "false");
     svy_json_fixed(j, g->lat_e7, 7u);
     svy_json_raw(j, ",\"lon\":");
     svy_json_fixed(j, g->lon_e7, 7u);
     svy_json_raw(j, ",\"alt_m\":");
     svy_json_fixed(j, g->alt_dm, 1u);
     svy_json_printf(j, ",\"sats\":%u,\"hdop\":", (unsigned)g->sats);
-    if (g->hdop_centi == 0xFFFFu) svy_json_raw(j, "null"); else svy_json_fixed(j, g->hdop_centi, 2u);
+    svy_json_dop(j, g->hdop_centi);
     svy_json_raw(j, ",\"speed_kmh\":");
     svy_json_fixed(j, g->speed_dkmh, 1u);
     svy_json_raw(j, ",\"course_deg\":");
     svy_json_fixed(j, g->course_cdeg, 2u);
     if (g->time_valid) {
-        /* Civil date from unix days (inverse of svy_days_from_civil). */
-        const int32_t z = (int32_t)(g->unix_s / 86400u) + 719468;
-        const int32_t era = z / 146097;
-        const uint32_t doe = (uint32_t)(z - era * 146097);
-        const uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
-        const uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
-        const uint32_t mp = (5u * doy + 2u) / 153u;
-        const uint32_t d = doy - (153u * mp + 2u) / 5u + 1u;
-        const uint32_t m = mp < 10u ? mp + 3u : mp - 9u;
-        const int32_t y = (int32_t)yoe + era * 400 + (m <= 2u ? 1 : 0);
+        int32_t y;
+        uint32_t m, d;
+        svy_civil_from_days((int32_t)(g->unix_s / 86400u), &y, &m, &d);
         const uint32_t sod = g->unix_s % 86400u;
         svy_json_printf(j, ",\"utc\":\"%04ld-%02lu-%02luT%02lu:%02lu:%02luZ\",\"time_valid\":true",
                         (long)y, (unsigned long)m, (unsigned long)d, (unsigned long)(sod / 3600u),
@@ -258,16 +229,13 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
         svy_json_raw(j, ",\"utc\":null,\"time_valid\":false");
     }
     svy_json_printf(j, ",\"sentences\":%lu,\"errors\":%lu,\"overflows\":%lu,"
-                       "\"err\":{\"binary\":%lu,\"long\":%lu,\"checksum\":%lu,\"format\":%lu},\"last_bad\":\"",
+                       "\"err\":{\"binary\":%lu,\"long\":%lu,\"checksum\":%lu,\"format\":%lu},\"last_bad\":",
                     (unsigned long)g->sentences, (unsigned long)g->errors,
                     (unsigned long)g->uart_overflows, (unsigned long)g->err_binary,
                     (unsigned long)g->err_long, (unsigned long)g->err_checksum,
                     (unsigned long)g->err_format);
-    /* last_bad is printable ASCII from the parser; drop JSON specials anyway. */
-    for (const char *c = g->last_bad; c < g->last_bad + sizeof(g->last_bad) && *c != '\0'; ++c) {
-        if (*c != '"' && *c != '\\') svy_json_printf(j, "%c", *c);
-    }
-    svy_json_raw(j, "\"},");
+    svy_json_bytes_str(j, (const uint8_t *)g->last_bad, strnlen(g->last_bad, sizeof(g->last_bad)));
+    svy_json_raw(j, "},");
 
     const svy_scanner_stats_t *s = &st->scan;
     svy_json_printf(j, "\"scan\":{\"run\":%s,\"mode\":\"%s\",\"channel\":%u,\"sweeps\":%lu,\"obs\":%lu,"
@@ -279,20 +247,20 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
     svy_json_printf(j, "\"survey\":{\"aps\":%lu,\"seq\":%lu,\"capacity\":%lu,\"dropped\":%lu,\"full\":%s},",
                     (unsigned long)st->survey_aps, (unsigned long)st->survey_seq,
                     (unsigned long)st->survey_capacity, (unsigned long)st->survey_dropped,
-                    st->survey_aps >= st->survey_capacity ? "true" : "false");
+                    st->survey_full ? "true" : "false");
+    const svy_recorder_status_t *r = &st->rec;
     svy_json_printf(j, "\"rec\":{\"state\":\"%s\",\"session\":%lu,\"records\":%lu,\"bytes\":%lu,"
                        "\"chunks\":%lu,\"elapsed_s\":%lu,\"dropped\":%lu,\"kid\":",
-                    rec_state_name(st->rec_state), (unsigned long)st->rec_session,
-                    (unsigned long)st->rec_records, (unsigned long)st->rec_bytes,
-                    (unsigned long)st->rec_chunks, (unsigned long)st->rec_elapsed_s,
+                    svy_rec_state_name(r->state), (unsigned long)r->session,
+                    (unsigned long)r->records, (unsigned long)r->bytes,
+                    (unsigned long)r->chunks, (unsigned long)r->elapsed_s,
                     (unsigned long)st->rec_dropped);
     if (st->key_set) {
-        const uint8_t *k = st->key_id;
-        svy_json_printf(j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"},", k[0], k[1], k[2], k[3], k[4],
-                        k[5], k[6], k[7]);
+        svy_json_kid(j, st->key_id);
     } else {
-        svy_json_raw(j, "null},");
+        svy_json_raw(j, "null");
     }
+    svy_json_raw(j, "},");
     svy_json_printf(j, "\"storage\":{\"total\":%lu,\"used\":%lu},", (unsigned long)st->storage_total,
                     (unsigned long)st->storage_used);
     svy_json_printf(j, "\"link\":{\"usb\":%s,\"rx_frames\":%lu,\"rx_errors\":%lu},",
@@ -306,12 +274,9 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
                         c->this_boot ? "true" : "false");
         return;
     }
-    /* Task names are set in our code and IDF; drop JSON specials anyway. */
-    svy_json_raw(j, "\"crash\":{\"stored\":true,\"task\":\"");
-    for (const char *p = c->task; p < c->task + sizeof(c->task) && *p != '\0'; ++p) {
-        if (*p != '"' && *p != '\\') svy_json_printf(j, "%c", *p);
-    }
-    svy_json_printf(j, "\",\"this_boot\":%s,\"pc\":\"0x%08lx\",\"cause\":%lu,\"vaddr\":\"0x%08lx\","
+    svy_json_raw(j, "\"crash\":{\"stored\":true,\"task\":");
+    svy_json_bytes_str(j, (const uint8_t *)c->task, strnlen(c->task, sizeof(c->task)));
+    svy_json_printf(j, ",\"this_boot\":%s,\"pc\":\"0x%08lx\",\"cause\":%lu,\"vaddr\":\"0x%08lx\","
                        "\"bt_corrupted\":%s,\"bt\":[",
                     c->this_boot ? "true" : "false", (unsigned long)c->pc, (unsigned long)c->exc_cause,
                     (unsigned long)c->exc_vaddr, c->bt_corrupted ? "true" : "false");
@@ -331,12 +296,6 @@ static void h_status(svy_api_out_t *out)
     send_json(out, &j);
 }
 
-static void json_dop(svy_json_t *j, const char *key, uint16_t centi)
-{
-    svy_json_printf(j, ",\"%s\":", key);
-    if (centi == 0xFFFFu) svy_json_raw(j, "null"); else svy_json_fixed(j, centi, 2u);
-}
-
 /* GET /api/gps/sky: satellites in view, for the Status view (docs/api.md).
  * 64 satellites x ~24 B = ~1.6 KB, inside s_out. */
 static void h_gps_sky(svy_api_out_t *out)
@@ -348,9 +307,12 @@ static void h_gps_sky(svy_api_out_t *out)
     svy_json_printf(&j, "{\"seen\":%s,\"age_ms\":", sky.seen ? "true" : "false");
     if (sky.seen) svy_json_printf(&j, "%lu", (unsigned long)sky.age_ms); else svy_json_raw(&j, "null");
     svy_json_printf(&j, ",\"fix_mode\":%u", (unsigned)sky.fix_mode);
-    json_dop(&j, "pdop", sky.pdop_centi);
-    json_dop(&j, "hdop", sky.hdop_centi);
-    json_dop(&j, "vdop", sky.vdop_centi);
+    svy_json_raw(&j, ",\"pdop\":");
+    svy_json_dop(&j, sky.pdop_centi);
+    svy_json_raw(&j, ",\"hdop\":");
+    svy_json_dop(&j, sky.hdop_centi);
+    svy_json_raw(&j, ",\"vdop\":");
+    svy_json_dop(&j, sky.vdop_centi);
     svy_json_printf(&j, ",\"dropped\":%lu,\"sats\":[", (unsigned long)sky.dropped);
     for (uint8_t i = 0u; i < sky.count; ++i) {
         const svy_nmea_sat_t *s = &sky.sats[i];
@@ -427,7 +389,7 @@ static void h_live_track(const request_t *r, svy_api_out_t *out)
         svy_json_raw(&s.j, i > 0u ? ",[" : "[");
         svy_json_fixed(&s.j, pts[i].lat_e7, 7u);
         svy_json_raw(&s.j, ",");
-        svy_json_fixed(&s.j, pts[i].lon_e7, 7u);
+        svy_json_fixed(&s.j, pts[i].lon_e7, 7u);   /* flat [lat,lon,unix,fix], not a nested pair */
         svy_json_printf(&s.j, ",%lu,%u]", (unsigned long)pts[i].unix_s, (unsigned)pts[i].fix);
         stream_maybe_flush(&s);
     }
@@ -454,12 +416,11 @@ static void h_sessions(svy_api_out_t *out)
                         i > 0u ? "," : "", (unsigned long)e->id, (unsigned long)e->bytes,
                         svy_app_session_is_open(e->id) ? "true" : "false", (unsigned long)e->created_unix);
         if (e->header_ok) {
-            const uint8_t *k = e->kid;
-            svy_json_printf(&s.j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"}", k[0], k[1], k[2], k[3], k[4],
-                            k[5], k[6], k[7]);
+            svy_json_kid(&s.j, e->kid);
         } else {
-            svy_json_raw(&s.j, "null}");
+            svy_json_raw(&s.j, "null");
         }
+        svy_json_raw(&s.j, "}");
         stream_maybe_flush(&s);
     }
     svy_json_raw(&s.j, "]}");
@@ -541,7 +502,7 @@ static void h_config_get(svy_api_out_t *out)
     svy_json_printf(&j, "{\"scan_mode\":\"%s\",\"dwell_ms\":%u,\"channels\":[",
                     cfg.scan_active ? "active" : "passive", (unsigned)cfg.dwell_ms);
     bool first = true;
-    for (unsigned ch = 1u; ch <= 13u; ++ch) {
+    for (unsigned ch = 1u; ch <= SVY_CHANNEL_MAX; ++ch) {
         if ((cfg.channel_mask & (1u << ch)) != 0u) {
             svy_json_printf(&j, "%s%u", first ? "" : ",", ch);
             first = false;
@@ -577,8 +538,8 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
     svy_config_get(&cfg);
     bool bad = false;
     uint32_t u;
-    if (json_uint(doc, "dwell_ms", 50u, 1500u, &u, &bad)) cfg.dwell_ms = (uint16_t)u;
-    if (json_uint(doc, "ble_passkey", 0u, 999999u, &u, &bad)) cfg.ble_passkey = u;
+    if (json_uint(doc, "dwell_ms", SVY_CFG_DWELL_MIN_MS, SVY_CFG_DWELL_MAX_MS, &u, &bad)) cfg.dwell_ms = (uint16_t)u;
+    if (json_uint(doc, "ble_passkey", 0u, SVY_CFG_PASSKEY_MAX, &u, &bad)) cfg.ble_passkey = u;
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(doc, "autostart");
     if (v != NULL) { if (cJSON_IsBool(v)) cfg.autostart = cJSON_IsTrue(v); else bad = true; }
     v = cJSON_GetObjectItemCaseSensitive(doc, "scan_mode");
@@ -594,7 +555,7 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
         if (!cJSON_IsArray(v)) bad = true;
         cJSON_ArrayForEach(ch, v) {
             if (!cJSON_IsNumber(ch) || ch->valuedouble != (double)ch->valueint || ch->valueint < 1 ||
-                ch->valueint > 13) { bad = true; break; }
+                ch->valueint > (int)SVY_CHANNEL_MAX) { bad = true; break; }
             mask |= (uint16_t)(1u << ch->valueint);
         }
         cfg.channel_mask = mask;
@@ -624,8 +585,9 @@ static void h_key_get(svy_api_out_t *out)
     if (svy_config_get_owner_pub(pub) == ESP_OK && svy_seal_key_id(pub, kid) == ESP_OK) {
         char b64[96];
         (void)svy_base64_encode(pub, sizeof(pub), b64, sizeof(b64));
-        svy_json_printf(&j, "{\"set\":true,\"kid\":\"%02x%02x%02x%02x%02x%02x%02x%02x\",\"pub\":\"%s\"}",
-                        kid[0], kid[1], kid[2], kid[3], kid[4], kid[5], kid[6], kid[7], b64);
+        svy_json_raw(&j, "{\"set\":true,\"kid\":");
+        svy_json_kid(&j, kid);
+        svy_json_printf(&j, ",\"pub\":\"%s\"}", b64);
     } else {
         svy_json_raw(&j, "{\"set\":false,\"kid\":null,\"pub\":null}");
     }

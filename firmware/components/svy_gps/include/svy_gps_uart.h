@@ -44,7 +44,7 @@ typedef struct {
     bool seen;                 /* any GSV/GSA since boot */
     uint32_t age_ms;           /* since the last GSV/GSA, if seen */
     uint8_t fix_mode;          /* 0 unknown, 1 no fix, 2 = 2D, 3 = 3D */
-    uint16_t pdop_centi;       /* 0xFFFF = unknown */
+    uint16_t pdop_centi;       /* SVY_DOP_NONE = unknown */
     uint16_t hdop_centi;
     uint16_t vdop_centi;
     uint8_t count;

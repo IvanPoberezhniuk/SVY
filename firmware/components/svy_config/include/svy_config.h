@@ -15,14 +15,18 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SVY_CFG_CHANNEL_MASK_ALL 0x3FFEu   /* bits 1..13 */
+#define SVY_CFG_CHANNEL_MASK_ALL 0x3FFEu   /* bits 1..SVY_CHANNEL_MAX (13) */
+#define SVY_CFG_DWELL_MIN_MS 50u
+#define SVY_CFG_DWELL_MAX_MS 1500u
+#define SVY_CFG_DWELL_DEFAULT_MS 120u
+#define SVY_CFG_PASSKEY_MAX 999999u        /* six digits */
 
 typedef struct {
     bool scan_active;                      /* false = passive (default) */
-    uint16_t dwell_ms;                     /* 50..1500 */
+    uint16_t dwell_ms;                     /* SVY_CFG_DWELL_MIN_MS..MAX_MS */
     uint16_t channel_mask;                 /* bit n = channel n, 1..13 */
     bool autostart;
-    uint32_t ble_passkey;                  /* 0..999999 */
+    uint32_t ble_passkey;                  /* 0..SVY_CFG_PASSKEY_MAX */
 } svy_config_t;
 
 /* nvs_flash_init (erasing an incompatible NVS) and load. */

@@ -2,14 +2,20 @@
 
 #include <string.h>
 
+static uint16_t crc16_update(uint16_t crc, uint8_t byte)
+{
+    crc ^= (uint16_t)((unsigned)byte << 8);
+    for (unsigned b = 0u; b < 8u; ++b) {
+        crc = (crc & 0x8000u) != 0u ? (uint16_t)((crc << 1) ^ 0x1021u) : (uint16_t)(crc << 1);
+    }
+    return crc;
+}
+
 uint16_t svy_crc16_ccitt(const uint8_t *data, size_t len)
 {
     uint16_t crc = 0xFFFFu;
     for (size_t i = 0u; i < len; ++i) {
-        crc ^= (uint16_t)((unsigned)data[i] << 8);
-        for (unsigned b = 0u; b < 8u; ++b) {
-            crc = (crc & 0x8000u) != 0u ? (uint16_t)((crc << 1) ^ 0x1021u) : (uint16_t)(crc << 1);
-        }
+        crc = crc16_update(crc, data[i]);
     }
     return crc;
 }
@@ -78,19 +84,15 @@ size_t svy_frame_encode(uint8_t type, uint16_t id, const uint8_t *payload, size_
         return 0u;
     }
     const uint8_t hdr[3] = {type, (uint8_t)id, (uint8_t)(id >> 8)};
-    uint16_t crc = 0xFFFFu;
     cobs_enc_t e;
     cobs_start(&e, out, cap);
     /* CRC computed incrementally over header + payload. */
     for (size_t i = 0u; i < sizeof(hdr); ++i) {
         cobs_byte(&e, hdr[i]);
     }
-    crc = svy_crc16_ccitt(hdr, sizeof(hdr));
+    uint16_t crc = svy_crc16_ccitt(hdr, sizeof(hdr));
     for (size_t i = 0u; i < len; ++i) {
-        crc ^= (uint16_t)((unsigned)payload[i] << 8);
-        for (unsigned b = 0u; b < 8u; ++b) {
-            crc = (crc & 0x8000u) != 0u ? (uint16_t)((crc << 1) ^ 0x1021u) : (uint16_t)(crc << 1);
-        }
+        crc = crc16_update(crc, payload[i]);
         cobs_byte(&e, payload[i]);
     }
     cobs_byte(&e, (uint8_t)crc);
