@@ -10,8 +10,8 @@ import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/cr
 import { bytesStr, utcStr } from '@/core/format';
 import { unlockedKey } from '@/core/keys';
 import { clickAnchor, useKeyGate, type GateAnchor } from '@/features/owner-key';
-import { useTabBar } from '@/shared/hooks/chrome';
-import { sessionIdFromHash, useHash } from '@/shared/hooks/useHash';
+import { useTabBar } from '@/shared/hooks/use-chrome';
+import { sessionIdFromHash, useHash } from '@/shared/hooks/use-hash';
 import { download } from '@/shared/lib/download';
 import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { authClass, authName, cipherStr, phyStr, utcStr } from '@/core/format';
 import type { ApRow } from '@/core/survey/aggregate';
-import { useThrottledValue } from '@/shared/hooks/useThrottledValue';
+import { useThrottledValue } from '@/shared/hooks/use-throttled-value';
 import { cx } from '@/shared/lib/cx';
 import {
   Icon, InputAdornment, Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow, Text, TextField,

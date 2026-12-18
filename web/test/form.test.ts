@@ -1,7 +1,7 @@
 import { createElement, Fragment } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { collectOptions, isFilled, shouldShrink, textOf } from '../src/shared/ui/form/formLogic';
+import { collectOptions, isFilled, shouldShrink, textOf } from '../src/shared/ui/form/form-logic';
 
 const item = (value: unknown, label: string, disabled?: boolean) => createElement('div', { key: String(value), value, disabled }, label);
 

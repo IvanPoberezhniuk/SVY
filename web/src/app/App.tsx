@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
-import { ChromeContext, TabBarContext, type Island } from '@/shared/hooks/chrome';
+import { ChromeContext, TabBarContext, type Island } from '@/shared/hooks/use-chrome';
 
 import { ConnectOverlay } from '@/features/connect';
 import { Hud } from '@/features/hud';

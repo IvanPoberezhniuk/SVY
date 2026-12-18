@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { sessionIdFromHash, splitHash } from '@/shared/hooks/useHash';
+import { sessionIdFromHash, splitHash } from '@/shared/hooks/use-hash';
 
 describe('hash', () => {
   it('splits the route from the rest', () => {

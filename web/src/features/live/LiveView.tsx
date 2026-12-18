@@ -11,7 +11,7 @@ import { ApTable } from '@/features/ap-table';
 import { MapSettings, SvyMap, type MapHandle } from '@/features/map';
 import { useKeyGate } from '@/features/owner-key';
 import { store, useStatus } from '@/store';
-import { overlaps, useChrome } from '@/shared/hooks/chrome';
+import { overlaps, useChrome } from '@/shared/hooks/use-chrome';
 import { errMsg } from '@/shared/lib/errors';
 import { cx } from '@/shared/lib/cx';
 import { media, theme } from '@/theme';

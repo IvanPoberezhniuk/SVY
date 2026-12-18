@@ -13,7 +13,7 @@ import { buildTimeline, countAt, inGap, posAt, PrefixAggregator, splitTrack } fr
 import { ApTable } from '@/features/ap-table';
 import { MapSettings, SvyMap, type MapData, type MapHandle } from '@/features/map';
 import { PlaybackBar, usePlaybackClock, useThrottledClockState } from '@/features/playback';
-import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { download } from '@/shared/lib/download';
 import { cx } from '@/shared/lib/cx';
 import { Button, Icon, MenuButton, Text, toneClass, type Tone } from '@/shared/ui';
