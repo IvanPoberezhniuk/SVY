@@ -111,6 +111,25 @@ static int compare_desc(const void *a, const void *b)
     return ia < ib ? 1 : ia > ib ? -1 : 0;
 }
 
+/* Header fields for the list. A short or bad header (a file created a moment
+ * ago, or damaged) leaves header_ok false; the file is still listed. */
+static void read_header(const char *path, svy_store_entry_t *e)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return;
+    }
+    uint8_t buf[SVY_SEAL_HEADER_LEN];
+    const size_t got = fread(buf, 1, sizeof(buf), f);
+    fclose(f);
+    svy_seal_header_t h;
+    if (got == sizeof(buf) && svy_seal_header_decode(buf, &h)) {
+        e->header_ok = true;
+        e->created_unix = h.created_unix;
+        memcpy(e->kid, h.key_id, sizeof(e->kid));
+    }
+}
+
 uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max)
 {
     if (!s_mounted) {
@@ -131,8 +150,10 @@ uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max)
         char path[32];
         svy_store_path((uint32_t)id, path, sizeof(path));
         struct stat st;
+        memset(&out[n], 0, sizeof(out[n]));
         out[n].id = (uint32_t)id;
         out[n].bytes = stat(path, &st) == 0 ? (uint32_t)st.st_size : 0u;
+        read_header(path, &out[n]);
         n++;
     }
     closedir(dir);

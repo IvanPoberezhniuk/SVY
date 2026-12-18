@@ -415,9 +415,17 @@ static void h_sessions(svy_api_out_t *out)
     stream_begin(&s, out);
     svy_json_raw(&s.j, "{\"sessions\":[");
     for (uint32_t i = 0u; i < n && s.err == ESP_OK; ++i) {
-        svy_json_printf(&s.j, "%s{\"id\":%lu,\"bytes\":%lu,\"open\":%s}", i > 0u ? "," : "",
-                        (unsigned long)list[i].id, (unsigned long)list[i].bytes,
-                        svy_app_session_is_open(list[i].id) ? "true" : "false");
+        const svy_store_entry_t *e = &list[i];
+        svy_json_printf(&s.j, "%s{\"id\":%lu,\"bytes\":%lu,\"open\":%s,\"created\":%lu,\"kid\":",
+                        i > 0u ? "," : "", (unsigned long)e->id, (unsigned long)e->bytes,
+                        svy_app_session_is_open(e->id) ? "true" : "false", (unsigned long)e->created_unix);
+        if (e->header_ok) {
+            const uint8_t *k = e->kid;
+            svy_json_printf(&s.j, "\"%02x%02x%02x%02x%02x%02x%02x%02x\"}", k[0], k[1], k[2], k[3], k[4],
+                            k[5], k[6], k[7]);
+        } else {
+            svy_json_raw(&s.j, "null}");
+        }
         stream_maybe_flush(&s);
     }
     svy_json_raw(&s.j, "]}");

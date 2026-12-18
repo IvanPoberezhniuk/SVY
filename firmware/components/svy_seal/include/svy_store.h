@@ -10,6 +10,7 @@
  * svy_store_mounted() == false and the recorder reports `error`. */
 
 #include "esp_err.h"
+#include "svy_seal_format.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,6 +23,12 @@
 typedef struct {
     uint32_t id;
     uint32_t bytes;
+    /* From the plaintext header. header_ok is false when the file is shorter
+     * than the header or the header does not decode (created_unix and kid
+     * are then zero). created_unix is 0 when the session began before GPS time. */
+    bool header_ok;
+    uint32_t created_unix;
+    uint8_t kid[SVY_SEAL_KID_LEN];
 } svy_store_entry_t;
 
 esp_err_t svy_store_mount(void);
@@ -36,7 +43,8 @@ esp_err_t svy_store_create(uint32_t id, FILE **out);
 esp_err_t svy_store_append(FILE *f, const uint8_t *data, size_t len);
 void svy_store_close(FILE *f);
 
-/* Lists up to `max` sessions, newest id first. Returns the count. */
+/* Lists up to `max` sessions, newest id first, with each file's header
+ * fields (one 112-byte read per file). Returns the count. */
 uint32_t svy_store_list(svy_store_entry_t *out, uint32_t max);
 esp_err_t svy_store_delete(uint32_t id);
 

@@ -762,7 +762,12 @@ def cmd_device(args) -> None:
             print(json.dumps(link.json("GET", "/api/status"), indent=1))
         elif args.action == "sessions":
             for s in link.json("GET", "/api/sessions")["sessions"]:
-                print(f"{s['id']:6d}  {s['bytes']:9d} B  {'open' if s['open'] else ''}")
+                # created/kid: newer firmware only.
+                created = s.get("created") or 0
+                when = (dt.datetime.fromtimestamp(created, dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+                        if created else "-")
+                print(f"{s['id']:6d}  {s['bytes']:9d} B  {when:20s}  {s.get('kid') or '-':16s}  "
+                      f"{'open' if s['open'] else ''}".rstrip())
         elif args.action == "pull":
             out = Path(args.out or ".")
             out.mkdir(parents=True, exist_ok=True)

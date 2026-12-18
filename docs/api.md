@@ -108,8 +108,14 @@ satellites, the most the firmware keeps (`dropped` counts the rest).
 ## `GET /api/sessions`
 
 ```json
-{ "sessions": [ { "id": 7, "bytes": 185392, "open": true } ] }
+{ "sessions": [ { "id": 7, "bytes": 185392, "open": true, "created": 1765879953, "kid": "3f9a01c2d4e5b6a7" } ] }
 ```
+
+Newest id first, at most 64 entries. `created` and `kid` come from each
+file's plaintext header (`docs/session-format.md`): `created` is UTC seconds,
+`0` when the session began before GPS time; `kid` is the owner key id the file
+is sealed to (16 hex), `null` when the header cannot be read (file shorter than
+the header, or damaged; `created` is then `0`).
 
 ## `GET /api/config` / `POST /api/config`
 
