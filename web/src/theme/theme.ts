@@ -201,6 +201,16 @@ export const theme = {
     blink: '0.5s',
     /** ...for at least this long (ms), whatever the answer. */
     blinkMinMs: 3000,
+    /** Popup (menu, list, settings panel) springing out of its button (shared/ui/pop)... */
+    pop: '0.24s',
+    popMs: 240,
+    /** ...and shrinking back into it, quicker. */
+    popOut: '0.14s',
+    popOutMs: 140,
+    /** Delay between a popup's rows cascading in. */
+    stagger: '30ms',
+    /** Easing with a slight overshoot for the popup grow. */
+    spring: 'cubic-bezier(.34, 1.56, .64, 1)',
   },
   opacity: {
     /** An item pushed back while another is picked (shared/ui/fade). */

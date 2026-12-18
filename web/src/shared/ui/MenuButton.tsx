@@ -5,9 +5,9 @@
 
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useClick, useDismiss, useFloating,
-  useInteractions, useListNavigation, useRole, useTypeahead,
+  useInteractions, useListNavigation, useRole, useTransitionStatus, useTypeahead,
 } from '@floating-ui/react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { theme } from '@/theme';
 
@@ -15,6 +15,7 @@ import { cx } from '../lib/cx';
 import { buttonClass, type ButtonLook } from './buttonClass';
 import { Icon } from './Icon';
 import s from './MenuButton.module.css';
+import { popClass, popOrigin } from './pop';
 
 export interface MenuAction {
   key: string;
@@ -59,6 +60,10 @@ export function MenuButton({ label, items, look, className, disabled, 'aria-labe
     useTypeahead(context, { listRef: labelsRef, activeIndex, onMatch: (i) => open && setActiveIndex(i) }),
   ]);
 
+  const { isMounted, status } = useTransitionStatus(context, {
+    duration: { open: theme.motion.popMs, close: theme.motion.popOutMs },
+  });
+
   const run = (a: MenuAction): void => {
     setOpen(false);
     a.onSelect();
@@ -77,10 +82,16 @@ export function MenuButton({ label, items, look, className, disabled, 'aria-labe
         {label}
         <Icon name="chevronDown" className={cx(s.chevron, open && s.chevronOpen)} />
       </button>
-      {open && (
+      {isMounted && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false}>
-            <div ref={setFloating} style={floatingStyles} className={s.menu} {...getFloatingProps()}>
+            <div
+              ref={setFloating}
+              style={{ ...floatingStyles, '--pop-origin': popOrigin(context.placement) } as CSSProperties}
+              className={cx(s.menu, popClass)}
+              data-status={status}
+              {...getFloatingProps()}
+            >
               {items.map((a, i) => (
                 <div
                   key={a.key}

@@ -9,7 +9,7 @@
 
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, size as sizeMw, useClick, useDismiss,
-  useFloating, useInteractions, useListNavigation, useMergeRefs, useRole, useTypeahead,
+  useFloating, useInteractions, useListNavigation, useMergeRefs, useRole, useTransitionStatus, useTypeahead,
 } from '@floating-ui/react';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 
@@ -17,6 +17,7 @@ import { theme } from '@/theme';
 
 import { cx } from '../../lib/cx';
 import { Icon } from '../Icon';
+import { popClass, popOrigin } from '../pop';
 import { collectOptions, shouldShrink, textOf, type FieldMargin, type FieldSize } from './formLogic';
 import { InputFrame } from './InputFrame';
 import f from './InputFrame.module.css';
@@ -128,6 +129,10 @@ function ListboxSelect<T extends Value>({
     }),
   ]);
 
+  const { isMounted, status } = useTransitionStatus(context, {
+    duration: { open: theme.motion.popMs, close: theme.motion.popOutMs },
+  });
+
   const setRefs = useMergeRefs([setReference, setTrigger, ref]);
   const shown = selectedIndex >= 0 ? (renderValue ? renderValue(value) : options[selectedIndex].label) : renderValue?.(value);
   // Inside a dialog the list lives in the dialog too: a modal <dialog> is in
@@ -171,15 +176,18 @@ function ListboxSelect<T extends Value>({
         <span id={ids.valueId} className={s.value}>{shown ?? '​'}</span>
         <Icon name="chevronDown" className={cx(s.chevron, open && s.chevronOpen)} />
       </button>
-      {open && (
+      {isMounted && (
         <FloatingPortal root={portalRoot}>
           <FloatingFocusManager context={context} modal={false}>
             <div
               ref={setFloating}
-              style={typeof menuMaxHeight === 'number'
-                ? { ...floatingStyles, '--menu-max': `${menuMaxHeight}px` } as CSSProperties
-                : floatingStyles}
-              className={cx(s.menu, menuMaxHeight === 'none' && s.menuUncapped)}
+              style={{
+                ...floatingStyles,
+                '--pop-origin': popOrigin(context.placement),
+                ...(typeof menuMaxHeight === 'number' && { '--menu-max': `${menuMaxHeight}px` }),
+              } as CSSProperties}
+              className={cx(s.menu, popClass, menuMaxHeight === 'none' && s.menuUncapped)}
+              data-status={status}
               aria-labelledby={label ? ids.labelId : undefined}
               {...getFloatingProps()}
             >

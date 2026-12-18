@@ -7,9 +7,11 @@
   display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-6);
   background: var(--island-bg); backdrop-filter: var(--island-blur);
   border: 1px solid var(--island-border); border-radius: var(--radius-lg);
+  /* Grows out of the FAB at its bottom-right (shared/ui/pop). */
+  --pop-origin: right bottom;
 }
 /* FAB in a top-left corner: the panel opens to its right, top-aligned. */
-.rightDown { right: auto; left: calc(100% + var(--space-4)); bottom: auto; top: 0; }
+.rightDown { right: auto; left: calc(100% + var(--space-4)); bottom: auto; top: 0; --pop-origin: left top; }
 /* Default FAB look (same as the Live view's FABs). */
 .fab {
   width: var(--size-fab); height: var(--size-fab); border-radius: var(--radius-round);

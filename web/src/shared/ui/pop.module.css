@@ -1,0 +1,40 @@
+/* Popup grow (menus, Select lists, settings panels): put .pop on the popup,
+   data-status from usePresence / Floating UI's useTransitionStatus, and
+   --pop-origin (popOrigin(placement), or a fixed corner) for the side its
+   button is on. It springs out of that corner while its rows cascade in;
+   closing shrinks it back, quicker, with no cascade.
+   Only the individual scale/translate properties move: Floating UI places
+   popups with an inline `transform`, which must stay untouched. */
+.pop {
+  transform-origin: var(--pop-origin, top left);
+  transition: opacity var(--motion-pop) ease-out, scale var(--motion-pop) var(--motion-spring);
+}
+.pop[data-status='initial'],
+.pop[data-status='close'] { opacity: 0; scale: .9; }
+.pop[data-status='close'] {
+  pointer-events: none;
+  transition: opacity var(--motion-pop-out) ease-in, scale var(--motion-pop-out) ease-in;
+}
+
+/* Rows: the popup's direct children, or those of a .popRows inside it. */
+.pop[data-status='open'] > *,
+.pop[data-status='open'] .popRows > * {
+  animation: pop-row var(--motion-pop) var(--motion-ease) backwards;
+}
+.pop[data-status='open'] > :nth-child(2), .pop[data-status='open'] .popRows > :nth-child(2) { animation-delay: var(--motion-stagger); }
+.pop[data-status='open'] > :nth-child(3), .pop[data-status='open'] .popRows > :nth-child(3) { animation-delay: calc(2 * var(--motion-stagger)); }
+.pop[data-status='open'] > :nth-child(4), .pop[data-status='open'] .popRows > :nth-child(4) { animation-delay: calc(3 * var(--motion-stagger)); }
+.pop[data-status='open'] > :nth-child(5), .pop[data-status='open'] .popRows > :nth-child(5) { animation-delay: calc(4 * var(--motion-stagger)); }
+.pop[data-status='open'] > :nth-child(6), .pop[data-status='open'] .popRows > :nth-child(6) { animation-delay: calc(5 * var(--motion-stagger)); }
+.pop[data-status='open'] > :nth-child(7), .pop[data-status='open'] .popRows > :nth-child(7) { animation-delay: calc(6 * var(--motion-stagger)); }
+/* Long lists (map labels) do not wait long for their tail. */
+.pop[data-status='open'] > :nth-child(n+8), .pop[data-status='open'] .popRows > :nth-child(n+8) { animation-delay: calc(7 * var(--motion-stagger)); }
+
+@keyframes pop-row { from { opacity: 0; translate: 0 6px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pop { transition: opacity var(--motion-fast) ease; }
+  .pop[data-status='initial'], .pop[data-status='close'] { scale: none; }
+  .pop[data-status='close'] { transition: opacity var(--motion-fast) ease; }
+  .pop[data-status='open'] > *, .pop[data-status='open'] .popRows > * { animation: none; }
+}

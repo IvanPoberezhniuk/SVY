@@ -21,6 +21,7 @@ export type { ConfirmOptions, PromptOptions } from './modal/modal';
 export { useConfirm, usePrompt } from './modal/useModal';
 export { KeyValue, type KvItem } from './KeyValue';
 export { MenuButton, type MenuAction } from './MenuButton';
+export { popClass, popOrigin, popRowsClass, usePresence, type PopStatus } from './pop';
 export { ProgressRing } from './ProgressRing';
 export { Skeleton, type SkeletonProps, type SkeletonShape } from './Skeleton';
 export { StatusDot } from './StatusDot';

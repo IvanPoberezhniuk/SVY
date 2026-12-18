@@ -6,7 +6,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { cx } from '@/shared/lib/cx';
-import { AccentPicker, Icon, MenuItem, Select, ToggleButton, ToggleButtonGroup } from '@/shared/ui';
+import { AccentPicker, Icon, MenuItem, popClass, Select, ToggleButton, ToggleButtonGroup, usePresence } from '@/shared/ui';
+import { theme } from '@/theme';
 
 import { probeTiles } from './backends/tiles';
 import { LANG_OPTIONS, setMapPrefs, useMapPrefs, type LangPref, type MapPrefs } from './mapPrefs';
@@ -40,6 +41,7 @@ const STREETS: Choice<'streets'> = { key: 'streets', label: 'Streets', options: 
 export function MapSettings({ fabClass = s.fab, openClass = s.open, placement = 'left-up', className }: Props) {
   const prefs = useMapPrefs();
   const [open, setOpen] = useState(false);
+  const { mounted, status } = usePresence(open, theme.motion.popOutMs);
   const [offline, setOffline] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const ids = useId();
@@ -86,8 +88,8 @@ export function MapSettings({ fabClass = s.fab, openClass = s.open, placement = 
 
   return (
     <div ref={root} className={cx(s.slot, className)}>
-      {open && (
-        <div className={cx(s.panel, placement === 'right-down' && s.rightDown)} role="dialog" aria-label="map settings">
+      {mounted && (
+        <div className={cx(s.panel, popClass, placement === 'right-down' && s.rightDown)} data-status={status} role="dialog" aria-label="map settings">
           {segmented(VIEW)}
           {segmented(THEME)}
           {segmented(BASE)}

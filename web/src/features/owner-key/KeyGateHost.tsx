@@ -7,13 +7,15 @@
 
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useDismiss, useFloating, useInteractions, useRole,
+  useTransitionStatus,
 } from '@floating-ui/react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 
 import { api } from '@/core/api';
 import { loadKeyFileLocal, parseKeyFile, type KeyFile } from '@/core/crypto/keyfile';
 import { errMsg } from '@/shared/lib/errors';
-import { Button, FileDropZone, Icon, PasswordField, Text } from '@/shared/ui';
+import { cx } from '@/shared/lib/cx';
+import { Button, FileDropZone, Icon, PasswordField, popClass, popOrigin, popRowsClass, Text } from '@/shared/ui';
 import { theme } from '@/theme';
 
 import { gateState, onGate, settleGate, type GateMode, type GateRequest } from './keyGate';
@@ -39,13 +41,16 @@ function KeyPopover({ req }: { req: GateRequest }) {
     middleware: [offset(GAP), flip({ padding: EDGE }), shift({ padding: EDGE })],
   });
   const { getFloatingProps } = useInteractions([useDismiss(context), useRole(context, { role: 'dialog' })]);
+  // Enter animation only: the store unmounts the popover when it settles.
+  const { status } = useTransitionStatus(context, { duration: { open: theme.motion.popMs } });
   const title = req.mode === 'unlock' ? 'Unlock owner key' : 'Owner key for recording';
 
   return (
     <FloatingPortal>
       <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-        <div ref={setFloating} style={floatingStyles} className={s.panel} aria-label={title} {...getFloatingProps()}>
-          <KeyForm mode={req.mode} note={req.note} needFile={req.needFile} title={title}
+        <div ref={setFloating} style={{ ...floatingStyles, '--pop-origin': popOrigin(context.placement) } as CSSProperties}
+          className={cx(s.panel, popClass)} data-status={status} aria-label={title} {...getFloatingProps()}>
+          <KeyForm mode={req.mode} note={req.note} needFile={req.needFile} title={title} className={popRowsClass}
             onDone={(ok) => settleGate(req.id, ok)} />
         </div>
       </FloatingFocusManager>
@@ -64,9 +69,10 @@ export interface KeyFormProps {
   onDone: (ok: boolean) => void;
   /** Focus the first field on mount (the popover does; an inline form opened by a button too). */
   autoFocus?: boolean;
+  className?: string;
 }
 
-export function KeyForm({ mode, title, note, needFile, onDone, autoFocus = true }: KeyFormProps) {
+export function KeyForm({ mode, title, note, needFile, onDone, autoFocus = true, className }: KeyFormProps) {
   const req = { mode, note, needFile };
   const local = req.needFile ? null : loadKeyFileLocal();
   const [file, setFile] = useState<{ file: File; doc: KeyFile } | null>(null);
@@ -120,7 +126,7 @@ export function KeyForm({ mode, title, note, needFile, onDone, autoFocus = true 
   const replaces = file && local && file.doc.kid !== local.kid;
 
   return (
-    <form className={s.form} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+    <form className={cx(s.form, className)} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className={s.head}>
         <Icon name="lock" />
         <strong>{title}</strong>
