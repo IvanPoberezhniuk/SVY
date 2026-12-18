@@ -1,1 +1,1 @@
-export { ConnectOverlay } from './ConnectOverlay';
+export { ConnectOverlay } from './connect-overlay';

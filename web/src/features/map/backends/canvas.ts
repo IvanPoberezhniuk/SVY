@@ -6,7 +6,7 @@ import { apPos, type LatLon } from '@/core/survey/aggregate';
 import { currentTheme, rssiColor, theme } from '@/theme';
 
 import { groupPx, type PxGroup } from '../group';
-import { boundsPoints, CARD_LIFT_PX, cardShift, GROUP_RADIUS_PX, type MapBackend, type MapData, type MapEvents } from '../types';
+import { boundsPoints, CARD_LIFT_PX, cardShift, GROUP_RADIUS_PX, type MapBackend, type MapData, type MapEvents } from '../map.types';
 
 const M_PER_DEG_LAT = 110574;
 /** Kept above the bottom 56 px, where the live view's drawer handle sits. */

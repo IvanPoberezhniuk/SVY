@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Session } from '@/core/crypto/session';
 import type { SessionInfo } from '@/core/api';
-import { needsNotice, pendingMeta, sessionMeta, STATE_CHIP } from '@/features/sessions/sessionModel';
+import { needsNotice, pendingMeta, sessionMeta, STATE_CHIP } from '@/features/sessions/session-model';
 
 function session(over: Partial<Session> = {}, createdUnix = 1797596818): Session {
   return {

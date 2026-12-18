@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { groupPx } from '@/features/map/group';
-import { cardShift } from '@/features/map/types';
+import { cardShift } from '@/features/map/map.types';
 
 const pt = (id: string, x: number, y: number, rssi = -70) => ({ id, x, y, rssi });
 

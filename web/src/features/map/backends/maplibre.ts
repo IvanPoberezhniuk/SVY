@@ -13,8 +13,8 @@ import type * as MapLibre from 'maplibre-gl';
 import { apPos, type LatLon } from '@/core/survey/aggregate';
 import { currentTheme, theme } from '@/theme';
 
-import type { MapPrefs } from '../mapPrefs';
-import { boundsPoints, CARD_LIFT_PX, cardShift, FOCUS_ZOOM, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../types';
+import type { MapPrefs } from '../map-prefs';
+import { boundsPoints, CARD_LIFT_PX, cardShift, FOCUS_ZOOM, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../map.types';
 import { AP_LAYERS, buildStyle, GROUP_LAYER, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
 
 type StyleSpec = Exclude<Parameters<MapLibre.Map['setStyle']>[0], string | null>;

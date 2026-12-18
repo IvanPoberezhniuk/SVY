@@ -1,1 +1,1 @@
-export { StatusView } from './StatusView';
+export { StatusView } from './status-view';

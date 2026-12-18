@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { clockStr } from '@/features/hud/hudModel';
+import { clockStr } from '@/features/hud/hud-model';
 
 describe('clockStr', () => {
   it('formats HH:MM:SS', () => {

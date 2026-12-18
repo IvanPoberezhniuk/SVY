@@ -7,8 +7,8 @@
 import { apPos, type LatLon } from '@/core/survey/aggregate';
 import { currentTheme, rssiBands, rssiColor, theme } from '@/theme';
 
-import { resolveLang, type MapPrefs } from '../mapPrefs';
-import { GROUP_RADIUS_PX, MAX_ZOOM, type MapData } from '../types';
+import { resolveLang, type MapPrefs } from '../map-prefs';
+import { GROUP_RADIUS_PX, MAX_ZOOM, type MapData } from '../map.types';
 
 /** Map tokens that do not change with the colour theme. */
 const M = theme.map;

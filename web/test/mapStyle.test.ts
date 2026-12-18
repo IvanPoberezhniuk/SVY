@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_PREFS, parsePrefs, resolveLang, type MapPrefs } from '@/features/map/mapPrefs';
+import { DEFAULT_PREFS, parsePrefs, resolveLang, type MapPrefs } from '@/features/map/map-prefs';
 import { BUILDINGS_3D, buildStyle, DEM_SOURCE, labelExpr, OVERLAY_SOURCES, overlayData, type StyleJson } from '@/features/map/backends/style';
-import { GROUP_RADIUS_PX } from '@/features/map/types';
+import { GROUP_RADIUS_PX } from '@/features/map/map.types';
 import type { ApRow } from '@/core/survey/aggregate';
 import { rssiBands, rssiColor, theme } from '@/theme';
 

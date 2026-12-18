@@ -1,2 +1,2 @@
-export { Hud } from './Hud';
-export { gpsView, isOffline, linkView } from './hudModel';
+export { Hud } from './hud';
+export { gpsView, isOffline, linkView } from './hud-model';

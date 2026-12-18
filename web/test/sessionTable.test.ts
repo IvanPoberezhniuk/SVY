@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SessionInfo } from '@/core/api';
-import { DEFAULT_VIEW, filterSort, parseView, selectionState } from '@/features/sessions/sessionTable';
+import { DEFAULT_VIEW, filterSort, parseView, selectionState } from '@/features/sessions/session-table';
 
 const T = Date.UTC(2026, 11, 18, 14, 30, 0) / 1000;
 const LIST: SessionInfo[] = [

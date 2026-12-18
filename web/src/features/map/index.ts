@@ -1,4 +1,4 @@
-export { MapSettings } from './MapSettings';
-export { useMapPrefs } from './mapPrefs';
-export { SvyMap, type MapHandle } from './SvyMap';
-export type { MapData } from './types';
+export { MapSettings } from './map-settings';
+export { useMapPrefs } from './map-prefs';
+export { SvyMap, type MapHandle } from './svy-map';
+export type { MapData } from './map.types';

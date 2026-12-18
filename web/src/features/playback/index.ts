@@ -1,2 +1,2 @@
-export { PlaybackBar } from './PlaybackBar';
-export { usePlaybackClock, useThrottledClockState } from './usePlayback';
+export { PlaybackBar } from './playback-bar';
+export { usePlaybackClock, useThrottledClockState } from './hooks/use-playback';

@@ -1,1 +1,1 @@
-export { ApTable } from './ApTable';
+export { ApTable } from './ap-table';

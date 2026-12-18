@@ -1,1 +1,1 @@
-export { SessionsView } from './SessionsView';
+export { SessionsView } from './sessions-view';
