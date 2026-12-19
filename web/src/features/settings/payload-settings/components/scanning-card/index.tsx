@@ -1,4 +1,4 @@
-// Scanning: mode, channels, dwell and autostart.
+// Scanning: mode, channels, dwell, channel order and autostart.
 
 import { Card, InputAdornment, Switch, TextField, ToggleButton, ToggleButtonGroup } from '@/shared/ui';
 
@@ -52,6 +52,17 @@ export function ScanningCard({ draft: d, errors, onChange, disabled }: {
         fullWidth
         margin="normal"
       />
+      {d.adaptive !== undefined && (
+        <SettingField
+          inline
+          label="Busy channels more often"
+          help="Returns sooner to channels where APs were just heard. Quiet channels are still scanned, but a full sweep takes longer."
+        >
+          {(id) => (
+            <Switch checked={d.adaptive ?? false} onChange={(e) => onChange({ adaptive: e.target.checked })} aria-labelledby={id} disabled={disabled} />
+          )}
+        </SettingField>
+      )}
       <SettingField
         inline
         label="Record at power-up"

@@ -508,7 +508,8 @@ static void h_config_get(svy_api_out_t *out)
             first = false;
         }
     }
-    svy_json_printf(&j, "],\"autostart\":%s}", cfg.autostart ? "true" : "false");
+    svy_json_printf(&j, "],\"adaptive\":%s,\"autostart\":%s}", cfg.adaptive ? "true" : "false",
+                    cfg.autostart ? "true" : "false");
     send_json(out, &j);
 }
 
@@ -542,6 +543,8 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
     if (json_uint(doc, "ble_passkey", 0u, SVY_CFG_PASSKEY_MAX, &u, &bad)) cfg.ble_passkey = u;
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(doc, "autostart");
     if (v != NULL) { if (cJSON_IsBool(v)) cfg.autostart = cJSON_IsTrue(v); else bad = true; }
+    v = cJSON_GetObjectItemCaseSensitive(doc, "adaptive");
+    if (v != NULL) { if (cJSON_IsBool(v)) cfg.adaptive = cJSON_IsTrue(v); else bad = true; }
     v = cJSON_GetObjectItemCaseSensitive(doc, "scan_mode");
     if (v != NULL) {
         if (cJSON_IsString(v) && strcmp(v->valuestring, "passive") == 0) cfg.scan_active = false;
@@ -570,7 +573,7 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
         send_error(out, 500u, "internal", esp_err_to_name(err));
         return;
     }
-    svy_scanner_set_params(cfg.scan_active, cfg.dwell_ms, cfg.channel_mask);
+    svy_scanner_set_params(cfg.scan_active, cfg.dwell_ms, cfg.channel_mask, cfg.adaptive);
     send_ok(out);
 }
 

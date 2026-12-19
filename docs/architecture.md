@@ -89,6 +89,31 @@ interpolated. At 15 m/s the error from timing alone is
 about ±0.9 m (60 ms × 15 m/s), well under GPS error. A whole-sweep stamp would
 be ±15 m.
 
+### Channel order
+
+Default: every enabled channel once per sweep, in order. Option `adaptive`
+(off by default, `svy_scan_sched.c`): the next channel is the one with the
+highest (visits since its last scan) x weight. Weight is 1 for a quiet
+channel, 2 from 0.5 APs and 3 from 3 APs per visit; it rises at once and
+decays by a quarter per visit. Only APs whose own channel it is count.
+
+Calculated, 13 channels at 120 ms, three of them busy (host test): a busy
+channel comes round about twice as often as in even order. A quiet channel
+waits at most 37 visits (about 4.4 s, all 12 others busy; about 66 m at
+15 m/s). A failed scan counts as a visit.
+
+**Not measured yet.** To compare dwell times and orders on the bench, with
+the payload still, Bluetooth off and the web app disconnected from the port:
+
+```sh
+python tools/svy.py device --port COMx scan-test --dwell 120,240,360 --adaptive
+```
+
+It runs each setting in 3 rounds of 60 s (18 min with the options above), clears the
+live table, and restores the settings at the end. The column `in 10 s`
+decides: the share of all APs in range that were heard at least once in a 10 s
+slice. If it is interrupted by a lost cable it prints the settings to put back.
+
 ## Radio coexistence
 
 One 2.4 GHz radio is shared by Wi-Fi scan and BLE. ESP-IDF coexistence

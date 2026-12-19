@@ -2,6 +2,7 @@
 
 #include "svy_board.h"
 #include "svy_config.h"
+#include "svy_scan_sched.h"
 #include "svy_scan_util.h"
 #include "svy_gps_uart.h"
 #include "svy_radio.h"
@@ -35,6 +36,8 @@ static TaskHandle_t s_task;
 static svy_scanner_stats_t s_stats;
 static uint16_t s_dwell_ms = SVY_CFG_DWELL_DEFAULT_MS;
 static uint16_t s_mask = SVY_CFG_CHANNEL_MASK_ALL;
+static bool s_adaptive;
+static svy_scan_sched_t s_sched;        /* scanner task only */
 static wifi_ap_record_t s_aps[SVY_SCANNER_MAX_APS];   /* scanner task only */
 /* Results of the previous channel, waiting for a GPS fix newer than their
  * mid-dwell time (scanner task only). */
@@ -150,7 +153,7 @@ static void scanner_task(void *arg)
 {
     (void)arg;
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
-    uint8_t channel = 0u;
+    svy_scan_sched_init(&s_sched, SVY_CFG_CHANNEL_MASK_ALL);
     uint32_t sweep_start = svy_uptime_ms();
     while (true) {
         esp_task_wdt_reset();
@@ -159,17 +162,21 @@ static void scanner_task(void *arg)
         const bool active = s_stats.active;
         const uint16_t dwell = s_dwell_ms;
         const uint16_t mask = s_mask;
+        const bool adaptive = s_adaptive;
         taskEXIT_CRITICAL(&s_lock);
         if (!running) {
             emit_pending();
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
-            channel = 0u;
+            svy_scan_sched_restart(&s_sched);
             continue;
         }
-        channel = channel == 0u ? svy_scan_first_channel(mask) : svy_scan_next_channel(channel, mask);
-        if (channel == svy_scan_first_channel(mask)) {
+        if (mask != s_sched.mask) {
+            svy_scan_sched_init(&s_sched, mask);
+        }
+        if (svy_scan_sched_sweep_start(&s_sched)) {
             sweep_start = svy_uptime_ms();
         }
+        const uint8_t channel = svy_scan_sched_next(&s_sched, adaptive);
 
         wifi_scan_config_t cfg = {
             .channel = channel,
@@ -216,8 +223,13 @@ static void scanner_task(void *arg)
         svy_radio_unlock();
 
         if (err != ESP_OK) {
+            const bool sweep_done = svy_scan_sched_visited(&s_sched, channel, false, 0u);
             taskENTER_CRITICAL(&s_lock);
             s_stats.errors++;
+            if (sweep_done) {
+                s_stats.sweeps++;
+                s_stats.last_sweep_ms = svy_uptime_ms() - sweep_start;
+            }
             s_stats.channel = channel;
             taskEXIT_CRITICAL(&s_lock);
             ESP_LOGW(TAG, "ch %u scan: %s", (unsigned)channel, esp_err_to_name(err));
@@ -231,12 +243,16 @@ static void scanner_task(void *arg)
          * +-0.9 m at 15 m/s for 120 ms). */
         emit_pending();
         s_pending_t_mid = t0 + dwell / 2u;
+        uint16_t own = 0u;                /* not those leaking in from a neighbour channel */
         for (uint16_t i = 0u; i < found; ++i) {
             to_record(&s_aps[i], s_pending_t_mid, active, &s_pending[i]);
+            if (s_aps[i].primary == channel) {
+                own++;
+            }
         }
         s_pending_n = found;
 
-        const bool sweep_end = svy_scan_next_channel(channel, mask) == svy_scan_first_channel(mask);
+        const bool sweep_end = svy_scan_sched_visited(&s_sched, channel, true, own);
         taskENTER_CRITICAL(&s_lock);
         s_stats.channel = channel;
         s_stats.sightings += found;
@@ -281,12 +297,13 @@ void svy_scanner_set_running(bool run)
     }
 }
 
-void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask)
+void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask, bool adaptive)
 {
     taskENTER_CRITICAL(&s_lock);
     s_stats.active = active;
     s_dwell_ms = dwell_ms;
     s_mask = channel_mask;
+    s_adaptive = adaptive;
     taskEXIT_CRITICAL(&s_lock);
 }
 

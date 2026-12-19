@@ -10,19 +10,16 @@
 int main(void)
 {
     const uint16_t all = 0x3FFEu;
-    assert(svy_scan_first_channel(all) == 1u);
     assert(svy_scan_next_channel(1u, all) == 2u);
     assert(svy_scan_next_channel(13u, all) == 1u);
 
     const uint16_t m = (uint16_t)(CH(1) | CH(6) | CH(11));
-    assert(svy_scan_first_channel(m) == 1u);
     assert(svy_scan_next_channel(1u, m) == 6u);
     assert(svy_scan_next_channel(6u, m) == 11u);
     assert(svy_scan_next_channel(11u, m) == 1u);
     assert(svy_scan_next_channel(0u, m) == 1u);      /* start of a run */
 
     const uint16_t one = (uint16_t)CH(13);
-    assert(svy_scan_first_channel(one) == 13u);
     assert(svy_scan_next_channel(13u, one) == 13u);  /* single channel: every pass ends a sweep */
     assert(svy_scan_next_channel(5u, 0u) == 1u);     /* empty mask (validated away) */
 

@@ -107,7 +107,7 @@ void app_main(void)
     svy_config_get(&cfg);
     const esp_err_t radio = svy_radio_init();
     if (radio == ESP_OK) {
-        svy_scanner_set_params(cfg.scan_active, cfg.dwell_ms, cfg.channel_mask);
+        svy_scanner_set_params(cfg.scan_active, cfg.dwell_ms, cfg.channel_mask, cfg.adaptive);
         ESP_ERROR_CHECK(svy_scanner_start(svy_app_on_sighting));
     } else {
         ESP_LOGE(TAG, "Wi-Fi init failed (%s): no scanning", esp_err_to_name(radio));

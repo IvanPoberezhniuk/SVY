@@ -21,6 +21,7 @@ void svy_config_defaults(svy_config_t *cfg)
     cfg->scan_active = false;
     cfg->dwell_ms = SVY_CFG_DWELL_DEFAULT_MS;
     cfg->channel_mask = SVY_CFG_CHANNEL_MASK_ALL;
+    cfg->adaptive = false;   /* until the bench shows it is better (svy.py scan-test) */
     cfg->autostart = true;
     cfg->ble_passkey = (uint32_t)CONFIG_SVY_BLE_DEFAULT_PASSKEY;
 }
@@ -41,6 +42,7 @@ static void load(nvs_handle_t h, svy_config_t *cfg)
     if (nvs_get_u8(h, "scan_act", &u8) == ESP_OK) cfg->scan_active = u8 != 0u;
     if (nvs_get_u16(h, "dwell", &u16) == ESP_OK) cfg->dwell_ms = u16;
     if (nvs_get_u16(h, "ch_mask", &u16) == ESP_OK) cfg->channel_mask = u16;
+    if (nvs_get_u8(h, "adaptive", &u8) == ESP_OK) cfg->adaptive = u8 != 0u;
     if (nvs_get_u8(h, "autostart", &u8) == ESP_OK) cfg->autostart = u8 != 0u;
     if (nvs_get_u32(h, "passkey", &u32) == ESP_OK) cfg->ble_passkey = u32;
 }
@@ -100,6 +102,7 @@ esp_err_t svy_config_set(const svy_config_t *cfg)
     if (err == ESP_OK) err = nvs_set_u8(h, "scan_act", cfg->scan_active ? 1u : 0u);
     if (err == ESP_OK) err = nvs_set_u16(h, "dwell", cfg->dwell_ms);
     if (err == ESP_OK) err = nvs_set_u16(h, "ch_mask", cfg->channel_mask);
+    if (err == ESP_OK) err = nvs_set_u8(h, "adaptive", cfg->adaptive ? 1u : 0u);
     if (err == ESP_OK) err = nvs_set_u8(h, "autostart", cfg->autostart ? 1u : 0u);
     if (err == ESP_OK) err = nvs_set_u32(h, "passkey", cfg->ble_passkey);
     if (err == ESP_OK) err = nvs_commit(h);

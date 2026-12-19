@@ -59,6 +59,8 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 - `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: UBX binary
   interleaved with NMEA; 0 once the firmware has configured the module, rising means it lost the setting), too long (`long`), bad or missing `*hh` (`checksum`),
   or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
+- `scan.sweeps`, `scan.last_sweep_ms`: a sweep ends when every enabled channel was visited at least once. With
+  `adaptive` on, busy channels are visited several times in it, so it takes longer.
 - `scan.overflow`: APs lost because one channel returned more than 64.
 - `survey.dropped`: new BSSIDs not added because the table was full.
 - `rec.elapsed_s`: seconds since the open session started (device uptime, so it
@@ -140,6 +142,7 @@ the header, or damaged; `created` is then `0`).
 | `scan_mode` | `"passive"` / `"active"` | passive | active sends probe requests |
 | `dwell_ms` | 50..1500 | 120 | per-channel listen time |
 | `channels` | int[] subset of 1..13 | 1..13 | |
+| `adaptive` | bool | false | scan channels where APs were just heard more often ([architecture.md](architecture.md#channel-order)); absent in older firmware |
 | `autostart` | bool | true | start scan + record at boot |
 | `ble_passkey` | 6-digit int | Kconfig `SVY_BLE_DEFAULT_PASSKEY` | write-only |
 

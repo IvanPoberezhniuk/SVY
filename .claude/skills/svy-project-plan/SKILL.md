@@ -81,7 +81,8 @@ Not yet final. Do not present these as confirmed:
 - when to move to flash-encryption release + Secure Boot (needs approval);
 - the OUI vendor list: full IEEE list (~1 MB raw) vs trimmed (~200 KB gz);
 - where to host the web app over HTTPS (GitHub Pages or other) for phone use;
-- the per-channel dwell (120 ms now): measure the AP hit rate at 120/240/360 ms;
+- the per-channel dwell (120 ms now) and the channel order (even now; `adaptive` is built but off):
+  measure both with `svy.py device scan-test --adaptive` before changing a default;
 - whether the USB link needs authentication (today: physical access = full control);
 - 5 GHz scanning: not possible on the ESP32-S3 (2.4 GHz only). An ESP32-C5 would be needed;
 - whether to add the M100-5883 compass for heading.

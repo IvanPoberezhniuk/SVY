@@ -6,6 +6,8 @@ export interface Draft {
   dwell: string;
   /** Ascending. */
   channels: number[];
+  /** undefined: the firmware does not have it. */
+  adaptive: boolean | undefined;
   autostart: boolean;
   /** '' = keep the current passkey. */
   passkey: string;

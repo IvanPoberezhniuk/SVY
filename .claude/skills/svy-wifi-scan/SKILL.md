@@ -65,6 +65,14 @@ since removed SoftAP on). The current setup is the 2026-12-17 "Bluetooth off" on
 - **Still open:** a longer dwell (fewer misses, longer sweep) or keep 120 ms. Measure the hit rate at 120 / 240 / 360 ms against a
   phone's AP list before choosing.
 
+## Channel order and scan-test (2026-12-19)
+
+- `svy_scan_sched.c` (pure, `test_scan_sched.c`) picks the next channel. Even order is the
+  default; config `adaptive` visits busy channels more often. Rules and bounds:
+  `docs/architecture.md`, "Channel order". A sweep = every enabled channel visited at least once.
+- `svy.py device scan-test` compares dwell times and orders. **No bench result yet**; keep
+  120 ms and even order until there is one.
+
 ## Coexistence
 
 Only Wi-Fi scan and BLE share the radio; the USB link does not use it.

@@ -749,6 +749,131 @@ class Link:
         return doc
 
 
+def scan_test_settings(dwells: str, with_adaptive: bool) -> list[dict]:
+    out = [{"dwell_ms": int(d)} for d in dwells.split(",")]
+    if any(not 50 <= s["dwell_ms"] <= 1500 for s in out):
+        raise ValueError("--dwell: 50..1500 ms, comma separated")
+    if with_adaptive:
+        out = [{**s, "adaptive": a} for s in out for a in (False, True)]
+    return out
+
+
+def scan_test_window(link, setting: dict, slices: int, slice_s: float) -> dict:
+    """Runs one setting. Returns its sweep count and time, and for each slice
+    the BSSIDs heard in it ({bssid: sightings})."""
+    import time
+
+    def drain(seconds: float) -> None:     # wait, but keep reading the port
+        for _frame in link.frames(time.monotonic() + seconds):
+            pass
+
+    def scan() -> dict:
+        st = link.json("GET", "/api/status")["scan"]
+        if not st["run"]:
+            raise LinkError("the scanner was stopped during the test")
+        return st
+
+    link.json("POST", "/api/config", setting)
+    # The sweep in progress still mixes both settings: let it end, and one more.
+    start = scan()["sweeps"]
+    deadline = time.monotonic() + 60.0
+    while scan()["sweeps"] < start + 2:
+        if time.monotonic() > deadline:
+            raise LinkError("no sweep finished in 60 s")
+        drain(0.2)
+    link.json("POST", "/api/survey/clear", {})
+    first, t0 = scan(), time.monotonic()
+    since, seen, totals = 0, [], {}
+    for _ in range(slices):
+        drain(slice_s)
+        heard = {}
+        while True:
+            page = link.json("GET", f"/api/live/aps?since={since}&limit=200")
+            for ap in page["aps"]:
+                n = ap["n"] - totals.get(ap["bssid"], 0)
+                totals[ap["bssid"]] = ap["n"]
+                heard[ap["bssid"]] = heard.get(ap["bssid"], 0) + n
+            since = page["next"]
+            if not page["more"]:
+                break
+        seen.append(heard)
+    last, seconds = scan(), time.monotonic() - t0
+    return {"setting": setting, "sweeps": last["sweeps"] - first["sweeps"], "seconds": seconds,
+            "errors": last["errors"] - first["errors"], "slices": seen}
+
+
+def scan_test_rows(windows: list[dict]) -> list[dict]:
+    """One row per setting, its windows pooled. All rows are measured against
+    the same reference: every AP heard by any setting."""
+    every = {b for w in windows for s in w["slices"] for b in s}
+    rows = []
+    settings = []
+    for w in windows:
+        if w["setting"] not in settings:
+            settings.append(w["setting"])
+    for setting in settings:
+        ws = [w for w in windows if w["setting"] == setting]
+        slices = [s for w in ws for s in w["slices"]]
+        sweeps, seconds = sum(w["sweeps"] for w in ws), sum(w["seconds"] for w in ws)
+        sightings = sum(sum(s.values()) for s in slices)
+        ref = len(every)
+        rows.append({
+            **setting, "sweeps": sweeps, "sweep_s": seconds / sweeps if sweeps else None,
+            "aps": len({b for s in slices for b in s}), "reference": ref,
+            # Even order visits a channel once per sweep, so this is the hit rate per visit.
+            "hit_per_sweep": sightings / sweeps / ref if sweeps and ref and not setting.get("adaptive") else None,
+            "heard_per_slice": sum(len(s) for s in slices) / len(slices) / ref if slices and ref else None,
+            "per_ap_min": sightings / ref / (seconds / 60.0) if ref and seconds else None,
+            "errors": sum(w["errors"] for w in ws),
+        })
+    return rows
+
+
+def scan_test(link, args) -> None:
+    settings = scan_test_settings(args.dwell, args.adaptive)
+    slices = max(1, round(args.seconds / args.slice))
+    before = link.json("GET", "/api/config")
+    if args.adaptive and "adaptive" not in before:
+        raise LinkError("this firmware has no adaptive channel order: flash the current one or drop --adaptive")
+    status = link.json("GET", "/api/status")
+    if not status["scan"]["run"]:
+        raise LinkError("the scanner is stopped: start it first")
+    if status["ble"]["on"]:
+        print("warning: Bluetooth is on and takes part of the radio; press BOOT to turn it off", file=sys.stderr)
+    total_s = args.rounds * len(settings) * args.seconds
+    print(f"{len(settings)} settings x {args.rounds} rounds, at least {total_s / 60:.0f} min. Keep the payload still. "
+          "The live table is cleared; recording goes on; your settings are restored at the end.", file=sys.stderr)
+    restore = {k: before[k] for k in ("dwell_ms", "adaptive") if k in before}
+    windows = []
+    try:
+        # Rounds: the radio scene drifts, so each setting is tried early and late.
+        for r in range(args.rounds):
+            for setting in settings:
+                print(f"round {r + 1}: {setting}", file=sys.stderr)
+                windows.append(scan_test_window(link, setting, slices, args.slice))
+    finally:
+        try:
+            link.json("POST", "/api/config", restore)
+        except (LinkError, OSError) as exc:
+            print(f"error: settings NOT restored ({exc}); set them back to {restore}", file=sys.stderr)
+        if windows:
+            print_scan_test(scan_test_rows(windows), args.slice)
+
+
+def print_scan_test(rows: list[dict], slice_s: float) -> None:
+    def num(v, fmt: str) -> str:
+        return "-" if v is None else format(v, fmt)
+
+    print(f"reference: {rows[0]['reference']} APs heard by any setting")
+    print(f"{'dwell':>6} {'order':>9} {'sweep s':>8} {'APs':>5} {'hit/sweep':>10} "
+          f"{f'in {slice_s:g} s':>9} {'per AP/min':>11} {'errors':>7}")
+    for r in rows:
+        print(f"{r['dwell_ms']:>6} {'adaptive' if r.get('adaptive') else 'even' if 'adaptive' in r else 'as set':>9} "
+              f"{num(r['sweep_s'], '.2f'):>8} {r['aps']:>5} {num(r['hit_per_sweep'], '.0%'):>10} "
+              f"{num(r['heard_per_slice'], '.0%'):>9} {num(r['per_ap_min'], '.1f'):>11} {r['errors']:>7}")
+    print(f"'in {slice_s:g} s' decides: the share of those APs heard at least once while passing for {slice_s:g} s.")
+
+
 def cmd_device(args) -> None:
     import time
 
@@ -787,6 +912,8 @@ def cmd_device(args) -> None:
         elif args.action == "set-key":
             doc = json.loads(Path(args.keyfile).read_text())
             print(json.dumps(link.json("POST", "/api/key", {"pub": doc["pub"]})))
+        elif args.action == "scan-test":
+            scan_test(link, args)
         elif args.action == "logs":
             print("following logs, Ctrl+C to stop", file=sys.stderr)
             while True:
@@ -916,6 +1043,12 @@ def main(argv: list[str] | None = None) -> None:
     sk = dsub.add_parser("set-key", help="provision the public key of an owner key file")
     sk.add_argument("keyfile")
     dsub.add_parser("logs")
+    st = dsub.add_parser("scan-test", help="measure how many APs are heard at each dwell time")
+    st.add_argument("--dwell", default="120,240,360", help="ms, comma separated")
+    st.add_argument("--adaptive", action="store_true", help="also try each dwell with the adaptive channel order")
+    st.add_argument("--seconds", type=float, default=60.0, help="per setting and round")
+    st.add_argument("--slice", type=float, default=10.0, help="seconds an AP is in range in flight")
+    st.add_argument("--rounds", type=int, default=3)
     cl = dsub.add_parser("call", help="raw request")
     cl.add_argument("method")
     cl.add_argument("path")

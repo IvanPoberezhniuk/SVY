@@ -7,6 +7,7 @@ export const toDraft = (c: Config): Draft => ({
   mode: c.scan_mode,
   dwell: String(c.dwell_ms),
   channels: [...c.channels].sort((a, b) => a - b),
+  adaptive: c.adaptive,
   autostart: c.autostart,
   passkey: '',
 });
@@ -17,6 +18,7 @@ export function configUpdate(c: Config, d: Draft): ConfigUpdate {
   if (d.mode !== c.scan_mode) u.scan_mode = d.mode;
   if (Number(d.dwell) !== c.dwell_ms) u.dwell_ms = Number(d.dwell);
   if (d.channels.join() !== [...c.channels].sort((a, b) => a - b).join()) u.channels = d.channels;
+  if (d.adaptive !== c.adaptive) u.adaptive = d.adaptive;
   if (d.autostart !== c.autostart) u.autostart = d.autostart;
   if (d.passkey !== '') u.ble_passkey = Number(d.passkey);
   return u;

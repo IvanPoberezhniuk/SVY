@@ -22,7 +22,7 @@ class MockDevice implements Device {
   readonly full = true;
   readonly name = 'mock payload';
   private t0 = Date.now();
-  private cfg = { scan_mode: 'passive', dwell_ms: 120, channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], autostart: true };
+  private cfg = { scan_mode: 'passive', dwell_ms: 120, channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], adaptive: false, autostart: true };
   private key: { set: boolean; kid: string | null; pub: string | null } = { set: false, kid: null, pub: null };
   private scanRun = true;
   private rec = 'no_key';

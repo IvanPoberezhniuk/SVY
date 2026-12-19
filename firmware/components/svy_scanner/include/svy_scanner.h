@@ -36,12 +36,13 @@ typedef struct {
     uint32_t sightings;
     uint32_t errors;
     uint32_t overflow;
-    uint32_t last_sweep_ms;    /* duration of the last full sweep */
+    uint32_t last_sweep_ms;    /* time to visit every channel at least once */
 } svy_scanner_stats_t;
 
 esp_err_t svy_scanner_start(svy_scanner_sink_t sink);
 void svy_scanner_set_running(bool run);
-void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask);
+/* adaptive: visit channels with APs more often (svy_scan_sched.h). */
+void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask, bool adaptive);
 void svy_scanner_get_stats(svy_scanner_stats_t *out);
 
 #endif /* SVY_SCANNER_H */

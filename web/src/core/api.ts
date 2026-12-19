@@ -74,6 +74,8 @@ export interface Config {
   scan_mode: 'passive' | 'active';
   dwell_ms: number;
   channels: number[];
+  /** Scan busy channels more often (newer firmware; absent before). */
+  adaptive?: boolean;
   autostart: boolean;
 }
 

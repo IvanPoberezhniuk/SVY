@@ -3,6 +3,9 @@
 Checks that the committed vectors still match the reference writer, so a
 format change without regenerated vectors fails here."""
 
+import argparse
+import contextlib
+import io
 import json
 import sys
 import unittest
@@ -53,6 +56,57 @@ class VectorTests(unittest.TestCase):
         other = svy.priv_from_scalar(b"\x01" * 32)
         with self.assertRaisesRegex(ValueError, "wrong key"):
             svy.open_session((VEC / "v1_session.svy").read_bytes(), other)
+
+    def test_scan_test_restores_settings(self):
+        """scan-test against a fake payload: pooled rows, config put back."""
+        class FakeLink:
+            def __init__(self, fail_after=None):
+                self.cfg = {"dwell_ms": 120, "adaptive": False}
+                self.sweeps = self.n = self.posts = 0
+                self.fail_after = fail_after
+
+            def frames(self, deadline):
+                return iter(())
+
+            def json(self, method, path, body=None):
+                if path == "/api/config":
+                    if method == "POST":
+                        self.posts += 1
+                        self.cfg.update(body)
+                    return dict(self.cfg)
+                if path == "/api/status":
+                    self.sweeps += 1
+                    if self.posts == self.fail_after:
+                        raise svy.LinkError("cable out")
+                    return {"scan": {"run": True, "sweeps": self.sweeps, "errors": 0}, "ble": {"on": False}}
+                if path == "/api/survey/clear":
+                    self.n = 0
+                    return {}
+                self.n += 1
+                aps = [{"bssid": "a", "n": self.n}]
+                if self.cfg["dwell_ms"] == 240:       # only the long dwell hears b
+                    aps.append({"bssid": "b", "n": self.n})
+                return {"aps": aps, "next": self.n, "more": False}
+
+        args = argparse.Namespace(dwell="120,240", adaptive=False, seconds=0.02, slice=0.01, rounds=2)
+        link, out = FakeLink(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            svy.scan_test(link, args)
+        self.assertEqual(link.cfg, {"dwell_ms": 120, "adaptive": False})
+        self.assertIn("reference: 2 APs", out.getvalue())
+
+        w = svy.scan_test_window(FakeLink(), {"dwell_ms": 120}, 2, 0.0)
+        v = svy.scan_test_window(FakeLink(), {"dwell_ms": 240}, 2, 0.0)
+        self.assertEqual(w["slices"], [{"a": 1}, {"a": 1}])     # new sightings, not the running total
+        short, long = svy.scan_test_rows([w, v])
+        self.assertEqual((short["aps"], short["heard_per_slice"]), (1, 0.5))
+        self.assertEqual((long["aps"], long["heard_per_slice"]), (2, 1.0))
+
+        link = FakeLink(fail_after=2)                          # breaks in the second window
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(svy.LinkError):
+                svy.scan_test(link, args)
+        self.assertEqual(link.cfg["dwell_ms"], 120)
 
     def test_exports_run(self):
         s = svy.open_session((VEC / "v1_session.svy").read_bytes(), self.owner)

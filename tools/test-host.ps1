@@ -72,6 +72,10 @@ try {
         "-I$gps/include", "-I$rec/include", "-I$scan/include", "-isystem", $minmeaDir,
         "Tests/esp32/test_scan_util.c", "$scan/svy_scan_util.c"
     ))
+    Build-And-Run "test_scan_sched" ($common + @(
+        "-I$gps/include", "-I$rec/include", "-I$scan/include", "-isystem", $minmeaDir,
+        "Tests/esp32/test_scan_sched.c", "$scan/svy_scan_sched.c", "$scan/svy_scan_util.c"
+    ))
     Build-And-Run "test_store_probe" ($common + @(
         "-I$seal/include", "Tests/esp32/test_store_probe.c", "$seal/svy_store_probe.c"
     ))

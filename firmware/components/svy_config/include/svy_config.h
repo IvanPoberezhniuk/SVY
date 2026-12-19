@@ -25,6 +25,7 @@ typedef struct {
     bool scan_active;                      /* false = passive (default) */
     uint16_t dwell_ms;                     /* SVY_CFG_DWELL_MIN_MS..MAX_MS */
     uint16_t channel_mask;                 /* bit n = channel n, 1..13 */
+    bool adaptive;                         /* busy channels more often; default off */
     bool autostart;
     uint32_t ble_passkey;                  /* 0..SVY_CFG_PASSKEY_MAX */
 } svy_config_t;
