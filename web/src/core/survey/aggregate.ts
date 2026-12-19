@@ -20,6 +20,7 @@ export interface ApRow {
   first: number;     // unix s, 0 if never time-valid
   last: number;
   seq?: number;      // live table only
+  sessions?: number[]; // merged survey only: ids of the sessions that saw it, ascending
   best: LatLon | null;
   est: LatLon | null;
 }
@@ -86,6 +87,16 @@ export function aggregate(records: SvyRecord[]): ApRow[] {
   const agg = new Aggregator();
   for (const r of records) agg.add(r);
   return agg.rows();
+}
+
+/** Which of the parts saw each AP (by BSSID), in the order of the parts. */
+export function seenIn<T>(parts: readonly { name: T; records: readonly SvyRecord[] }[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const { name, records } of parts) {
+    const here = new Set(records.filter((r) => r.type === REC_OBS).map((r) => bssidStr(r.bssid)));
+    for (const b of here) out.set(b, [...(out.get(b) ?? []), name]);
+  }
+  return out;
 }
 
 /** Map position of an AP: the centroid if known, else the best sighting. */

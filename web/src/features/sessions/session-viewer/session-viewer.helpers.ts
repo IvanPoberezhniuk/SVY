@@ -20,7 +20,7 @@ export function downloadItems({ base, records, parts, report }: {
 }): MenuAction[] {
   return [
     {
-      key: 'report', label: 'Report', hint: 'web page: summary, map, AP list; print it to PDF',
+      key: 'report', label: 'Printable report', hint: 'web page: summary, map, AP list; open it and print (Ctrl+P)',
       onSelect: () => download(`${base}-report.html`, surveyReport({
         ...report, vendorOf, colors: theme.report, generatedUnix: Math.floor(Date.now() / 1000),
       }), 'text/html'),

@@ -11,7 +11,9 @@ export const SEC_CLASS = { open: s.secOpen, weak: s.secWeak, ok: s.secOk };
  *  names end in "…", full name in the tooltip). Text is right-aligned except
  *  `left` columns (every header carries a fixed-width sort icon, so labels
  *  never shift); `num` columns sort high-to-low first. */
-export const COLUMNS: { key: SortKey; label: string; ch: number; num?: boolean; left?: boolean }[] = [
+export interface Column { key: SortKey; label: string; ch: number; num?: boolean; left?: boolean }
+
+export const COLUMNS: Column[] = [
   { key: 'ssid', label: 'SSID', ch: 20, left: true },
   { key: 'bssid', label: 'BSSID', ch: 17 },        // aa:bb:cc:dd:ee:ff
   { key: 'ch', label: 'Ch', ch: 2, num: true },
@@ -22,5 +24,14 @@ export const COLUMNS: { key: SortKey; label: string; ch: number; num?: boolean; 
   { key: 'pos', label: 'Position', ch: 22 },       // -33.12345, -151.12345
 ];
 
+/** Merged survey: the sessions each AP was seen in, right after its name so
+ *  it shows on a phone too. A longer list ends in "…", in full in the tooltip. */
+export const SURVEY_COLUMNS: Column[] = [
+  COLUMNS[0]!,
+  { key: 'sessions', label: 'Sessions', ch: 14, left: true }, // #10, #11, #12
+  ...COLUMNS.slice(1),
+];
+
 /** Total table width: every column plus its two space-3 paddings. */
-export const TABLE_WIDTH = `calc(${COLUMNS.reduce((n, c) => n + colCh(c), 0)}ch + ${COLUMNS.length * 2} * var(--space-3))`;
+export const tableWidth = (cols: Column[]): string =>
+  `calc(${cols.reduce((n, c) => n + colCh(c), 0)}ch + ${cols.length * 2} * var(--space-3))`;

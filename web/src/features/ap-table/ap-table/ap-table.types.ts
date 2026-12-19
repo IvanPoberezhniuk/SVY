@@ -16,4 +16,4 @@ export interface Props {
   onCount?: (label: string) => void;
 }
 
-export type SortKey = 'ssid' | 'bssid' | 'ch' | 'auth' | 'rssi' | 'n' | 'last' | 'pos';
+export type SortKey = 'ssid' | 'sessions' | 'bssid' | 'ch' | 'auth' | 'rssi' | 'n' | 'last' | 'pos';

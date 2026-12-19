@@ -5,7 +5,7 @@
 // SSIDs are chosen by strangers: every value goes through html(), and the
 // page's CSP blocks scripts and any request even if one slipped through.
 
-import { aggregate, apPos, type ApRow, type LatLon } from './aggregate';
+import { aggregate, apPos, seenIn, type ApRow, type LatLon } from './aggregate';
 import { SVY_STATE_TEXT } from './state-text';
 import { authClass, authName, durationStr, latLonStr, PHY_WPS, utcStr } from '../format';
 import { lat, lon, posValid, REC_OBS, REC_TRACK, timeValid, type SvyRecord } from '../crypto/record';
@@ -158,6 +158,8 @@ export function surveyReport(input: ReportInput): string {
   const maxCh = Math.max(1, ...perCh.map((x) => x.n));
   const vendors = aps.map((ap) => input.vendorOf(ap.bssid));
   const withVendor = vendors.some((v) => v !== '');
+  const merged = parts.length > 1;
+  const sessionsOf = seenIn(parts.map((p) => ({ name: p.name, records: p.session.records })));
 
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -202,11 +204,12 @@ ${input.skipped.length > 0 ? `<p><strong>Not included:</strong> ${html(input.ski
 <h2>Access points</h2>
 <p class="dim">Open and weakly protected first, then by signal.</p>
 <div class="wide aps">${table(
-  ['Name', 'BSSID', ...(withVendor ? ['Vendor'] : []), 'Ch', 'Security', 'Best dBm', 'Seen', 'Position'],
+  ['Name', ...(merged ? ['Sessions'] : []), 'BSSID', ...(withVendor ? ['Vendor'] : []), 'Ch', 'Security', 'Best dBm', 'Seen', 'Position'],
   aps.map((ap, i) => {
     const pos = apPos(ap);
     return [
       ap.hidden || !ap.ssid ? '<span class="dim">hidden</span>' : `<bdi>${html(ap.ssid)}</bdi>`,
+      ...(merged ? [html((sessionsOf.get(ap.bssid) ?? []).join(', '))] : []),
       `<span class="mono">${html(ap.bssid)}</span>`, ...(withVendor ? [html(vendors[i]!)] : []), String(ap.ch),
       html(authName(ap.auth) + ((ap.phy & PHY_WPS) !== 0 ? ' + WPS' : '')), String(ap.rssi), String(ap.n),
       pos ? `<span class="mono">${latLonStr(pos[0], pos[1])}</span>` : '<span class="dim">no fix</span>',

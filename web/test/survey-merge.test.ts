@@ -58,7 +58,8 @@ describe('merged survey', () => {
   it('is one AP seen in both, with the routes kept apart', () => {
     const d = surveyMapData(s);
     expect(d.aps).toHaveLength(1);
-    expect(d.aps[0]).toMatchObject({ n: 2, rssi: -50, ch: 11, first: 1797408010, last: 1797500000 });
+    expect(d.aps[0]).toMatchObject({ n: 2, rssi: -50, ch: 11, first: 1797408010, last: 1797500000, sessions: [1, 2] });
+    expect(report(s)).toContain('<td>#1, #2</td>');
     expect(d.aps[0]!.est![1]).toBeGreaterThan(30.0005);       // pulled to the stronger sighting
     expect(overlayData(d, null).track.features).toHaveLength(2);
     expect(surveyMeta(s, 1)).toBe('#1, #2 · 2026-12-16 to 2026-12-17 · 6 records · 1 AP');

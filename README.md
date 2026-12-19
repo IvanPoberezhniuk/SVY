@@ -73,7 +73,7 @@ Use Chrome or Edge on a PC, or Chrome on Android. The app needs HTTPS or `localh
    **Keep the backup. Without it nobody can read the recordings.**
 3. Recording now starts by itself at every power-up. Without a key, nothing is written.
 4. After the flight, open **Sessions** over USB and click a session to decrypt and view it. Select several and press
-   **Open together** to see them as one survey. **Download → Report** saves a page you can print to PDF.
+   **Open together** to see them as one survey. **Download → Printable report** saves a page you can print to PDF.
 
 **Bluetooth** is off at power-up, because it halves the scan speed. Press the BOOT button to turn it on (the LED blinks
 magenta); it turns off on the next press, or after 3 minutes without a connection. The default pairing passkey is

@@ -13,8 +13,8 @@ import {
   type Sort,
 } from '@/shared/ui';
 
-import { COLUMNS, MAX_ROWS, SEC_CLASS, TABLE_WIDTH } from './ap-table.constants';
-import { colCh, filterSort, noTextSelect, posStr } from './ap-table.helpers';
+import { COLUMNS, MAX_ROWS, SEC_CLASS, SURVEY_COLUMNS, tableWidth } from './ap-table.constants';
+import { colCh, filterSort, noTextSelect, posStr, sessionsStr } from './ap-table.helpers';
 import s from './ap-table.module.css';
 import { type Props, type SortKey } from './ap-table.types';
 
@@ -23,6 +23,8 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
   const [sort, setSort] = useState<Sort<SortKey>>({ key: 'rssi', desc: true });
   const shownRows = useThrottledValue(rows, throttleMs);
   const sorted = useMemo(() => filterSort(shownRows, filter, sort.key, sort.desc), [shownRows, filter, sort]);
+  const survey = shownRows.some((ap) => ap.sessions !== undefined);
+  const columns = survey ? SURVEY_COLUMNS : COLUMNS;
   const body = useRef<HTMLTableSectionElement>(null);
   const count = sorted.length > MAX_ROWS
     ? `${MAX_ROWS} of ${sorted.length} shown (${shownRows.length})`
@@ -40,7 +42,7 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
       <div className={s.bar}>
         <SearchField
           className={s.filter}
-          placeholder="filter SSID / BSSID / security"
+          placeholder={survey ? 'filter SSID / BSSID / security / #session' : 'filter SSID / BSSID / security'}
           aria-label="filter access points"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -48,13 +50,13 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
         {!onCount && <Count>{count}</Count>}
       </div>
       <TableContainer className={cx(s.scroll, bounded && s.bounded)}>
-        <Table fixed style={{ width: TABLE_WIDTH }}>
+        <Table fixed style={{ width: tableWidth(columns) }}>
           <colgroup>
-            {COLUMNS.map((c) => <col key={c.key} style={{ width: `calc(${colCh(c)}ch + 2 * var(--space-3))` }} />)}
+            {columns.map((c) => <col key={c.key} style={{ width: `calc(${colCh(c)}ch + 2 * var(--space-3))` }} />)}
           </colgroup>
           <TableHead>
             <TableRow>
-              {COLUMNS.map((c) => (
+              {columns.map((c) => (
                 <TableCell key={c.key} align={c.left ? 'left' : 'right'} {...sortCellProps(sort, c.key, setSort, !!c.num)}>
                   {c.label}
                 </TableCell>
@@ -66,6 +68,7 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
               <TableRow key={ap.bssid} data-bssid={ap.bssid} selected={ap.bssid === selected} onClick={() => onPick(ap.bssid)}
                 onDoubleClick={onZoom && (() => onZoom(ap.bssid))} onMouseDown={onZoom && noTextSelect}>
                 <TableCell align="left" muted={ap.hidden} title={ap.hidden ? undefined : ap.ssid}>{ap.hidden || !ap.ssid ? '<hidden>' : ap.ssid}</TableCell>
+                {survey && <TableCell align="left" title={`seen in ${sessionsStr(ap)}`}>{sessionsStr(ap)}</TableCell>}
                 <TableCell>{ap.bssid}</TableCell>
                 <TableCell>{ap.ch}</TableCell>
                 <TableCell className={SEC_CLASS[authClass(ap.auth)]} title={`${cipherStr(ap.cipher)} ${phyStr(ap.phy)}`}>{authName(ap.auth)}</TableCell>
@@ -76,7 +79,7 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
               </TableRow>
             ))}
             {sorted.length === 0 && (
-              <TableEmptyRow colSpan={COLUMNS.length}>
+              <TableEmptyRow colSpan={columns.length}>
                 {shownRows.length === 0 ? 'no access points yet' : 'no access points match the filter'}
               </TableEmptyRow>
             )}

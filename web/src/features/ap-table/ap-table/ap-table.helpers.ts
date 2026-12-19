@@ -18,21 +18,28 @@ export function posStr(ap: ApRow): string | null {
 /** Column width in ch: its widest value or its label plus the sort arrow. */
 export const colCh = (c: { label: string; ch: number }): number => Math.max(c.ch, c.label.length + 2);
 
+/** "#3, #7" */
+export const sessionsStr = (ap: ApRow): string => (ap.sessions ?? []).map((id) => `#${id}`).join(', ');
+
 export function value(ap: ApRow, k: SortKey): string | number {
   switch (k) {
     case 'auth': return authName(ap.auth);
     case 'ssid': return ap.hidden ? '' : ap.ssid;
     // North to south, APs without a position last (ascending) or first.
     case 'pos': return apPos(ap)?.[0] ?? -999;
+    // By the first session that saw it.
+    case 'sessions': return ap.sessions?.[0] ?? 0;
     default: return ap[k];
   }
 }
 
-/** Filter (case-insensitive over SSID, BSSID, security) then sort. */
+/** Filter (case-insensitive over SSID, BSSID, security; "#3" also finds the
+ *  APs seen in session 3) then sort. */
 export function filterSort(rows: ApRow[], filter: string, key: SortKey, desc: boolean): ApRow[] {
   const f = filter.trim().toLowerCase();
   const out = f
-    ? rows.filter((ap) => `${ap.ssid} ${ap.bssid} ${authName(ap.auth)}`.toLowerCase().includes(f))
+    ? rows.filter((ap) => `${ap.ssid} ${ap.bssid} ${authName(ap.auth)}`.toLowerCase().includes(f)
+      || ap.sessions?.some((id) => `#${id}` === f))
     : [...rows];
   const dir = desc ? -1 : 1;
   return out.sort((a, b) => {

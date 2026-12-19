@@ -1,4 +1,4 @@
-import { type LatLon, aggregate } from '@/core/survey/aggregate';
+import { type LatLon, aggregate, seenIn } from '@/core/survey/aggregate';
 import { SVY_STATE_TEXT } from '@/core/survey/state-text';
 import { surveyRecords, type Survey } from '@/core/survey/merge';
 import { lat, lon, posValid, REC_MARK, REC_TRACK } from '@/core/crypto/record';
@@ -44,7 +44,9 @@ export function sessionMapData(s: Session): MapData {
 
 export function surveyMapData(s: Survey): MapData {
   const parts = s.parts.map((p) => sessionMapData(p.session));
-  return { aps: aggregate(surveyRecords(s)), track: [], tracks: parts.map((p) => p.track), marks: parts.flatMap((p) => p.marks ?? []) };
+  const from = seenIn(s.parts.map((p) => ({ name: p.id, records: p.session.records })));
+  const aps = aggregate(surveyRecords(s)).map((ap) => ({ ...ap, sessions: from.get(ap.bssid) ?? [] }));
+  return { aps, track: [], tracks: parts.map((p) => p.track), marks: parts.flatMap((p) => p.marks ?? []) };
 }
 
 export const skippedText = (s: Survey): string[] => s.skipped.map((k) => `#${k.id}: ${k.reason}`);
