@@ -13,6 +13,7 @@ const PREFIX: Record<keyof Theme, string> = {
   size: 'size',
   zIndex: 'z',
   map: 'map',
+  report: 'report',
   motion: 'motion',
   opacity: 'opacity',
 };

@@ -137,6 +137,16 @@ export const theme = {
     popover: 1500,
     toast: 2000,
   },
+  /** Printed survey report (core/survey/report.ts): always light, for paper.
+   *  ap/alert pass the colour-blind check on white; alert also has its own shape. */
+  report: {
+    ink: '#191919',
+    dim: '#666666',
+    line: '#d9d9d9',
+    surface: '#ffffff',
+    ap: '#257de0',
+    alert: '#f47230',
+  },
   map: {
     /** 3D building extrusion colour on the dark / light vector style. */
     buildingDark: 'rgb(34,37,43)',

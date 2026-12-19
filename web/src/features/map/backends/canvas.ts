@@ -317,11 +317,12 @@ export class CanvasBackend implements MapBackend {
       g.stroke();
       g.restore();
     }
-    if (this.data.track.length > 1) {
+    for (const track of [this.data.track, ...(this.data.tracks ?? [])]) {
+      if (track.length < 2) continue;
       g.strokeStyle = C.accent;
       g.lineWidth = 2;
       g.beginPath();
-      this.data.track.forEach((p, i) => {
+      track.forEach((p, i) => {
         const [x, y] = this.toPx(p);
         if (i === 0) g.moveTo(x, y);
         else g.lineTo(x, y);

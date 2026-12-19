@@ -54,7 +54,8 @@ src/
                        connection.ts, mock.ts (dev only, `?mock`)
     crypto/            session.ts (.svy parse+decrypt), record.ts, keyfile.ts (scrypt N=2^15), bytes.ts
     survey/            aggregate.ts, export.ts (CSV/GeoJSON/KML/WiGLE), oui.ts,
-                       timeline.ts (playback)
+                       timeline.ts (playback), merge.ts (several sessions as one survey),
+                       report.ts (printable HTML; escape every value, SSIDs are hostile input)
   store/               live-store.ts (connect/disconnect, status, aps Map, track, logs;
                        topic revisions) + hooks: useLive, useStatus, useLink,
                        useOnLinkSettled, useUnlockedKey
@@ -170,6 +171,16 @@ Map settings (Live: last FAB, panel opens to its left; saved in
   `coalesce(name:<lang>, name:en, name:latin, name)`.
 `backends/style.ts` builds the style (pure, vitest); the backend applies it with
 `setStyle({diff: true})`, so markers survive a settings change.
+
+## Merged survey and report
+
+- Sessions: select two or more, "Open together" -> `openPart()` each, `buildSurvey()`, `SurveyViewer`.
+  Wrong-key, unreadable and empty sessions are skipped and named; damaged ones keep their verified
+  records. No playback (no common time axis), no URL. Routes go in `MapData.tracks`, never joined.
+- Exports take `parts` for a merged survey: CSV gets a leading `session` column, GeoJSON/KML one
+  track per session. Single-session exports still match `tools/svy.py`.
+- Report (Download menu, one session or a survey): self-contained, no scripts, CSP `default-src 'none'`,
+  colours from `theme.report`. A lost fix splits the route; distance counts only steps at >= 3.6 km/h.
 
 ## Decrypt in the browser
 

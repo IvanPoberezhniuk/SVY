@@ -90,11 +90,11 @@ export function overlayData(d: MapData, selected: string | null): Overlay {
     if (ap.bssid === selected) sel = f;
     else aps.push(f);
   }
-  const line = (pts: LatLon[] | undefined): FeatureCollection =>
-    fc(pts && pts.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map(ll) }, properties: {} }] : []);
+  const lines = (...tracks: LatLon[][]): FeatureCollection =>
+    fc(tracks.filter((t) => t.length >= 2).map((t) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: t.map(ll) }, properties: {} })));
   return {
-    trackAhead: line(d.trackAhead),
-    track: fc(d.track.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: d.track.map(ll) }, properties: {} }] : []),
+    trackAhead: lines(d.trackAhead ?? []),
+    track: lines(d.track, ...(d.tracks ?? [])),
     aps: fc(aps),
     apSel: fc(sel ? [sel] : []),
     marks: fc((d.marks ?? []).map((p) => point(p))),

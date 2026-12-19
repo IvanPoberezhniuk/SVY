@@ -5,6 +5,8 @@ import type { MapPrefs } from './map-prefs';
 export interface MapData {
   aps: ApRow[];
   track: LatLon[];
+  /** Merged survey: each session's route, drawn like `track`, never joined. */
+  tracks?: LatLon[][];
   /** Session playback: the route not flown yet, drawn dim under `track`. */
   trackAhead?: LatLon[];
   marks?: LatLon[];
@@ -71,7 +73,7 @@ export interface MapEvents {
 }
 
 export function boundsPoints(d: MapData, apPos: (ap: ApRow) => LatLon | null): LatLon[] {
-  const pts: LatLon[] = [...d.track];
+  const pts: LatLon[] = [d.track, ...(d.tracks ?? [])].flat();
   for (const ap of d.aps) {
     const p = apPos(ap);
     if (p) pts.push(p);

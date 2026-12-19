@@ -18,15 +18,22 @@ const csvRow = (cells: (string | number)[]): string => cells.map(csvCell).join('
 
 const TYPE_NAMES: Record<number, string> = { [REC_OBS]: 'obs', [REC_TRACK]: 'track', [REC_MARK]: 'mark' };
 
-export function exportCsv(records: SvyRecord[]): string {
+/** One session of a merged survey. With parts, each record or track says which
+ *  session it is from; without, the output is that of tools/svy.py. */
+export interface ExportPart { name: string; records: SvyRecord[] }
+
+export function exportCsv(records: SvyRecord[], parts?: ExportPart[]): string {
   let out = csvRow([
+    ...(parts ? ['session'] : []),
     'type', 'seq', 'utc', 'unix_s', 'ms', 'uptime_ms', 'lat', 'lon', 'alt_m', 'pos_valid', 'interp',
     'sats', 'hdop', 'speed_kmh', 'course_deg', 'bssid', 'ssid', 'hidden', 'channel', 'rssi', 'auth',
     'cipher', 'phy',
   ]);
-  for (const r of records) {
+  const rows = parts ? parts.flatMap((p) => p.records.map((r) => ({ r, from: [p.name] }))) : records.map((r) => ({ r, from: [] }));
+  for (const { r, from } of rows) {
     const obs = r.type === REC_OBS;
     out += csvRow([
+      ...from,
       TYPE_NAMES[r.type] ?? '?', r.seq, isoTime(r), r.unixS, r.ms, r.uptimeMs,
       lat(r).toFixed(7), lon(r).toFixed(7), r.altDm / 10, posValid(r) ? 1 : 0,
       (r.flags & F_POS_INTERP) !== 0 ? 1 : 0, r.sats,
@@ -42,7 +49,12 @@ export function exportCsv(records: SvyRecord[]): string {
 const trackCoords = (records: SvyRecord[]): [number, number][] =>
   records.filter((r) => r.type === REC_TRACK && posValid(r)).map((r) => [lon(r), lat(r)]);
 
-export function exportGeoJson(records: SvyRecord[]): string {
+/** Tracks to draw: one line per session, never joined across sessions. */
+const tracks = (records: SvyRecord[], parts?: ExportPart[]): { name: string; coords: [number, number][] }[] =>
+  (parts ? parts.map((p) => ({ name: `track ${p.name}`, coords: trackCoords(p.records) })) : [{ name: 'track', coords: trackCoords(records) }])
+    .filter((t) => t.coords.length >= 2);
+
+export function exportGeoJson(records: SvyRecord[], parts?: ExportPart[]): string {
   const features: object[] = [];
   for (const ap of aggregate(records)) {
     const pos = apPos(ap);
@@ -54,17 +66,18 @@ export function exportGeoJson(records: SvyRecord[]): string {
       properties: { ...props, auth: authName(ap.auth) },
     });
   }
-  const track = trackCoords(records);
-  if (track.length >= 2) {
-    features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: track }, properties: { name: 'track' } });
+  for (const { name, coords } of tracks(records, parts)) {
+    features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: { name } });
   }
-  for (const r of records) {
-    if (r.type === REC_MARK && posValid(r)) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [lon(r), lat(r)] },
-        properties: { name: `mark ${r.seq}`, utc: isoTime(r) },
-      });
+  for (const { name, records: recs } of parts ?? [{ name: '', records }]) {
+    for (const r of recs) {
+      if (r.type === REC_MARK && posValid(r)) {
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [lon(r), lat(r)] },
+          properties: { name: name ? `mark ${name}/${r.seq}` : `mark ${r.seq}`, utc: isoTime(r) },
+        });
+      }
     }
   }
   return JSON.stringify({ type: 'FeatureCollection', features }, null, 1);
@@ -73,7 +86,7 @@ export function exportGeoJson(records: SvyRecord[]): string {
 const xml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export function exportKml(records: SvyRecord[]): string {
+export function exportKml(records: SvyRecord[], parts?: ExportPart[]): string {
   const out = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>SVY session</name>',
@@ -88,10 +101,9 @@ export function exportKml(records: SvyRecord[]): string {
         `<Point><coordinates>${pos[1].toFixed(7)},${pos[0].toFixed(7)},0</coordinates></Point></Placemark>`,
     );
   }
-  const track = trackCoords(records);
-  if (track.length >= 2) {
-    const coords = track.map(([lo, la]) => `${lo.toFixed(7)},${la.toFixed(7)},0`).join(' ');
-    out.push(`<Placemark><name>track</name><LineString><coordinates>${coords}</coordinates></LineString></Placemark>`);
+  for (const t of tracks(records, parts)) {
+    const coords = t.coords.map(([lo, la]) => `${lo.toFixed(7)},${la.toFixed(7)},0`).join(' ');
+    out.push(`<Placemark><name>${xml(t.name)}</name><LineString><coordinates>${coords}</coordinates></LineString></Placemark>`);
   }
   out.push('</Document></kml>');
   return out.join('\n');
@@ -124,7 +136,7 @@ export function exportWigle(records: SvyRecord[]): string {
 
 export type ExportFormat = 'csv' | 'geojson' | 'kml' | 'wigle';
 
-export const EXPORTERS: Record<ExportFormat, { fn: (r: SvyRecord[]) => string; ext: string; mime: string }> = {
+export const EXPORTERS: Record<ExportFormat, { fn: (r: SvyRecord[], parts?: ExportPart[]) => string; ext: string; mime: string }> = {
   csv: { fn: exportCsv, ext: 'csv', mime: 'text/csv' },
   geojson: { fn: exportGeoJson, ext: 'geojson', mime: 'application/geo+json' },
   kml: { fn: exportKml, ext: 'kml', mime: 'application/vnd.google-earth.kml+xml' },

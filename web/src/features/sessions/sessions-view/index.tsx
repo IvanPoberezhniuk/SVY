@@ -1,5 +1,6 @@
 // Sealed sessions: a table to search, sort and select; download (one file or
-// a zip of the selection), decrypt on the phone, view, export, delete.
+// a zip of the selection), decrypt on the phone, view (one, or several merged
+// into one survey), export, delete.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -9,6 +10,7 @@ import { fileStamp } from '@/core/format';
 import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/crypto/session';
 import { unlockedKey } from '@/core/keys';
+import { buildSurvey, openPart, type Survey, type SurveyPart, type SurveySkip } from '@/core/survey/merge';
 import { useKeyGate, type GateAnchor } from '@/features/owner-key';
 import { sessionIdFromHash, useHash } from '@/shared/hooks/use-hash';
 import { download } from '@/shared/lib/download';
@@ -19,9 +21,9 @@ import {
   TableContainer, TableHead, TableRow, Text, toast, toastError, useConfirm, useIconMotion,
 } from '@/shared/ui';
 
-import { sessionFileName } from '../session-model';
+import { sessionFileName, skippedText } from '../session-model';
 import { filterSort, firstDesc, selectionState, type SortKey } from '../session-table';
-import { SessionViewer } from '../session-viewer';
+import { SessionViewer, SurveyViewer } from '../session-viewer';
 import { useSessions } from '../hooks/use-sessions';
 import { useTableView } from '../hooks/use-table-view';
 import s from './sessions-view.module.css';
@@ -37,6 +39,9 @@ export function SessionsView({ active }: { active: boolean }) {
   const { list, fetching, refresh } = useSessions(active);
   // `id`: the device session (its URL is #sessions/<id>); null for a local .svy file.
   const [viewing, setViewing] = useState<{ id: number | null; title: string; session: Session } | null>(null);
+  // Several sessions as one survey. It has no URL: it is closed by its back
+  // button, or by opening a #sessions/<id> link.
+  const [survey, setSurvey] = useState<Survey | null>(null);
   const routeId = sessionIdFromHash(useHash());
   // True when this tab added the #sessions/<id> history entry, so Back can pop it.
   const pushed = useRef(false);
@@ -59,7 +64,7 @@ export function SessionsView({ active }: { active: boolean }) {
   const localKid = loadKeyFileLocal()?.kid ?? null;
 
   // Esc clears the selection, unless a dialog, the viewer or a bulk job owns the moment.
-  const canClear = active && !busy && !viewing && selected.size > 0;
+  const canClear = active && !busy && !viewing && !survey && selected.size > 0;
   useHotkeys('esc', () => setSelected(new Set()), {
     enabled: canClear,
     enableOnFormTags: true,
@@ -133,6 +138,7 @@ export function SessionsView({ active }: { active: boolean }) {
   // that session (adjusted during render). A local file (id null) is closed
   // only by its back button.
   if (viewing && viewing.id !== null && viewing.id !== routeId) setViewing(null);
+  if (survey && routeId !== null) setSurvey(null);
   useEffect(() => {
     if (routeId === null) pushed.current = false;
   }, [routeId]);
@@ -195,6 +201,45 @@ export function SessionsView({ active }: { active: boolean }) {
     if (failed.length > 0) toast(`${failed.length} not downloaded: ${failed.join('; ')}`, 'err');
   };
 
+  // Fetch and decrypt the selection one by one. What cannot be read is left
+  // out and named in the viewer; nothing readable means no viewer.
+  const openTogether = async (anchor: GateAnchor): Promise<void> => {
+    const pick = [...picked].sort((a, b) => a.id - b.id);
+    if (busy || opening.current) return;
+    opening.current = true;
+    try {
+      if (!(await gate.unlock(anchor))) return;
+      const key = unlockedKey();
+      if (!key) return;
+      const totalBytes = pick.reduce((n, si) => n + si.bytes, 0) || 1;
+      const got: (SurveyPart | SurveySkip)[] = [];
+      let doneBytes = 0;
+      cancel.current = false;
+      for (const [i, si] of pick.entries()) {
+        if (cancel.current) break;
+        setBusy({ verb: 'Opening', done: i, total: pick.length, pct: (doneBytes / totalBytes) * 100 });
+        try {
+          got.push(openPart(si.id, await fetchBytes(si), key.priv));
+        } catch (e) {
+          got.push({ id: si.id, reason: errMsg(e) });
+        }
+        doneBytes += si.bytes;
+      }
+      if (cancel.current) {
+        toast('cancelled');
+        return;
+      }
+      const merged = buildSurvey(got);
+      if (merged.parts.length === 0) toast(`no session could be opened: ${skippedText(merged).join('; ')}`, 'err');
+      else setSurvey(merged);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
+      opening.current = false;
+    }
+  };
+
   const remove = async (pick: SessionInfo[]): Promise<void> => {
     const skip = pick.filter((si) => si.open);
     const del = pick.filter((si) => !si.open);
@@ -236,7 +281,7 @@ export function SessionsView({ active }: { active: boolean }) {
 
   // The viewer / locked page is a modal: rendered outside the list's scroll
   // box (so it cannot scroll away) over a backdrop, with the list inert.
-  const modalOpen = !!viewing || routeId !== null;
+  const modalOpen = !!viewing || !!survey || routeId !== null;
 
   return (
     <>
@@ -313,12 +358,13 @@ export function SessionsView({ active }: { active: boolean }) {
           </Card>
         </div>
         {active && !modalOpen && (busy || picked.length > 0) && (
-          <SelectionBar picked={picked} busy={busy} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
+          <SelectionBar picked={picked} busy={busy} onMerge={(at) => void openTogether(at)} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
             onCancel={() => { cancel.current = true; }} onClear={() => setSelected(new Set())} />
         )}
       </div>
       {modalOpen && <ModalBackdrop />}
       {viewing && <SessionViewer title={viewing.title} session={viewing.session} active={active} onBack={back} />}
+      {survey && routeId === null && <SurveyViewer survey={survey} onBack={() => setSurvey(null)} />}
       {routeId !== null && viewing?.id !== routeId && (
         <PendingPage id={routeId} list={list} onBack={back} openWith={openDevice} />
       )}
