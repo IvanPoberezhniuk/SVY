@@ -20,12 +20,21 @@ export interface DeviceEvents {
   closed(reason: string): void;
 }
 
+export interface RequestOptions {
+  timeoutMs?: number;
+  /** Abort rejects the request at once, even in the middle of a reply. Links
+   *  with short replies only (BLE, mock) may ignore it. */
+  signal?: AbortSignal;
+  /** Reply bytes received so far. */
+  onProgress?(bytes: number): void;
+}
+
 export interface Device {
   readonly kind: LinkKind;
   readonly name: string;
   /** True when the whole API is available (USB, mock). */
   readonly full: boolean;
-  request(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<Reply>;
+  request(method: string, path: string, body?: unknown, opts?: RequestOptions): Promise<Reply>;
   close(): Promise<void>;
 }
 

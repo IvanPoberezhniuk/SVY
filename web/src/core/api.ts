@@ -3,6 +3,7 @@
 
 import type { ApRow } from './survey/aggregate';
 import { device } from './link/connection';
+import type { RequestOptions } from './link/device';
 
 export type GpsStatus = 'not_present' | 'no_fix' | 'fix' | 'stale';
 export type RecState = 'off' | 'recording' | 'no_key' | 'no_time' | 'full' | 'error';
@@ -91,12 +92,12 @@ export class ApiError extends Error {
 
 const dec = new TextDecoder();
 
-async function raw(method: string, path: string, body?: unknown, timeoutMs?: number) {
+async function raw(method: string, path: string, body?: unknown, opts?: RequestOptions) {
   const d = device();
   if (d === null) throw new ApiError(0, 'offline', 'not connected: connect over USB or Bluetooth');
   let r;
   try {
-    r = await d.request(method, path, body, timeoutMs);
+    r = await d.request(method, path, body, opts);
   } catch (e) {
     throw new ApiError(0, 'offline', e instanceof Error ? e.message : String(e));
   }
@@ -127,8 +128,8 @@ export const api = {
   liveTrack: (since: number) => call<TrackPage>('GET', `/api/live/track?since=${since}`),
   sessions: () => call<{ sessions: SessionInfo[] }>('GET', '/api/sessions'),
   /** Sealed file bytes. ~91 KB/s over USB: the timeout grows with the size. */
-  async sessionBytes(id: number, bytes = 0): Promise<Uint8Array<ArrayBuffer>> {
-    return (await raw('GET', `/api/sessions/${id}`, undefined, 30000 + Math.ceil(bytes / 65536) * 1000)).data;
+  async sessionBytes(id: number, bytes = 0, opts: Omit<RequestOptions, 'timeoutMs'> = {}): Promise<Uint8Array<ArrayBuffer>> {
+    return (await raw('GET', `/api/sessions/${id}`, undefined, { ...opts, timeoutMs: 30000 + Math.ceil(bytes / 65536) * 1000 })).data;
   },
   deleteSession: (id: number) => call<{ ok: boolean }>('DELETE', `/api/sessions/${id}`),
   scan: (run: boolean) => call<{ ok: boolean }>('POST', '/api/scan', { run }),

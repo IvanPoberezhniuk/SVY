@@ -1,9 +1,7 @@
-import { useState } from 'react';
-
 import { bytesStr, utcDateStr, utcStr, utcTimeStr } from '@/core/format';
 import { clickAnchor } from '@/features/owner-key';
 import { cx } from '@/shared/lib/cx';
-import { Button, Checkbox, Icon, Spinner, TableCell, TableRow, Text } from '@/shared/ui';
+import { Button, Checkbox, Icon, ProgressRing, TableCell, TableRow, Text } from '@/shared/ui';
 import { statusWord } from '@/features/sessions/session-table';
 
 import s from '../../sessions-view.module.css';
@@ -11,13 +9,7 @@ import { type RowProps } from './session-row.types';
 import { stopClick } from '../../sessions-view.helpers';
 import { KeyCell } from '../key-cell';
 
-export function SessionRow({ info, localKid, checked, busy, onToggle, onView, onDownload, onDelete }: RowProps) {
-  // Fetching this file (~91 KB/s over USB): a spinner in place of the icon.
-  const [loading, setLoading] = useState(false);
-  const fetchFile = (): void => {
-    setLoading(true);
-    void onDownload().finally(() => setLoading(false));
-  };
+export function SessionRow({ info, localKid, checked, busy, progress, onToggle, onView, onDownload, onCancelDownload, onDelete }: RowProps) {
   return (
     <TableRow selected={checked} onClick={(e) => onView(clickAnchor(e))}>
       <TableCell align="left" className={s.check} onClick={stopClick}>
@@ -50,10 +42,21 @@ export function SessionRow({ info, localKid, checked, busy, onToggle, onView, on
             onClick={(e) => onView(e.currentTarget)}>
             <Icon name="eye" />
           </Button>
-          <Button iconOnly size="small" aria-label={`download session #${info.id}`} disabled={busy || loading}
-            aria-busy={loading} onClick={fetchFile}>
-            {loading ? <Spinner className={s.rowSpinner} /> : <Icon name="download" />}
-          </Button>
+          {/* While this file comes (~91 KB/s over USB) its percent takes the
+              icon's place, and a press cancels. In a bulk job it only shows
+              the percent: the selection bar has the cancel button. */}
+          {progress === undefined ? (
+            <Button iconOnly size="small" aria-label={`download session #${info.id}`} disabled={busy} onClick={onDownload}>
+              <Icon name="download" />
+            </Button>
+          ) : busy ? (
+            <ProgressRing pct={progress} tone="ok" className={s.rowRing} label={`session #${info.id} progress`} />
+          ) : (
+            <Button iconOnly size="small" className={s.rowRingBtn} title="Cancel download"
+              aria-label={`cancel download of session #${info.id}, ${progress}%`} onClick={onCancelDownload}>
+              <ProgressRing pct={progress} tone="ok" className={s.rowRing} />
+            </Button>
+          )}
           <Button iconOnly size="small" variant="danger" aria-label={`delete session #${info.id}`}
             disabled={busy || info.open} title={info.open ? 'Stop recording first' : undefined} onClick={onDelete}>
             <Icon name="trash" />

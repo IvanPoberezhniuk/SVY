@@ -65,6 +65,8 @@ with the request's `id`. Event frames may be interleaved between them.
 - **One request at a time.** The host waits for `RESP_END` (or a timeout:
   5 s, or 30 s plus 1 s per 64 KB for a session download) before sending the next `REQ`.
   A `REQ` that arrives while one is being answered is dropped.
+- **No abort.** The device always finishes a response. A host that cancels a
+  download discards the rest up to `RESP_END`, then sends its next `REQ`.
 - Logs are lossy: lines that don't fit the 4 KB log buffer are dropped.
 
 ## Throughput

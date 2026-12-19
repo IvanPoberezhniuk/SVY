@@ -48,7 +48,10 @@ export function SessionsView({ active }: { active: boolean }) {
   const [view, setView] = useTableView();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState<Busy | null>(null);
-  const cancel = useRef(false);
+  const cancel = useRef<AbortController | null>(null);
+  // Session id -> % received, for every file being fetched or waiting its turn.
+  const [fetched, setFetched] = useState<ReadonlyMap<number, number>>(() => new Map());
+  const rowCancel = useRef(new Map<number, AbortController>());
   const opening = useRef(false);
   const gate = useKeyGate();
   const confirm = useConfirm();
@@ -170,28 +173,67 @@ export function SessionsView({ active }: { active: boolean }) {
       return next;
     });
 
+  // Progress over the whole selection, moving within a file too. Whole
+  // percents only, so a transfer renders at most 100 times.
+  const showProgress = (verb: Busy['verb'], done: number, total: number, part: number): void => {
+    const pct = Math.min(100, Math.floor(part * 100));
+    setBusy((b) => (b && b.verb === verb && b.done === done && b.pct === pct ? b : { verb, done, total, pct }));
+  };
+
+  // The same per row: each row's own percent, next to the total in the bar.
+  const showRow = (si: SessionInfo, bytes: number): void => {
+    const pct = Math.min(100, Math.floor((bytes / (si.bytes || 1)) * 100));
+    setFetched((m) => (m.get(si.id) === pct ? m : new Map(m).set(si.id, pct)));
+  };
+  const clearRows = (list: SessionInfo[]): void =>
+    setFetched((m) => new Map([...m].filter(([id]) => !list.some((si) => si.id === id))));
+
+  // A row's download button. While the file comes, the same button cancels it.
+  const downloadOne = async (si: SessionInfo): Promise<void> => {
+    if (rowCancel.current.has(si.id)) return;
+    const abort = new AbortController();
+    rowCancel.current.set(si.id, abort);
+    showRow(si, 0);
+    try {
+      const data = await api.sessionBytes(si.id, si.bytes, { signal: abort.signal, onProgress: (n) => showRow(si, n) });
+      download(sessionFileName(si.id), data, BIN);
+    } catch (e) {
+      if (abort.signal.aborted) toast('download cancelled');
+      else toastError(e);
+    } finally {
+      rowCancel.current.delete(si.id);
+      clearRows([si]);
+    }
+  };
+
   // One file at a time: the USB link is serial (~91 KB/s). Cancel takes
-  // effect between files.
+  // effect at once, also in the middle of a file.
   const downloadSelected = async (): Promise<void> => {
     const pick = [...picked].sort((a, b) => a.id - b.id);
     const totalBytes = pick.reduce((n, si) => n + si.bytes, 0) || 1;
     const files: ZipEntry[] = [];
     const failed: string[] = [];
     let doneBytes = 0;
-    cancel.current = false;
+    const { signal } = (cancel.current = new AbortController());
+    pick.forEach((si) => showRow(si, 0));
     for (const [i, si] of pick.entries()) {
-      if (cancel.current) break;
-      setBusy({ verb: 'Downloading', done: i, total: pick.length, pct: (doneBytes / totalBytes) * 100 });
+      const progress = (n: number): void => {
+        showProgress('Downloading', i, pick.length, (doneBytes + n) / totalBytes);
+        showRow(si, n);
+      };
+      progress(0);
       try {
-        const data = await fetchBytes(si);
+        const data = await api.sessionBytes(si.id, si.bytes, { signal, onProgress: progress });
         files.push({ name: sessionFileName(si.id), data, date: si.created ? new Date(si.created * 1000) : undefined });
       } catch (e) {
         failed.push(`#${si.id}: ${errMsg(e)}`);
       }
+      if (signal.aborted) break;
       doneBytes += si.bytes;
     }
     setBusy(null);
-    if (cancel.current) {
+    clearRows(pick);
+    if (signal.aborted) {
       toast('download cancelled');
       return;
     }
@@ -214,18 +256,24 @@ export function SessionsView({ active }: { active: boolean }) {
       const totalBytes = pick.reduce((n, si) => n + si.bytes, 0) || 1;
       const got: (SurveyPart | SurveySkip)[] = [];
       let doneBytes = 0;
-      cancel.current = false;
+      const { signal } = (cancel.current = new AbortController());
+      pick.forEach((si) => showRow(si, 0));
       for (const [i, si] of pick.entries()) {
-        if (cancel.current) break;
-        setBusy({ verb: 'Opening', done: i, total: pick.length, pct: (doneBytes / totalBytes) * 100 });
+        const progress = (n: number): void => {
+          showProgress('Opening', i, pick.length, (doneBytes + n) / totalBytes);
+          showRow(si, n);
+        };
+        progress(0);
         try {
-          got.push(openPart(si.id, await fetchBytes(si), key.priv));
+          const data = await api.sessionBytes(si.id, si.bytes, { signal, onProgress: progress });
+          got.push(openPart(si.id, data, key.priv));
         } catch (e) {
           got.push({ id: si.id, reason: errMsg(e) });
         }
+        if (signal.aborted) break;
         doneBytes += si.bytes;
       }
-      if (cancel.current) {
+      if (signal.aborted) {
         toast('cancelled');
         return;
       }
@@ -236,6 +284,7 @@ export function SessionsView({ active }: { active: boolean }) {
       toastError(e);
     } finally {
       setBusy(null);
+      clearRows(pick);
       opening.current = false;
     }
   };
@@ -338,7 +387,9 @@ export function SessionsView({ active }: { active: boolean }) {
                       {rows.map((si) => (
                         <SessionRow key={si.id} info={si} localKid={localKid} checked={selected.has(si.id)} busy={!!busy}
                           onToggle={() => toggle(si.id)} onView={(at) => viewSession(si, at)}
-                          onDownload={() => fetchBytes(si).then((d) => download(sessionFileName(si.id), d, BIN), (e: unknown) => toastError(e))}
+                          progress={fetched.get(si.id)}
+                          onDownload={() => void downloadOne(si)}
+                          onCancelDownload={() => rowCancel.current.get(si.id)?.abort()}
                           onDelete={() => void remove([si])} />
                       ))}
                     </TableBody>
@@ -359,7 +410,7 @@ export function SessionsView({ active }: { active: boolean }) {
         </div>
         {active && !modalOpen && (busy || picked.length > 0) && (
           <SelectionBar picked={picked} busy={busy} onMerge={(at) => void openTogether(at)} onDownload={() => void downloadSelected()} onDelete={() => void remove(picked)}
-            onCancel={() => { cancel.current = true; }} onClear={() => setSelected(new Set())} />
+            onCancel={() => cancel.current?.abort()} onClear={() => setSelected(new Set())} />
         )}
       </div>
       {modalOpen && <ModalBackdrop />}

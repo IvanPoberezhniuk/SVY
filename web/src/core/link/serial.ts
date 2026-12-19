@@ -3,7 +3,7 @@
 // port.
 
 import type { Status } from '../api';
-import type { Device, DeviceEvents, Reply } from './device';
+import type { Device, DeviceEvents, Reply, RequestOptions } from './device';
 import { concat } from '../crypto/bytes';
 import { encodeFrame, FRAME, FrameDecoder } from './frame';
 
@@ -18,7 +18,8 @@ interface Pending {
   status: number;
   binary: boolean;
   chunks: Uint8Array[];
-  timeoutMs: number;
+  bytes: number;
+  opts: RequestOptions;
   timer: ReturnType<typeof setTimeout>;
   resolve(r: Reply): void;
   reject(e: Error): void;
@@ -110,8 +111,14 @@ class SerialDevice implements Device {
       r.status = p[0] | (p[1] << 8);
       r.binary = p[2] === 1;
     } else if (type === FRAME.RESP_DATA) {
-      r.chunks.push(p);
       this.arm(r);                                   // data flowing: extend
+      if (r.opts.signal?.aborted) {
+        r.chunks = [];                               // cancelled: drain only
+        return;
+      }
+      r.chunks.push(p);
+      r.bytes += p.length;
+      r.opts.onProgress?.(r.bytes);
     } else if (type === FRAME.RESP_END) {
       clearTimeout(r.timer);
       this.pending = null;
@@ -124,13 +131,14 @@ class SerialDevice implements Device {
     r.timer = setTimeout(() => {
       if (this.pending === r) this.pending = null;
       r.reject(new Error('device did not answer'));
-    }, r.timeoutMs);
+    }, r.opts.timeoutMs ?? TIMEOUT_MS);
   }
 
-  request(method: string, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<Reply> {
+  request(method: string, path: string, body?: unknown, opts: RequestOptions = {}): Promise<Reply> {
     // One request at a time (docs/link-protocol.md); later ones queue here.
     const run = async (): Promise<Reply> => {
       if (this.closed) throw new Error('not connected');
+      if (opts.signal?.aborted) throw new Error('cancelled');
       this.lastRequest = Date.now();
       const id = this.nextId;
       this.nextId = (this.nextId % 0xffff) + 1;
@@ -138,7 +146,7 @@ class SerialDevice implements Device {
       const bodyBytes = body === undefined ? new Uint8Array(0) : enc.encode(JSON.stringify(body));
       const payload = concat(head, bodyBytes);
       const reply = new Promise<Reply>((resolve, reject) => {
-        const r: Pending = { id, status: 0, binary: false, chunks: [], timeoutMs, timer: 0 as never, resolve, reject };
+        const r: Pending = { id, status: 0, binary: false, chunks: [], bytes: 0, opts, timer: 0 as never, resolve, reject };
         this.pending = r;
         this.arm(r);
       });
@@ -147,7 +155,16 @@ class SerialDevice implements Device {
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => undefined);
-    return p;
+    const { signal } = opts;
+    if (!signal) return p;
+    // The device cannot stop a reply it has started. A cancelled caller gets
+    // its answer at once, but the queue still waits for `p`: the next request
+    // is sent only after the rest of the old reply has been drained.
+    return new Promise<Reply>((resolve, reject) => {
+      p.then(resolve, reject);
+      if (signal.aborted) reject(new Error('cancelled'));
+      else signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+    });
   }
 
   private shutdown(reason: string): void {

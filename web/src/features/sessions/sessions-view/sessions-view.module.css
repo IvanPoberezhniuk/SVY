@@ -39,8 +39,9 @@
 .fillSpinner { font-size: 28px; color: var(--color-accent); }
 .actionsCell { width: 1%; padding-top: var(--space-2); padding-bottom: var(--space-2); }
 .rowActions { display: inline-flex; gap: var(--space-2); }
-/* Icon-sized, in place of the download icon while the file comes. */
-.rowSpinner { width: var(--size-icon); height: var(--size-icon); }
+/* Button-sized, in place of the download button while the file comes. */
+.rowRing { --size-ring: var(--size-icon-button); }
+.rowActions .rowRingBtn { border: 0; }
 /* Status glyph, not a control: every closed session on the payload is sealed. */
 .status { display: inline-flex; align-items: center; gap: var(--space-2); }
 .sealed { color: var(--color-text-dim); }
