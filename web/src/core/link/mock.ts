@@ -166,7 +166,7 @@ class MockDevice implements Device {
       if (raw.length !== 65) return jsonReply(400, { error: 'bad_request', detail: 'pub: base64 of 65-byte SEC1 key' });
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', raw));
       this.key = { set: true, kid: toHex(digest.slice(0, 8)), pub };
-      if (this.rec === 'no_key') this.rec = 'recording';
+      if (this.rec === 'no_key') { this.rec = 'recording'; this.recStart = Date.now(); }
       return jsonReply(200, this.key);
     }
     return jsonReply(404, { error: 'not_found', detail: p });
