@@ -64,7 +64,7 @@ the passkey (default `246810`, Kconfig `SVY_BLE_DEFAULT_PASSKEY`).
 |---|---|
 | GPS parser, interpolation, record codec, survey table, seal format, BLE status/AP records, JSON, USB frames | host-tested (`tools/test-host.ps1`) |
 | Session reader (Python + browser) | tested against `Tests/vectors` |
-| Firmware | builds without warnings and runs on the bench board: scanning, USB link (`svy.py device`) and log forwarding checked. GPS not yet seen (reads `not_present`), BLE AP feed not yet checked |
+| Firmware | builds without warnings and runs on the bench board: scanning, USB link (`svy.py device`) and log forwarding checked. GPS input checked while recording (69 sentences/s, 0 errors in 2 min), position accuracy not yet checked. BLE AP feed not yet checked |
 | Web app | checked against the in-browser mock (`?mock` in `yarn dev`). Web Serial / Web Bluetooth not yet checked against the real payload |
 | NVS encryption, flash encryption, Secure Boot | documented only (`docs/crypto.md`). They burn eFuses and are approval-gated |
 

@@ -36,7 +36,7 @@ replace the owner public key. Physical access is the boundary.
 
 ## Owner key lifecycle
 
-1. **Generate** off-device: in the web UI (*Settings → Key*) or with
+1. **Generate** off-device: in the web UI (*Settings → Owner key*) or with
    `python tools/svy.py keygen --out owner.svykey`.
 2. **Back up** the key file (passphrase-protected, format below). Without it,
    recorded sessions cannot be read by anyone.

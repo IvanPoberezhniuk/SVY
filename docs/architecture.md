@@ -7,7 +7,7 @@
                   |                              /                    \
              [gps task, prio 6]         Wi-Fi scan (STA only)      BLE (NimBLE)
                   |                              |                      |
-   fix ring (5 s, 10 Hz) ── position_at(t) ──▶ [scanner task, prio 5]   |
+   fix ring (6.4 s, 10 Hz) ─ position_at(t) ─▶ [scanner task, prio 5]   |
                   |                              |  per channel: SCAN_DONE
                   |                              v  (one channel later)  |
                   |                    svy_app_on_sighting()            |
@@ -68,7 +68,7 @@ Measured after: 0 overflows and 0 NMEA errors over 2 min of recording.
 | `scanner` | 5 | 6 KB | one `esp_wifi_scan_start` per channel, waits for `WIFI_EVENT_SCAN_DONE` |
 | `svy_writer` | 3 | 8 KB | drains the record queue (512 records, PSRAM) into the recorder; 1 Hz recorder tick (open, track record, 5 s flush, full check) |
 | main | 1 | 3.5 KB | 50 ms: BOOT button, BLE ops/feed; 1 Hz: track ring, status, BLE notify, LED |
-| `link` | 4 | 6 KB | UART0 RX frames (request driven), 1 Hz status event and log forwarding while a host is attached |
+| `svy_link` | 4 | 6 KB | UART0 RX frames (request driven), 1 Hz status event and log forwarding while a host is attached |
 | NimBLE host | IDF | IDF | event driven |
 
 ## Scan timing
@@ -112,7 +112,7 @@ half speed (≈ 3.2 s per sweep) and IDF logs a coexistence warning about
 | GPS stale (> 2 s without a valid sentence) | As no fix. The last position is kept but not marked valid. |
 | No GPS time yet | Recording waits up to 60 s for time (`no_time`), then opens with `created_unix = 0`. Records carry `uptime_ms`. |
 | No owner key | `rec.state = no_key`. Nothing is written. The live table works. |
-| Survey table full (8192 APs) | New BSSIDs are counted as dropped and not added. Existing ones still update. Sealed recording continues (every sighting is still logged). |
+| Survey table full (12288 APs) | New BSSIDs are counted as dropped and not added. Existing ones still update. Sealed recording continues (every sighting is still logged). |
 | Storage ≥ 98 % | Close the session with FINAL, `rec.state = full`, keep scanning live. |
 | Write/fsync error | Zero the key, `rec.state = error`, retry opening a new session after 30 s. |
 | Writer stalled (> ~1 s of records queued) | Records that do not fit the 512-record queue are dropped and counted (`rec.dropped`). |
@@ -121,5 +121,5 @@ half speed (≈ 3.2 s per sweep) and IDF logs a coexistence warning about
 | Power cut | At most one open chunk (≤ 5 s) is lost. The reader reports `open`/`truncated`. |
 | Scan start fails, SCAN_DONE with an error or timeout | Count the error, free the AP list, wait 500 ms, continue with the next channel. |
 | USB link / BLE failures | Isolated. They never stop scan or record. Bad frames are counted (`link.rx_errors`) and dropped. With no frame for 5 s the host counts as detached. |
-| Watchdog | Task WDT (10 s, panics → reboot) on `gps`, `scanner`, `svy_writer`, `link`, main. After the reboot autostart opens a new session. |
+| Watchdog | Task WDT (10 s, panics → reboot) on `gps`, `scanner`, `svy_writer`, `svy_link`, main. After the reboot autostart opens a new session. |
 | Crash (panic, watchdog) | The panic handler writes a core dump (ELF, task stacks only) to the 64 KB `coredump` partition, then reboots. Boot logs its summary; `/api/status` shows it as `crash`; `idf.py coredump-info` reads it, `DELETE /api/coredump` erases it. Task stacks can hold recent plaintext records: unencrypted until phase 6 (decided 2026-12-18, user). |

@@ -17,8 +17,8 @@ embedded in the firmware.
 
 | Component | Pure C / host-tested | Role |
 |---|---|---|
-| `svy_board` | `svy_button.c` yes | pins, firmware version, `svy_uptime_ms()`, BOOT button input and debounce |
-| `svy_gps` | `svy_nmea.c`, `svy_gps.c` yes | UART1 driver task (prio 6), NMEA GGA/RMC + date, staleness, 64-fix ring, interpolation |
+| `svy_board` | `svy_button.c` yes | pins, firmware version, `svy_uptime_ms()`, BOOT button input and debounce, core dump summary (`svy_crash.c`) |
+| `svy_gps` | `svy_nmea.c`, `svy_gps.c`, `svy_ubx.c` yes | UART1 driver task (prio 6), NMEA GGA/RMC + date, staleness, 64-fix ring, interpolation, GPS output config (UBX) |
 | `svy_record` | yes | 80-byte record codec, LE helpers, `svy_secure_zero` |
 | `svy_survey` | yes | BSSID hash table in PSRAM, change-ordered list, RSSI-weighted centroid |
 | `svy_seal` | `svy_seal_format.c` yes | `.svy` header/frame/nonce/AAD (pure). `svy_seal_psa.c` does ECDH-P256, HKDF and AES-GCM through PSA, with a boot self-test against `Tests/vectors`. `svy_store.c` is LittleFS `/svy` (cached usage); `svy_store_probe.c` (pure) guards formatting |
@@ -36,7 +36,7 @@ status push and the queued BLE commands, plus the LED (magenta half-blink = Blue
 
 ## Boot order and failure behaviour
 
-config (NVS) → seal init → **seal self-test** → storage mount → GPS → app → USB link →
+crash summary → config (NVS) → seal init → **seal self-test** → storage mount → GPS → app → USB link →
 radio → scanner → BLE init (stays off) → autostart. The BOOT button turns
 Bluetooth on and off; it turns itself off after 3 min without a connection.
 

@@ -27,7 +27,7 @@ description: TRIGGER when working on SVY Wi-Fi scanning — the per-channel scan
   (`scan_time.active = {dwell/2, dwell}`) is a config option only, because it
   transmits probe requests.
 - Estimated sweep time ≈ n_channels × dwell ≈ 13 × 120 ms ≈ 1.56 s.
-  **Measured: ≈ 3.16 s without SoftAP, ≈ 3.3 s with it** (see Bench measurement).
+  **Measured: 1606 ms with Bluetooth off (the default), ≈ 3.16 s with it on** (see Bench measurement).
 - **Record mapping:** IDF `wifi_auth_mode_t` → `svy_auth_t`, ciphers →
   4-bit codes, PHY bits, hidden (`ssid[0] == 0`), second channel. Explicit
   switch tables in `svy_scanner.c`. They need the IDF enum headers, so they are not
@@ -43,7 +43,10 @@ description: TRIGGER when working on SVY Wi-Fi scanning — the per-channel scan
 - Every sighting also becomes an OBS record for the sealed log, whether or not
   the survey had room.
 
-## Bench measurement (2026-12-16, first boot, indoors, BLE advertising, AP on, no phone)
+## Bench measurement
+
+The first three points are from 2026-12-16 (first boot, indoors, BLE advertising and the
+since removed SoftAP on). The current setup is the 2026-12-17 "Bluetooth off" one.
 
 - Firmware 0.1.0, passive, dwell 120 ms, home 30 ms, ch 1–13.
 - Channel step ≈ 270 ms (from the log timestamps), so a sweep is **≈ 3.3 s**, not 1.95 s.
@@ -59,8 +62,7 @@ description: TRIGGER when working on SVY Wi-Fi scanning — the per-channel scan
 - 2026-12-17, Bluetooth off by default (BOOT button turns it on): sweep
   **1606 ms** (≈ 1.56 s theoretical), no coexistence warnings, ≈ 5 sightings
   per sweep (13 APs indoors).
-- **Still open:** a longer dwell (fewer misses, longer sweep), BLE off while
-  scanning, or keep 120 ms. Measure the hit rate at 120 / 240 / 360 ms against a
+- **Still open:** a longer dwell (fewer misses, longer sweep) or keep 120 ms. Measure the hit rate at 120 / 240 / 360 ms against a
   phone's AP list before choosing.
 
 ## Coexistence

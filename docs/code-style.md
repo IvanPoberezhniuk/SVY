@@ -16,7 +16,7 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
 - **Memory.** No heap after init in the scan/record path. Large tables
   (survey, track ring) are allocated once in PSRAM at startup. Small fixed
   buffers live in the module's static storage. `cJSON` (heap) is allowed only
-  in the HTTP request handlers.
+  in the `svy_api` request handlers.
 - **Timing.** Wrap-safe: `(uint32_t)(now_ms - last_ms) >= PERIOD_MS`.
 - **ISRs/callbacks.** Event handlers only set bits or post to queues. No
   logging, no file I/O, no locking in the Wi-Fi event handler path.
@@ -42,6 +42,7 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
 - Import through the `@/` alias (`@/core/...`, `@/shared/ui`), not long `../../` paths.
 - Layers, each may import only from the ones before it (ESLint enforces core/ and shared/):
   `theme/`, `core/` → `store/` → `shared/` → `features/` → `app/`.
+  One exception: `theme/current.ts` uses `shared/lib/safe-storage.ts`.
   - `src/core/` is framework-free (no React, no DOM UI): API, link, crypto, survey,
     format. Crypto and codec code is covered by vitest against `Tests/vectors/`.
   - `src/features/<name>/` owns one screen or widget: components, its hooks, its
@@ -77,4 +78,9 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
 - Form controls come from `@/shared/ui` (`TextField`, `PasswordField`, `Select` + `MenuItem`,
   `Checkbox`, `Switch`, `FormControlLabel`, `FormGroup`, `ToggleButtonGroup`, `FileButton`), with
   Material UI prop names. ESLint rejects raw `<input>`/`<select>`/`<textarea>` in `features/` and `app/`.
+- State and data: shared state in zustand stores; saved state goes through `safeStorage`
+  (`shared/lib/safe-storage.ts`, never throws) and is checked with zod (`shared/lib/json.ts`).
+  Device API reads in views use TanStack Query (`core/query.ts`).
+- `yarn knip` lists unused files, exports and dependencies. It is not part of `verify`:
+  a few exports are kept on purpose (format constants, UI kit parts), so it exits non-zero.
 - `yarn verify` (tsc + eslint + vitest) must pass before a change is done.

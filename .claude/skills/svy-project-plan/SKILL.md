@@ -8,12 +8,12 @@ description: TRIGGER when discussing the SVY survey payload's implementation pha
 ## Implementation sequence
 
 ### Phase 0: project brief and contracts
-CLAUDE.md, skills, agents, `docs/session-format.md`, `docs/api.md` (was `web-api.md`),
+CLAUDE.md, skills, agents, `docs/session-format.md`, `docs/api.md`,
 `docs/link-protocol.md`, `docs/ble-gatt.md`. **Deliverable:** wire contracts written before code.
 
 ### Phase 1: GPS
 UART1 driver on GPIO16/15, NMEA parser ported from the UGV (`ugv_nmea.c`)
-plus RMC date, GPS status/staleness, 5 s fix ring, time interpolation, unix
+plus RMC date, GPS status/staleness, 6.4 s fix ring (64 entries), time interpolation, unix
 time. **Deliverable:** console shows the fix, UTC date/time and an
 interpolated position; host tests pass.
 

@@ -8,10 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { SessionInfo } from '@/core/api';
 import { WrongKeyError } from '@/core/crypto/session';
-import { useUnlockedKey } from '@/core/keys';
 import { KeyForm } from '@/features/owner-key';
 import { errMsg } from '@/shared/lib/errors';
 import { Button, Icon, Text, useIconMotion } from '@/shared/ui';
+import { useUnlockedKey } from '@/store';
 
 import s from './pending-session.module.css';
 

@@ -48,24 +48,28 @@ src/
     global.css         element defaults only
   core/                FRAMEWORK-FREE, vitest-covered
     api.ts             typed calls over the active Device (call/raw/sessionBytes)
-    format.ts, keys.ts (unlocked owner key in memory)
+    format.ts, gnss.ts, keys.ts (unlocked owner key in memory),
+    query.ts (TanStack Query client), status-events.ts (event timeline)
     link/              frame.ts, serial.ts (VID 0x1a86), ble.ts, ble-codec.ts, device.ts,
                        connection.ts, mock.ts (dev only, `?mock`)
     crypto/            session.ts (.svy parse+decrypt), record.ts, keyfile.ts (scrypt N=2^15), bytes.ts
-    survey/            aggregate.ts, export.ts (CSV/GeoJSON/KML/WiGLE), oui.ts
+    survey/            aggregate.ts, export.ts (CSV/GeoJSON/KML/WiGLE), oui.ts,
+                       timeline.ts (playback)
   store/               live-store.ts (connect/disconnect, status, aps Map, track, logs;
                        topic revisions) + hooks: useLive, useStatus, useLink,
                        useOnLinkSettled, useUnlockedKey
   shared/
     ui/                button/, card/ (Row/Col/Stack), form/*, key-value/, text/ (tone), icon/,
                        progress-ring/, toast/ (toast() + toaster/), modal/, ...; index.ts barrel
-    lib/, hooks/       cx, download, errMsg, use-throttled-value, use-hash, use-chrome
+    lib/, hooks/       cx, download, errMsg, zip (fflate), safe-storage (zustand persist), json (zod);
+                       use-throttled-value, use-hash, use-chrome, use-media-query,
+                       use-swipe-down, use-stick-to-bottom
   features/            one folder per screen/widget, public API via index.ts;
                        each component is <name>/index.tsx (layout: docs/code-style.md)
     hud/ connect/ live/ map/ (svy-map/, map-settings/, map-prefs.ts + backends/maplibre.ts, style.ts, canvas.ts) ap-table/
     status/ (connection, GPS + hint, satellites: sky plot + C/N0 table from /api/gps/sky,
-             scanner/recording, event timeline, device log); the HUD GPS cell links to #status
-    sessions/ settings/ (owner key, appearance, payload config) owner-key/
+             scanner/recording, event timeline, device log; each card folds via fold-card/); the HUD GPS cell links to #status
+    sessions/ playback/ (session playback bar) settings/ (owner key, appearance, payload config) owner-key/
 ```
 
 - Styling: CSS modules (`*.module.css`, camelCase class names) using only
@@ -77,6 +81,8 @@ src/
 - `yarn dev` → `http://localhost:5173`; `?mock` connects the fake device
   (simulated flight, vector sessions #1/#2; import
   `Tests/vectors/v1_owner.svykey`, passphrase `svy-test-passphrase`).
+- `yarn knip` lists unused files, exports and dependencies (not part of `verify`; what to keep:
+  `docs/code-style.md`).
 - `yarn build` → `web/dist`, to host over HTTPS. The mock is not in it.
 - `/oui.json` (vendor map) is optional: `yarn build:oui oui.csv`
   writes `web/public/oui.json`. Without it the UI only marks
@@ -87,7 +93,8 @@ src/
 
 ## Design tokens (mirror connectionApp `src/ui/Theme.h`)
 
-Defined in `web/src/theme/theme.ts` (`theme.colors.bgWindow` -> `var(--color-bg-window)`):
+Defined in `web/src/theme/theme.ts` (`theme.colors.bgWindow` -> `var(--color-bg-window)`).
+Main values (short names here; in CSS the colours have the `--color-` prefix):
 
 ```css
 --bg-window:#2d2d2d; --bg-base:#1e1e1e; --bg-alt:#353535; --bg-tooltip:#262626;
@@ -105,8 +112,9 @@ its compass north -> white. Picked by `<AccentPicker>` in Settings > Appearance 
 map settings panel. `test/theme.test.ts` checks contrast (text/accent >= 4.5:1,
 dim >= 3:1 on bg-base) for every theme: a new theme must pass it.
 
-- HUD style: a translucent top strip over the map with GPS icon + fix/sats/HDOP, scan dot,
-  AP count, REC state, storage bar, and link dot. The live dot pulses with
+- HUD style: a translucent top strip over the map with GPS icon + fix/sats/accuracy, scan radar icon,
+  AP count, REC ring with a clock, storage ring, and link icon. From md it is a floating island, like the
+  tab bar. The radar icon pulses with
   `0.5 - 0.5*cos(2π·phase)` over 1.6 s (connectionApp `Theme::pulsePhase`).
 - Stale GPS: grey out the marker and values (as the station does for `satellites = 0`).
 - Status colors: fix/recording = ok, no_fix/no_time = warn, stale/no_key/full = caution,
@@ -130,13 +138,16 @@ dim >= 3:1 on bg-base) for every theme: a new theme must pass it.
   portalled into the nearest `dialog`/`[role=dialog]` so it is above modals and counts as "inside" panels.
 - Layout by breakpoint (`theme/breakpoints.ts`, MUI scale):
   - All sizes: bottom tab bar, icon with the label to its right.
-  - xs (<600): AP drawer at the bottom, connect cards stacked.
-  - sm (600+): connect cards side by side, HUD status cells centred.
+  - Below md: the AP table is a bottom sheet opened by a round button (swipe down closes it);
+    HUD cells show icon + one value; only Connection and GPS start open on Status.
+  - xs (<600): connect cards stacked.
+  - sm (600+): connect cards side by side.
   - Live view, all sizes: map zoom top right, FABs bottom right (map settings last).
   - md (900+): Live AP table as a bottom-left panel
-    (open by default, up to full height), session map and table side by side,
-    Settings in two columns, Status in two columns (log spans both), Sessions list + file side by side.
-  - lg (1200+): Sessions/Settings content capped at `size.content` (1200 px), centred.
+    (open by default only with a mouse, up to full height), session map and table side by side,
+    Settings in two columns, Status in two columns (satellites, events and log span both),
+    the session viewer is a modal card over the Sessions list.
+  - lg (1200+): Sessions/Status/Settings content capped at `size.content` (1200 px), centred.
 
 ## Maps
 
@@ -148,12 +159,13 @@ chunk (~310 KB gz), not fetched from a CDN; its worker URL is set explicitly
 (`setWorkerUrl` + `?url` import), because Vite moves the file.
 
 Map settings (Live: last FAB, panel opens to its left; saved in
-`localStorage['svy.mapPrefs']`, both maps follow them; `features/map/mapPrefs.ts`):
+`localStorage['svy.mapPrefs']`, both maps follow them; `features/map/map-prefs.ts`):
 - View 2D/3D: 3D = pitch 60°, rotation, our `svy-buildings-3d` extrusion, terrain
   from AWS Terrain Tiles (Terrarium).
 - Theme dark/light = OpenFreeMap `dark` / `liberty` style (map only, not the app UI).
 - Map plain/satellite: Esri World Imagery under roads + labels (hybrid).
   **Unresolved**: Esri terms allow free non-commercial use with attribution only.
+- Street names: show (default) or hide; place names and road numbers always show.
 - Labels: browser language (default), local names, or a fixed language;
   `coalesce(name:<lang>, name:en, name:latin, name)`.
 `backends/style.ts` builds the style (pure, vitest); the backend applies it with

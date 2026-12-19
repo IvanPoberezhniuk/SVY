@@ -68,7 +68,7 @@ aad_i    = header (112 bytes) ‖ u32 LE i ‖ u32 LE frame
   nonce and the AAD stops chunk reordering, dropping from the middle, or
   splicing chunks between files.
 - The writer flushes a chunk when it is full or every 5 s
-  (`SVY_SEAL_FLUSH_MS`), then `fsync`s. A power cut loses at most the
+  (`SVY_RECORDER_FLUSH_MS`), then `fsync`s. A power cut loses at most the
   records of the open chunk.
 
 ### Reader rules

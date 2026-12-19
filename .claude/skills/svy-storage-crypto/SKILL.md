@@ -51,7 +51,7 @@ changing anything here.
   (inputs SALT, SECRET, INFO) → `psa_import_key` (AES-256, usage ENCRYPT, alg
   GCM) → `psa_aead_encrypt` per chunk.
 - On-device self-test: Kconfig `SVY_SEAL_SELFTEST` encrypts with the fixed
-  vector key at boot and compares with `Tests/vectors/v1_expected_chunk0.hex`.
+  vector key at boot and compares with `Tests/vectors/v1_vector.h`.
 
 ## LittleFS
 

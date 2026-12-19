@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 
+# The project brief is part of the repo (a global gitignore may exclude it).
+!/CLAUDE.md
+
 # ESP-IDF generated state (defaults and partition table are committed).
 firmware/build/
 firmware/.cache/

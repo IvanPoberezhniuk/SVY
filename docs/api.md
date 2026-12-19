@@ -37,14 +37,14 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 ```json
 {
   "fw": "0.1.0", "uptime_ms": 123456, "heap_free": 81234, "psram_free": 7012345,
-  "gps": { "status": "fix", "lat": 50.4501233, "lon": 30.5234567, "alt_m": 179.0,
+  "gps": { "status": "fix", "has_position": true, "lat": 50.4501233, "lon": 30.5234567, "alt_m": 179.0,
            "sats": 11, "hdop": 0.8, "speed_kmh": 41.5, "course_deg": 84.4,
            "utc": "2026-12-16T10:12:33Z", "time_valid": true,
            "sentences": 1234, "errors": 12, "overflows": 0,
            "err": { "binary": 12, "long": 0, "checksum": 0, "format": 0 }, "last_bad": "" },
   "scan": { "run": true, "mode": "passive", "channel": 6, "sweeps": 42,
-            "obs": 1890, "last_sweep_ms": 1980, "errors": 0 },
-  "survey": { "aps": 312, "seq": 5521, "capacity": 8192, "full": false },
+            "obs": 1890, "last_sweep_ms": 1606, "errors": 0, "overflow": 0 },
+  "survey": { "aps": 312, "seq": 5521, "capacity": 12288, "dropped": 0, "full": false },
   "rec": { "state": "recording", "session": 7, "records": 2300, "bytes": 185280,
            "chunks": 46, "elapsed_s": 754, "dropped": 0, "kid": "a1b2c3d4e5f60718" },
   "storage": { "total": 10354688, "used": 2097152 },
@@ -59,6 +59,8 @@ Also pushed once per second as an `EVT_STATUS` frame while a USB host is attache
 - `gps.errors` = sum of `gps.err`: lines rejected because a non-printable byte cut them (`binary`: UBX binary
   interleaved with NMEA; 0 once the firmware has configured the module, rising means it lost the setting), too long (`long`), bad or missing `*hh` (`checksum`),
   or fields the parser refused (`format`). `last_bad` is the start of the last `format` sentence (up to 23 chars).
+- `scan.overflow`: APs lost because one channel returned more than 64.
+- `survey.dropped`: new BSSIDs not added because the table was full.
 - `rec.elapsed_s`: seconds since the open session started (device uptime, so it
   needs no GPS time); `0` when not recording. Not in the BLE status.
 - `crash`: the core dump stored by the last panic or watchdog reset. `this_boot` is true when
@@ -107,7 +109,8 @@ satellites, the most the firmware keeps (`dropped` counts the rest).
     "best": [50.4501233, 30.5234567], "est": [50.4500912, 30.5233101] } ] }
 ```
 
-- `rssi`: the strongest RSSI seen. `best` is the position at that sighting.
+- `rssi`: the strongest RSSI seen. `best` is the position at that sighting, or `null`
+  if no sighting had a fix.
 - `est`: the RSSI-weighted centroid (weights `10^((rssi+100)/20)`), or `null`
   if no sighting had a fix.
 - `auth`/`cipher`/`phy`: the numeric codes of `docs/session-format.md`.
@@ -115,7 +118,8 @@ satellites, the most the firmware keeps (`dropped` counts the rest).
 ## `GET /api/live/track`
 
 `{"seq": 812, "pts": [[50.45, 30.52, 1765879953, 1], ...]}`. Each point is
-`[lat, lon, unix_s, fix(0|1)]`. The ring keeps the last 3600 points (1 h).
+`[lat, lon, unix_s, fix(0|1)]`. The ring keeps the last 3600 points (1 h);
+one response carries at most 600, so ask again with the last `seq` until `pts` is empty.
 
 ## `GET /api/sessions`
 
@@ -142,5 +146,5 @@ the header, or damaged; `created` is then `0`).
 ## Status codes
 
 `400 bad_request`, `404 not_found`, `409 busy` (deleting an open session, starting a recording after a failed seal self-test,
-changing the key while closing), `413 too_large` (body > 1 KB), `500 internal`,
+marking a point while not recording), `413 too_large` (body > 1 KB), `500 internal`,
 `503 unavailable` (storage not mounted).
