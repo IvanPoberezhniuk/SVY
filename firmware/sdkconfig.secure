@@ -23,3 +23,8 @@ CONFIG_SECURE_INSECURE_ALLOW_DL_MODE=y
 
 # Same layout, with the core dump (plaintext task stacks) encrypted.
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-secure.csv"
+
+# With encryption the bootloader is 0x81B0 bytes at the default log level and
+# must fit below the partition table at 0x8000. Warnings only: the table, and
+# with it every partition offset, stays where it is.
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
