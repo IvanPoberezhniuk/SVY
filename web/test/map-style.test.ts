@@ -131,13 +131,13 @@ describe('map style', () => {
     expect(ids(s).slice(-7)).toEqual(['svy-track', 'svy-aps', 'svy-ap-groups', 'svy-ap-count', 'svy-ap-sel', 'svy-marks', 'svy-here']);
   });
 
-  it('groups overlapping APs, coloured by the strongest, with the count in the base font', () => {
+  it('groups overlapping APs, coloured by the strongest, with the count drawn as an image', () => {
     const s = buildStyle(BASE, DEFAULT_PREFS, NO_OVERLAY, []);
     expect(s.sources[OVERLAY_SOURCES.aps]).toMatchObject({
       type: 'geojson', cluster: true, clusterRadius: GROUP_RADIUS_PX, clusterProperties: { best: ['max', ['get', 'rssi']] },
     });
     expect(s.sources[OVERLAY_SOURCES.apSel]).not.toHaveProperty('cluster');
-    expect(layer(s, 'svy-ap-count')?.layout?.['text-font']).toEqual(['Noto Sans Bold']);
+    expect(layer(s, 'svy-ap-count')?.layout?.['icon-image']).toEqual(['concat', 'svy-count-', ['get', 'point_count_abbreviated']]);
     expect(layer(s, 'svy-aps')?.filter).toEqual(['!', ['has', 'point_count']]);
     expect(layer(s, 'svy-ap-groups')?.paint?.['circle-color']).toEqual(
       ['step', ['get', 'best'], theme.colors.err, -82, theme.colors.caution, -72, theme.colors.warn, -60, theme.colors.ok],

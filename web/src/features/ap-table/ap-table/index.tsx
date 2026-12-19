@@ -9,7 +9,8 @@ import { authClass, authName, cipherStr, phyStr, utcStr } from '@/core/format';
 import { useThrottledValue } from '@/shared/hooks/use-throttled-value';
 import { cx } from '@/shared/lib/cx';
 import {
-  Icon, InputAdornment, Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow, Text, TextField,
+  Count, SearchField, sortCellProps, Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, TableRow,
+  type Sort,
 } from '@/shared/ui';
 
 import { COLUMNS, MAX_ROWS, SEC_CLASS, TABLE_WIDTH } from './ap-table.constants';
@@ -19,13 +20,13 @@ import { type Props, type SortKey } from './ap-table.types';
 
 export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bounded, className, onCount }: Props) {
   const [filter, setFilter] = useState('');
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'rssi', desc: true });
+  const [sort, setSort] = useState<Sort<SortKey>>({ key: 'rssi', desc: true });
   const shownRows = useThrottledValue(rows, throttleMs);
   const sorted = useMemo(() => filterSort(shownRows, filter, sort.key, sort.desc), [shownRows, filter, sort]);
   const body = useRef<HTMLTableSectionElement>(null);
   const count = sorted.length > MAX_ROWS
-    ? `${MAX_ROWS} of ${sorted.length} shown (${shownRows.length} APs)`
-    : `${sorted.length} / ${shownRows.length} APs`;
+    ? `${MAX_ROWS} of ${sorted.length} shown (${shownRows.length})`
+    : `${sorted.length} / ${shownRows.length}`;
 
   useEffect(() => { onCount?.(count); }, [onCount, count]);
 
@@ -34,23 +35,17 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
     body.current?.querySelector(`tr[data-bssid="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
 
-  const onSort = (key: SortKey, num?: boolean): void =>
-    setSort((p) => (p.key === key ? { key, desc: !p.desc } : { key, desc: !!num }));
-
   return (
     <div className={cx(s.table, className)}>
       <div className={s.bar}>
-        <TextField
-          type="search"
-          size="small"
+        <SearchField
           className={s.filter}
           placeholder="filter SSID / BSSID / security"
           aria-label="filter access points"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          startAdornment={<InputAdornment position="start"><Icon name="search" /></InputAdornment>}
         />
-        {!onCount && <Text tone="muted">{count}</Text>}
+        {!onCount && <Count>{count}</Count>}
       </div>
       <TableContainer className={cx(s.scroll, bounded && s.bounded)}>
         <Table fixed style={{ width: TABLE_WIDTH }}>
@@ -60,9 +55,7 @@ export function ApTable({ rows, selected, onPick, onZoom, throttleMs = 1000, bou
           <TableHead>
             <TableRow>
               {COLUMNS.map((c) => (
-                <TableCell key={c.key} align={c.left ? 'left' : 'right'}
-                  sortDirection={c.key === sort.key && (sort.desc ? 'desc' : 'asc')}
-                  onSort={() => onSort(c.key, c.num)}>
+                <TableCell key={c.key} align={c.left ? 'left' : 'right'} {...sortCellProps(sort, c.key, setSort, !!c.num)}>
                   {c.label}
                 </TableCell>
               ))}

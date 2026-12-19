@@ -4,6 +4,9 @@
 // request made while another is shown waits its turn (FIFO), it never
 // replaces the open one.
 
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
+
 export type ModalTone = 'default' | 'danger';
 
 interface BaseOptions {
@@ -40,15 +43,13 @@ interface Pending {
 }
 
 let queue: Pending[] = [];
-let current: ModalRequest | null = null;
 let nextId = 1;
-const listeners = new Set<() => void>();
+/** The request on screen: the head of the queue. */
+const modalStore = createStore<{ current: ModalRequest | null }>()(() => ({ current: null }));
 
 function publish(): void {
   const head = queue[0]?.req ?? null;
-  if (head === current) return;
-  current = head;
-  listeners.forEach((fn) => fn());
+  if (head !== modalStore.getState().current) modalStore.setState({ current: head });
 }
 
 const cancelValue = (req: ModalRequest): Answer => (req.kind === 'confirm' ? false : null);
@@ -90,9 +91,8 @@ export function cancelModal(id: number): void {
   settle(id, cancelValue);
 }
 
-export const modalState = (): ModalRequest | null => current;
+export const modalState = (): ModalRequest | null => modalStore.getState().current;
 
-export function onModal(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+export const onModal = (fn: () => void): (() => void) => modalStore.subscribe(fn);
+
+export const useModalRequest = (): ModalRequest | null => useStore(modalStore, (s) => s.current);

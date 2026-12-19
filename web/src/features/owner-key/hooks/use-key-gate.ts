@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
-import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { unlockedKey } from '@/core/keys';
 
 import { openGate, settleGate, type GateAnchor, type GateOptions } from '../key-gate';
@@ -39,6 +38,3 @@ export function useKeyGate(): { unlock: Ask; payload: Ask } {
     payload: (anchor, o) => ask({ ...o, mode: 'payload', anchor }),
   }), [ask]);
 }
-
-/** True if this phone holds a key file (unlocking then needs only the passphrase). */
-export const hasLocalKey = (): boolean => loadKeyFileLocal() !== null;

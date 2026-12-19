@@ -1,8 +1,8 @@
-// HUD session clock (clockStr in src/features/hud/hud-model.ts).
+// HUD session clock (clockStr in src/core/format.ts).
 
 import { describe, expect, it } from 'vitest';
 
-import { clockStr } from '@/features/hud/hud-model';
+import { clockStr } from '@/core/format';
 
 describe('clockStr', () => {
   it('formats HH:MM:SS', () => {

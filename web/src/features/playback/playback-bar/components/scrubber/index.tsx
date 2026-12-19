@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { clockAt, elapsedStr, inGap, seenAt, type Timeline } from '@/core/survey/timeline';
+import { elapsedStr } from '@/core/format';
+import { clockAt, inGap, seenAt, type Timeline } from '@/core/survey/timeline';
 import { cx } from '@/shared/lib/cx';
 import { type PlaybackClock } from '@/features/playback/clock';
 

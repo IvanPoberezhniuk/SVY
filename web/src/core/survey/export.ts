@@ -2,7 +2,7 @@
 // tools/svy.py so files from the phone and the PC tool match.
 
 import { aggregate, apPos } from './aggregate';
-import { authName, CIPHER_NAMES, cipherStr, phyStr, PHY_WPS } from '../format';
+import { authName, CIPHER_NAMES, cipherStr, phyStr, PHY_WPS, utcStr } from '../format';
 import {
   bssidStr, F_HIDDEN, F_POS_INTERP, HDOP_UNKNOWN, isoTime, lat, lon, posValid, REC_MARK, REC_OBS,
   REC_TRACK, ssidStr, timeValid, type SvyRecord,
@@ -112,7 +112,7 @@ export function exportWigle(records: SvyRecord[]): string {
   ]);
   for (const r of records) {
     if (r.type !== REC_OBS || !posValid(r) || !timeValid(r)) continue;
-    const seen = new Date(r.unixS * 1000).toISOString().replace('T', ' ').slice(0, 19);
+    const seen = utcStr(r.unixS).slice(0, 19);
     const acc = r.hdopCenti !== HDOP_UNKNOWN ? HDOP_UERE_M * (r.hdopCenti / 100) : 10;
     out += csvRow([
       bssidStr(r.bssid), ssidStr(r.ssid), wigleAuth(r), seen, r.channel, r.rssi,

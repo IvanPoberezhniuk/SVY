@@ -14,9 +14,18 @@
 .axis { fill: var(--color-text-dim); font-size: 11px; }
 .elev { fill: var(--color-text-muted); font-size: 8px; }
 .label { fill: currentColor; font-size: 8px; }
-.used { fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
-.notUsed { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.dot { fill: currentColor; stroke: currentColor; stroke-width: 1.5; transition: fill-opacity var(--motion-data) var(--motion-ease); }
+.notUsed { fill-opacity: 0; }
+/* A satellite glides to its new colour, place and strength; one that comes or
+   goes fades (gone ones stay in the DOM, see mergeSky). */
+.sat {
+  transition-property: color, opacity, transform, visibility;
+  transition-duration: var(--motion-data); transition-timing-function: var(--motion-ease);
+}
+@starting-style { .sat { opacity: 0; } }
 .faint { opacity: .5; }
+.gone { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .sat, .dot { transition: none; } }
 
 .systems { border-collapse: collapse; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .systems { margin-top: var(--space-3); }
@@ -49,8 +58,17 @@
 .cardSkeleton { --card-h: 912px; }
 @media (min-width: 600px) { .cardSkeleton { --card-h: 636px; } }
 
-.count {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+/* Satellite list: the Sat cell's dot (filled = used, ring = tracked, as in
+   the plot) stands for the Used column on phones. */
+.satList { min-width: 0; display: flex; flex-direction: column; }
+.satId { display: inline-flex; align-items: center; gap: var(--space-3); }
+.satDot { flex: none; width: var(--space-4); height: var(--space-4); border-radius: var(--radius-round); box-sizing: border-box; }
+.dotUsed { background: currentColor; }
+.dotTracked { border: var(--size-border-strong) solid currentColor; }
+.dotNone { border: 1px solid var(--color-text-muted); }
+.showAll { align-self: center; margin-top: var(--space-4); }
+@media (min-width: 600px) { .satDot { display: none; } }
+@media (max-width: 599.95px) {
+  .wideOnly { display: none; }
+  .barCol { min-width: 80px; }
 }

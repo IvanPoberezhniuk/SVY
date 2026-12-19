@@ -1,25 +1,37 @@
 // Sessions table: search, sort, selection state and the saved view.
-// Pure, so test/sessionTable.test.ts covers it.
+// Pure, so test/session-table.test.ts covers it.
+
+import * as z from 'zod/mini';
 
 import type { SessionInfo } from '@/core/api';
 import { utcStr } from '@/core/format';
+import { oneOf, parseJsonOr } from '@/shared/lib/json';
 
 import { sessionFileName } from './session-model';
 
 export type SortKey = 'id' | 'created' | 'bytes' | 'key' | 'status';
 
+/** Search and sort of the table (saved by hooks/use-table-view.ts). */
+/** Search and sort of the table (saved by hooks/use-table-view.ts). */
 export interface TableView { query: string; key: SortKey; desc: boolean }
 
 export const DEFAULT_VIEW: TableView = { query: '', key: 'id', desc: true };
 
 const SORT_KEYS: readonly SortKey[] = ['id', 'created', 'bytes', 'key', 'status'];
 
+const ViewSchema = z.object({
+  query: z.catch(z.pipe(z.string(), z.transform((q) => q.slice(0, 100))), DEFAULT_VIEW.query),
+  key: oneOf(SORT_KEYS, DEFAULT_VIEW.key),
+  desc: z.catch(z.boolean(), DEFAULT_VIEW.desc),
+});
+
 /** Status word shown and searched: the open session is still being written. */
 export const statusWord = (si: SessionInfo): string => (si.open ? 'recording' : 'sealed');
 
 /** Text the search box matches against (case-insensitive). */
 export function searchText(si: SessionInfo): string {
-  const created = si.created ? utcStr(si.created) : '';
+  // Both the ISO form and the table's dotted date (YYYY.MM.DD) match.
+  const created = si.created ? `${utcStr(si.created)} ${utcStr(si.created).slice(0, 10).replaceAll('-', '.')}` : '';
   return `#${si.id} ${sessionFileName(si.id)} ${created} ${si.kid ?? ''} ${statusWord(si)}`.toLowerCase();
 }
 
@@ -54,36 +66,8 @@ export function selectionState(selected: ReadonlySet<number>, shown: readonly Se
 /** Numbers sort high-to-low first; text low-to-high. */
 export const firstDesc = (key: SortKey): boolean => key !== 'key';
 
-const VIEW_KEY = 'svy.sessions.view';
 
+/** Saved text (or null) -> a valid view; anything unknown takes the default. */
 export function parseView(text: string | null): TableView {
-  try {
-    const v: unknown = text ? JSON.parse(text) : null;
-    if (!v || typeof v !== 'object') return DEFAULT_VIEW;
-    const o = v as Partial<Record<keyof TableView, unknown>>;
-    return {
-      query: typeof o.query === 'string' ? o.query.slice(0, 100) : DEFAULT_VIEW.query,
-      key: SORT_KEYS.includes(o.key as SortKey) ? (o.key as SortKey) : DEFAULT_VIEW.key,
-      desc: typeof o.desc === 'boolean' ? o.desc : DEFAULT_VIEW.desc,
-    };
-  } catch {
-    return DEFAULT_VIEW;
-  }
-}
-
-/** Search and sort survive tab switches and reloads (this browser tab only). */
-export function loadView(): TableView {
-  try {
-    return parseView(sessionStorage.getItem(VIEW_KEY));
-  } catch {
-    return DEFAULT_VIEW;
-  }
-}
-
-export function saveView(v: TableView): void {
-  try {
-    sessionStorage.setItem(VIEW_KEY, JSON.stringify(v));
-  } catch {
-    // blocked storage: the view still applies until the page reloads
-  }
+  return parseJsonOr(ViewSchema, text, DEFAULT_VIEW);
 }

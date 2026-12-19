@@ -3,7 +3,7 @@
 // hidden: the other views are pages over it, on a sheet (a centred column
 // from md, so the map shows at its sides). Switching tabs never resizes or
 // rebuilds the map. Those pages are mounted on first visit and then kept
-// (hidden) so they keep their state. From md the HUD and tab bar are islands floating over the
+// (hidden) so they keep their state. The HUD and tab bar are islands floating over the
 // views, which then fill the whole window: --inset-top / --inset-bottom
 // (app.module.css) tell a view how much of its top and bottom they cover,
 // and ChromeContext where exactly they are (for panels at the sides).

@@ -15,7 +15,7 @@ import { currentTheme, theme } from '@/theme';
 
 import type { MapPrefs } from '../map-prefs';
 import { boundsPoints, CARD_LIFT_PX, cardShift, FOCUS_ZOOM, MAX_ZOOM, type MapBackend, type MapData, type MapEvents } from '../map.types';
-import { AP_LAYERS, buildStyle, GROUP_LAYER, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
+import { AP_LAYERS, buildStyle, COUNT_ICON_PREFIX, GROUP_LAYER, OVERLAY_SOURCES, overlayData, STYLE_URL, type StyleJson } from './style';
 
 type StyleSpec = Exclude<Parameters<MapLibre.Map['setStyle']>[0], string | null>;
 type GeoJsonData = Parameters<MapLibre.GeoJSONSource['setData']>[0];
@@ -44,6 +44,30 @@ const blank = (): StyleJson => ({
   version: 8, sources: {},
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': currentTheme().colors.bgBase } }],
 });
+
+/** A group count as an image: bold mono, the marker edge colour, as the
+ *  canvas backend draws it. Sized to the digits' ink, so the symbol's centre
+ *  is the digits' centre. Null without a 2D context. */
+function countImage(text: string): { data: ImageData; ratio: number } | null {
+  const ratio = Math.max(1, window.devicePixelRatio || 1);
+  const g = document.createElement('canvas').getContext('2d');
+  if (!g) return null;
+  const font = `bold ${theme.fontSize.sm} ${theme.font.mono}`;
+  g.font = font;
+  const m = g.measureText(text);
+  const w = Math.ceil(m.width) + 2;
+  const h = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 2;
+  g.canvas.width = Math.ceil(w * ratio);
+  g.canvas.height = Math.ceil(h * ratio);
+  // Resizing the canvas resets the context state.
+  g.scale(ratio, ratio);
+  g.font = font;
+  g.fillStyle = currentTheme().colors.markerEdge;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillText(text, w / 2, 1 + m.actualBoundingBoxAscent);
+  return { data: g.getImageData(0, 0, g.canvas.width, g.canvas.height), ratio };
+}
 
 export class MapLibreBackend implements MapBackend {
   private map: MapLibre.Map;
@@ -89,6 +113,13 @@ export class MapLibreBackend implements MapBackend {
     // Tile errors (offline imagery, terrain) are expected in the field; the
     // map keeps drawing what it has.
     this.map.on('error', (e) => console.warn('map:', e.error.message));
+    // Group counts: drawn here in the app's mono font the first time a count
+    // shows (and again after a style reload drops the images).
+    this.map.on('styleimagemissing', (e: { id: string }) => {
+      if (!e.id.startsWith(COUNT_ICON_PREFIX) || this.map.hasImage(e.id)) return;
+      const img = countImage(e.id.slice(COUNT_ICON_PREFIX.length));
+      if (img) this.map.addImage(e.id, img.data, { pixelRatio: img.ratio });
+    });
     this.map.on('zoom', this.limitPitch);
     this.map.on('pitchend', (e) => { if (e.originalEvent) this.wantPitch = this.map.getPitch(); });
     this.fitMinZoom();

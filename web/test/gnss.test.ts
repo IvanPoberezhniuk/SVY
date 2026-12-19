@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GpsSkyRaw } from '@/core/api';
 import { cnoGrade, countBySystem, decodeSky } from '@/core/gnss';
+import { mergeSky } from '@/features/status/sky-plot/sky-plot.helpers';
 
 const RAW: GpsSkyRaw = {
   seen: true, age_ms: 80, fix_mode: 3, pdop: 1.94, hdop: 1.02, vdop: 1.65, dropped: 0,
@@ -31,6 +32,12 @@ describe('decodeSky', () => {
     expect(sky.sats.map((x) => [x.key, x.cno])).toEqual([['1-13-0', 9], ['1-13-1', 14]]);
   });
 
+  it('keeps the id of a satellite that loses its signal, unique within a sky', () => {
+    const ids = (sats: GpsSkyRaw['sats']) => decodeSky({ ...RAW, sats }).sats.map((x) => x.id);
+    expect(ids([[1, 13, 1, 20, 90, 14, 0]])).toEqual(ids([[1, 13, 0, 20, 90, 0, 0]]));
+    expect(ids([[1, 13, 1, 20, 90, 14, 0], [1, 13, 5, 20, 90, 14, 0]])).toEqual(['1-13', '1-13#2']);
+  });
+
   it('counts in view / tracked / used per system', () => {
     expect(countBySystem(decodeSky(RAW).sats)).toEqual([
       { system: 'GPS', inView: 2, tracked: 2, used: 1 },
@@ -42,5 +49,18 @@ describe('decodeSky', () => {
 
   it('grades C/N0', () => {
     expect([0, 18, 25, 35, 48].map(cnoGrade)).toEqual(['none', 'weak', 'ok', 'strong', 'strong']);
+  });
+});
+
+describe('mergeSky', () => {
+  const sky = (sats: GpsSkyRaw['sats']) => decodeSky({ ...RAW, sats }).sats;
+  const brief = (all: ReturnType<typeof mergeSky>) => all.map((p) => [p.sat.id, p.gone]);
+
+  it('keeps the order, marks missing satellites gone and brings them back', () => {
+    const a = mergeSky([], sky([[1, 3, 1, 10, 10, 30, 1], [1, 9, 1, 20, 20, 30, 1], [1, 12, 1, null, null, 0, 0]]));
+    expect(brief(a)).toEqual([['1-3', false], ['1-9', false]]);
+    const b = mergeSky(a, sky([[1, 1, 1, 5, 5, 20, 0], [1, 9, 0, 20, 20, 0, 0]]));
+    expect(brief(b)).toEqual([['1-3', true], ['1-9', false], ['1-1', false]]);
+    expect(brief(mergeSky(b, sky([[1, 3, 1, 10, 10, 30, 1]])))).toEqual([['1-3', false], ['1-9', true], ['1-1', true]]);
   });
 });

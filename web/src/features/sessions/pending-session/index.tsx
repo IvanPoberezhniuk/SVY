@@ -4,11 +4,11 @@
 // otherwise "Unlock" shows the key form (passphrase or a dropped .svykey)
 // in place, and a session sealed to another key asks for that key file.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { SessionInfo } from '@/core/api';
 import { WrongKeyError } from '@/core/crypto/session';
-import { onKeyChange, unlockedKey } from '@/core/keys';
+import { useUnlockedKey } from '@/core/keys';
 import { KeyForm } from '@/features/owner-key';
 import { errMsg } from '@/shared/lib/errors';
 import { Button, Icon, Text, useIconMotion } from '@/shared/ui';
@@ -20,7 +20,7 @@ import { type Attempt } from './pending-session.types';
 /** `openWith` fetches and decrypts with the unlocked key; on success the
  *  viewer replaces this page. It throws WrongKeyError for another owner's session. */
 export function PendingBody({ si, openWith }: { si: SessionInfo; openWith: (si: SessionInfo) => Promise<void> }) {
-  const key = useSyncExternalStore(onKeyChange, unlockedKey);
+  const key = useUnlockedKey();
   const [attempt, setAttempt] = useState<Attempt>(null);
   const [form, setForm] = useState(false);
   const tried = useRef<unknown>(null);

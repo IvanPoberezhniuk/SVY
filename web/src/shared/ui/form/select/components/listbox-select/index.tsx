@@ -1,13 +1,10 @@
-import {
-  autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, size as sizeMw, useClick, useDismiss,
-  useFloating, useInteractions, useListNavigation, useMergeRefs, useRole, useTransitionStatus, useTypeahead,
-} from '@floating-ui/react';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { flip, FloatingFocusManager, FloatingPortal, offset, size as sizeMw, useMergeRefs } from '@floating-ui/react';
+import { useState, type CSSProperties } from 'react';
 
-import { theme } from '@/theme';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon';
-import { popClass, popOrigin } from '@/shared/ui/pop';
+import { popClass } from '@/shared/ui/pop';
+import { usePopupList } from '@/shared/ui/popup-list';
 
 import { collectOptions, shouldShrink, textOf } from '@/shared/ui/form/form-logic';
 import { InputFrame } from '@/shared/ui/form/input-frame';
@@ -24,21 +21,26 @@ export function ListboxSelect<T extends Value>({
   const ids = useIds(idProp, !!helperText);
   const options = collectOptions<T>(children);
   const selectedIndex = options.findIndex((o) => o.value === value);
-  const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
-  const listRef = useRef<(HTMLElement | null)[]>([]);
-  const labelsRef = useRef<(string | null)[]>([]);
 
-  useLayoutEffect(() => {
-    labelsRef.current = options.map((o) => (o.disabled ? null : textOf(o.label)));
-  });
+  const commit = (i: number | null): void => {
+    const o = i === null ? undefined : options[i];
+    if (!o || o.disabled) return;
+    if (o.value !== value) onChange(o.value);
+    setOpen(false);
+  };
 
-  const { refs: { setReference, setFloating }, floatingStyles, context } = useFloating<HTMLElement>({
-    open,
-    onOpenChange: setOpen,
+  const {
+    open, setOpen, activeIndex, setReference, setFloating, context, isMounted, status, popStyle,
+    getReferenceProps, getFloatingProps, itemProps,
+  } = usePopupList<HTMLElement>({
+    role: 'select',
     placement: 'bottom-start',
-    whileElementsMounted: autoUpdate,
+    labels: options.map((o) => (o.disabled ? null : textOf(o.label))),
+    disabled,
+    selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+    // Closed: typing picks, as a native select does.
+    onClosedMatch: commit,
     middleware: [
       offset(GAP),
       flip({ padding: EDGE }),
@@ -50,31 +52,6 @@ export function ListboxSelect<T extends Value>({
         },
       }),
     ],
-  });
-
-  const commit = (i: number | null): void => {
-    const o = i === null ? undefined : options[i];
-    if (!o || o.disabled) return;
-    if (o.value !== value) onChange(o.value);
-    setOpen(false);
-  };
-
-  const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
-    useClick(context, { enabled: !disabled }),
-    useDismiss(context),
-    useRole(context, { role: 'select' }),
-    useListNavigation(context, {
-      listRef, activeIndex, selectedIndex: selectedIndex < 0 ? null : selectedIndex, onNavigate: setActiveIndex, loop: true,
-    }),
-    useTypeahead(context, {
-      listRef: labelsRef, activeIndex, selectedIndex: selectedIndex < 0 ? null : selectedIndex,
-      // Closed: typing picks, as a native select does.
-      onMatch: (i) => (open ? setActiveIndex(i) : commit(i)),
-    }),
-  ]);
-
-  const { isMounted, status } = useTransitionStatus(context, {
-    duration: { open: theme.motion.popMs, close: theme.motion.popOutMs },
   });
 
   const setRefs = useMergeRefs([setReference, setTrigger, ref]);
@@ -126,8 +103,7 @@ export function ListboxSelect<T extends Value>({
             <div
               ref={setFloating}
               style={{
-                ...floatingStyles,
-                '--pop-origin': popOrigin(context.placement),
+                ...popStyle,
                 ...(typeof menuMaxHeight === 'number' && { '--menu-max': `${menuMaxHeight}px` }),
               } as CSSProperties}
               className={cx(s.menu, popClass, menuMaxHeight === 'none' && s.menuUncapped)}
@@ -138,21 +114,9 @@ export function ListboxSelect<T extends Value>({
               {options.map((o, i) => (
                 <div
                   key={String(o.value)}
-                  ref={(el) => { listRef.current[i] = el; }}
                   className={cx(s.item, i === activeIndex && s.active, i === selectedIndex && s.selected)}
-                  tabIndex={i === activeIndex ? 0 : -1}
                   aria-disabled={o.disabled || undefined}
-                  {...getItemProps({
-                    active: i === activeIndex,
-                    selected: i === selectedIndex,
-                    onClick: () => commit(i),
-                    onKeyDown: (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        commit(i);
-                      }
-                    },
-                  })}
+                  {...itemProps(i, () => commit(i))}
                 >
                   <span className={s.itemLabel}>{o.label}</span>
                   {i === selectedIndex && <Icon name="check" className={s.check} />}

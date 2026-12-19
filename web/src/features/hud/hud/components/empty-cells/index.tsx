@@ -11,6 +11,7 @@ export function EmptyCells() {
     <>
       <a href="#status" className={cx(s.cell, s.cellLink)} title="GPS and connection details">
         <span className={cx(s.icon, muted)}><Icon name="gps" /></span>
+        <span className={cx(s.compact, muted)}>—</span>
         <Stack className={s.gpsText}>
           <span className={cx(s.v, muted)}>GPS —</span>
           <span className={s.sub}>no device</span>
@@ -18,6 +19,7 @@ export function EmptyCells() {
       </a>
       <a href="#live" className={cx(s.cell, s.cellLink)} title="Map and list of access points">
         <span className={cx(s.icon, muted)}><Icon name="radarOff" /></span>
+        <span className={cx(s.compact, muted)}>—</span>
         <Stack className={s.scanText}>
           <span className={cx(s.v, muted)}>SCAN —</span>
           <span className={s.sub}>— APs</span>

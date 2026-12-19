@@ -2,8 +2,10 @@
 // a zip of the selection), decrypt on the phone, view, export, delete.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 
 import { api, type SessionInfo } from '@/core/api';
+import { fileStamp } from '@/core/format';
 import { loadKeyFileLocal } from '@/core/crypto/keyfile';
 import { openSession, parseHeader, WrongKeyError, type Session } from '@/core/crypto/session';
 import { unlockedKey } from '@/core/keys';
@@ -13,33 +15,32 @@ import { download } from '@/shared/lib/download';
 import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';
 import {
-  Button, Card, Checkbox, FileButton, Icon, InputAdornment, ModalBackdrop, Row, Table, TableBody, TableCell, TableContainer,
-  TableEmptyRow, TableHead, TableRow, Text, TextField, toast, useConfirm, useIconMotion,
+  Button, Card, Checkbox, Count, FileButton, Icon, ModalBackdrop, Row, SearchField, sortCellProps, Spinner, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Text, toast, toastError, useConfirm, useIconMotion,
 } from '@/shared/ui';
 
 import { sessionFileName } from '../session-model';
-import {
-  filterSort, firstDesc, loadView, saveView, selectionState, type SortKey, type TableView,
-} from '../session-table';
+import { filterSort, firstDesc, selectionState, type SortKey } from '../session-table';
 import { SessionViewer } from '../session-viewer';
 import { useSessions } from '../hooks/use-sessions';
+import { useTableView } from '../hooks/use-table-view';
 import s from './sessions-view.module.css';
 
 import { type Busy } from './sessions-view.types';
-import { ABOUT, BIN, COLS, NONE } from './sessions-view.constants';
-import { idList, stamp } from './sessions-view.helpers';
+import { BIN, NONE, TIME_NOTE } from './sessions-view.constants';
+import { idList } from './sessions-view.helpers';
 import { SessionRow } from './components/session-row';
 import { SelectionBar } from './components/selection-bar';
 import { PendingPage } from './components/pending-page';
 
 export function SessionsView({ active }: { active: boolean }) {
-  const { list, refresh } = useSessions(active);
+  const { list, fetching, refresh } = useSessions(active);
   // `id`: the device session (its URL is #sessions/<id>); null for a local .svy file.
   const [viewing, setViewing] = useState<{ id: number | null; title: string; session: Session } | null>(null);
   const routeId = sessionIdFromHash(useHash());
   // True when this tab added the #sessions/<id> history entry, so Back can pop it.
   const pushed = useRef(false);
-  const [view, setView] = useState<TableView>(loadView);
+  const [view, setView] = useTableView();
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const [busy, setBusy] = useState<Busy | null>(null);
   const cancel = useRef(false);
@@ -57,21 +58,14 @@ export function SessionsView({ active }: { active: boolean }) {
   const headState = selectionState(selected, rows);
   const localKid = loadKeyFileLocal()?.kid ?? null;
 
-  useEffect(() => saveView(view), [view]);
-
   // Esc clears the selection, unless a dialog, the viewer or a bulk job owns the moment.
   const canClear = active && !busy && !viewing && selected.size > 0;
-  useEffect(() => {
-    if (!canClear) return undefined;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], [role="dialog"]')) return;
-      setSelected(new Set());
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [canClear]);
+  useHotkeys('esc', () => setSelected(new Set()), {
+    enabled: canClear,
+    enableOnFormTags: true,
+    ignoreEventWhen: (e) => e.defaultPrevented || !!document.querySelector('dialog[open], [role="dialog"]'),
+  });
 
-  const fail = (e: unknown): void => toast(errMsg(e), 'err');
   const fetchBytes = (si: SessionInfo): Promise<Uint8Array<ArrayBuffer>> => api.sessionBytes(si.id, si.bytes);
 
   // `anchor`: the button pressed, or the clicked spot on a row; the key
@@ -81,7 +75,7 @@ export function SessionsView({ active }: { active: boolean }) {
     try {
       parseHeader(data);
     } catch (e) {
-      toast(errMsg(e), 'err');
+      toastError(e);
       return;
     }
     if (!anchor || !(await gate.unlock(anchor))) return;
@@ -99,7 +93,7 @@ export function SessionsView({ active }: { active: boolean }) {
         return;
       } catch (e) {
         if (!(e instanceof WrongKeyError)) {
-          toast(`cannot open: ${errMsg(e)}`, 'err');
+          toastError(e, 'cannot open');
           return;
         }
         if (!(await gate.unlock(anchor, { note: e.message, needFile: true }))) return;
@@ -132,7 +126,7 @@ export function SessionsView({ active }: { active: boolean }) {
     void (async () => {
       const ok = await gate.unlock(anchor, { then: async () => { got.data = await fetchBytes(si); } });
       if (ok && got.data) await open(si.id, sessionFileName(si.id), got.data, anchor);
-    })().catch(fail).finally(() => { opening.current = false; });
+    })().catch((e: unknown) => toastError(e)).finally(() => { opening.current = false; });
   };
 
   // Browser Back, the Sessions tab or another link left #sessions/<id>: close
@@ -152,9 +146,6 @@ export function SessionsView({ active }: { active: boolean }) {
       location.replace('#sessions');
     }
   };
-
-  const sortBy = (key: SortKey): void =>
-    setView((v) => (v.key === key ? { ...v, desc: !v.desc } : { ...v, key, desc: firstDesc(key) }));
 
   const toggle = (id: number): void =>
     setSelected((prev) => {
@@ -200,7 +191,7 @@ export function SessionsView({ active }: { active: boolean }) {
     }
     const only = files.length === 1 && pick.length === 1 ? files[0] : undefined;
     if (only) download(only.name, only.data, BIN);
-    else if (files.length > 0) download(`svy-sessions-${stamp()}.zip`, zipStore(files), 'application/zip');
+    else if (files.length > 0) download(`svy-sessions-${fileStamp()}.zip`, zipStore(files), 'application/zip');
     if (failed.length > 0) toast(`${failed.length} not downloaded: ${failed.join('; ')}`, 'err');
   };
 
@@ -238,8 +229,7 @@ export function SessionsView({ active }: { active: boolean }) {
   };
 
   const sortCell = (key: SortKey, label: string, opts: { left?: boolean; className?: string } = {}) => (
-    <TableCell align={opts.left ? 'left' : 'right'} className={opts.className}
-      sortDirection={view.key === key && (view.desc ? 'desc' : 'asc')} onSort={() => sortBy(key)}>
+    <TableCell align={opts.left ? 'left' : 'right'} className={opts.className} {...sortCellProps(view, key, setView, firstDesc(key))}>
       {label}
     </TableCell>
   );
@@ -252,12 +242,7 @@ export function SessionsView({ active }: { active: boolean }) {
     <>
       <div className={s.view} inert={modalOpen}>
         <div className={s.page}>
-          <Card title={(
-            <span className={s.title}>
-              Sessions
-              <span className={s.about} role="img" aria-label={ABOUT} title={ABOUT}><Icon name="info" /></span>
-            </span>
-          )} actions={(
+          <Card className={s.card} title="Sessions" actions={(
             <Row className={s.actions}>
               <span ref={fileAnchor} className={s.anchor}>
                 <FileButton iconOnly accept=".svy" aria-label="open a downloaded .svy file" onChange={(f) => openFile(f ?? undefined)}>
@@ -271,22 +256,21 @@ export function SessionsView({ active }: { active: boolean }) {
           )}>
             {list.kind === 'unavailable' && <Text as="p" tone="muted">{list.reason}</Text>}
             {list.kind === 'error' && <Text as="p" tone="err">{`Cannot list sessions: ${list.message}`}</Text>}
-            {list.kind === 'ok' && (
+            {(list.kind === 'ok' || list.kind === 'loading') && (
               <>
                 <div className={s.bar}>
-                  <TextField
-                    type="search"
-                    size="small"
+                  <SearchField
                     className={s.search}
                     placeholder="search # / date / key / status"
                     aria-label="search sessions"
                     value={view.query}
                     onChange={(e) => setView((v) => ({ ...v, query: e.target.value }))}
-                    startAdornment={<InputAdornment position="start"><Icon name="search" /></InputAdornment>}
                   />
-                  <Text tone="muted" className={s.count}>
-                    {rows.length === sessions.length ? `${sessions.length} sessions` : `${rows.length} / ${sessions.length}`}
-                  </Text>
+                  <Count className={s.count}>
+                    {fetching && <Spinner className={s.countSpinner} />}
+                    {list.kind === 'loading' ? 'loading…'
+                      : rows.length === sessions.length ? `${sessions.length} sessions` : `${rows.length} / ${sessions.length}`}
+                  </Count>
                 </div>
                 <TableContainer className={s.scroll}>
                   <Table>
@@ -297,10 +281,11 @@ export function SessionsView({ active }: { active: boolean }) {
                             checked={headState === 'all'} indeterminate={headState === 'some'} onChange={toggleShown} />
                         </TableCell>
                         {sortCell('id', '#', { left: true })}
-                        {sortCell('created', 'Created (UTC)', { left: true })}
+                        {sortCell('created', 'Date', { left: true })}
+                        <TableCell align="left" title={TIME_NOTE}>Time</TableCell>
                         {sortCell('bytes', 'Size')}
                         {sortCell('key', 'Key', { left: true, className: s.colKey })}
-                        {sortCell('status', 'Status', { left: true })}
+                        {sortCell('status', 'Status', { left: true, className: s.colStatus })}
                         <TableCell><span className={s.srOnly}>actions</span></TableCell>
                       </TableRow>
                     </TableHead>
@@ -308,17 +293,21 @@ export function SessionsView({ active }: { active: boolean }) {
                       {rows.map((si) => (
                         <SessionRow key={si.id} info={si} localKid={localKid} checked={selected.has(si.id)} busy={!!busy}
                           onToggle={() => toggle(si.id)} onView={(at) => viewSession(si, at)}
-                          onDownload={() => fetchBytes(si).then((d) => download(sessionFileName(si.id), d, BIN), fail)}
+                          onDownload={() => fetchBytes(si).then((d) => download(sessionFileName(si.id), d, BIN), (e: unknown) => toastError(e))}
                           onDelete={() => void remove([si])} />
                       ))}
-                      {rows.length === 0 && (
-                        <TableEmptyRow colSpan={COLS}>
-                          {sessions.length === 0 ? 'No sessions on the payload.' : 'No sessions match the search.'}
-                        </TableEmptyRow>
-                      )}
                     </TableBody>
                   </Table>
                 </TableContainer>
+                {/* Below the rows: an empty table keeps its height, and its
+                    note (or the loader while the payload answers) sits in the middle. */}
+                {rows.length === 0 && (
+                  <div className={s.fill} role="status" aria-live="polite">
+                    {list.kind === 'loading'
+                      ? <><Spinner className={s.fillSpinner} />Loading sessions from the payload…</>
+                      : sessions.length === 0 ? 'No sessions on the payload.' : 'No sessions match the search.'}
+                  </div>
+                )}
               </>
             )}
           </Card>

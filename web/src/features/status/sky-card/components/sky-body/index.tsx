@@ -1,4 +1,4 @@
-import { countBySystem, FIX_MODE, type Sky } from '@/core/gnss';
+import { countBySystem, type Sky } from '@/core/gnss';
 import { cx } from '@/shared/lib/cx';
 import { KeyValue, Text, type KvItem } from '@/shared/ui';
 import { SkyPlot } from '@/features/status/sky-plot';
@@ -24,11 +24,11 @@ export function SkyBody({ sky }: { sky: Sky }) {
     {
       k: 'In view / tracked / used',
       v: `${sky.sats.length} / ${tracked} / ${used}`,
-      tone: used >= 4 ? 'ok' : tracked > 0 ? 'warn' : 'err',
+      tone: used >= 4 ? null : tracked > 0 ? 'warn' : 'err',
     },
     { k: 'Strongest signal', v: best > 0 ? `${best} dB-Hz` : 'none', tone: cnoTone(best) },
-    { k: 'Fix mode', v: FIX_MODE[sky.fixMode] ?? String(sky.fixMode), tone: sky.fixMode === 3 ? 'ok' : sky.fixMode === 2 ? 'warn' : 'caution' },
-    { k: 'PDOP / HDOP / VDOP', v: `${dop(sky.pdop)} / ${dop(sky.hdop)} / ${dop(sky.vdop)}` },
+    // Fix mode and HDOP are on the GPS card.
+    { k: 'PDOP / VDOP', v: `${dop(sky.pdop)} / ${dop(sky.vdop)}` },
   ];
   if (stale) items.push({ k: 'Updated', v: `${((sky.ageMs ?? 0) / 1000).toFixed(0)} s ago`, tone: 'caution' });
   if (sky.dropped > 0) items.push({ k: 'Not shown', v: `${sky.dropped} (table full)`, tone: 'caution' });

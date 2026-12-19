@@ -95,7 +95,7 @@ export function MapSettings({ fabClass = s.fab, openClass = s.open, className }:
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="settings" />
+        <Icon name="settings" className={cx(s.gear, open && s.gearOpen)} />
       </button>
     </div>
   );

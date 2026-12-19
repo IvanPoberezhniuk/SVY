@@ -30,7 +30,11 @@
 /* Long lists (map labels) do not wait long for their tail. */
 .pop[data-status='open'] > :nth-child(n+8), .pop[data-status='open'] .popRows > :nth-child(n+8) { animation-delay: calc(7 * var(--motion-stagger)); }
 
-@keyframes pop-row { from { opacity: 0; translate: 0 6px; } }
+/* Rows drop in from above, not up from below: a row pushed past the bottom
+   edge counts as overflow, so a list that just fits (Select with
+   menuMaxHeight="none") flashed a scrollbar until the last row settled.
+   Overflow above the top edge is never scrollable. */
+@keyframes pop-row { from { opacity: 0; translate: 0 -6px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .pop { transition: opacity var(--motion-fast) ease; }

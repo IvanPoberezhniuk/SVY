@@ -352,7 +352,7 @@ export class CanvasBackend implements MapBackend {
       g.fill();
       if (n === 1) continue;
       g.strokeStyle = C.markerEdge;
-      g.lineWidth = 1.5;
+      g.lineWidth = 2;
       g.stroke();
       g.fillStyle = C.markerEdge;
       g.fillText(String(n), grp.x, grp.y + 0.5);

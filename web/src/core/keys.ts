@@ -1,20 +1,20 @@
 // The unlocked owner key, held in memory only for this page load. Reloading
-// the page or pressing "lock" drops it.
+// the page or pressing "lock" drops it; the dropped private key is zeroed.
+
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 
 import type { OwnerKey } from './crypto/keyfile';
 
-let current: OwnerKey | null = null;
-const listeners = new Set<() => void>();
+const keyStore = createStore<{ key: OwnerKey | null }>()(() => ({ key: null }));
 
-export const unlockedKey = (): OwnerKey | null => current;
+export const unlockedKey = (): OwnerKey | null => keyStore.getState().key;
 
 export function setUnlockedKey(k: OwnerKey | null): void {
-  current?.priv.fill(0);
-  current = k;
-  listeners.forEach((fn) => fn());
+  const old = unlockedKey();
+  if (old !== k) old?.priv.fill(0);
+  keyStore.setState({ key: k });
 }
 
-export function onKeyChange(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+/** The owner key unlocked in memory for this page load, or null. */
+export const useUnlockedKey = (): OwnerKey | null => useStore(keyStore, (s) => s.key);

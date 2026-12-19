@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { F_POS_VALID, F_TIME_VALID, REC_MARK, REC_OBS, REC_TRACK, type SvyRecord } from '@/core/crypto/record';
 import { aggregate } from '@/core/survey/aggregate';
+import { elapsedStr } from '@/core/format';
 import {
-  buildTimeline, clockAt, countAt, elapsedStr, inGap, posAt, PrefixAggregator, seenAt, splitTrack, stepRecord,
+  buildTimeline, clockAt, countAt, inGap, posAt, PrefixAggregator, seenAt, splitTrack, stepRecord,
 } from '@/core/survey/timeline';
 import { PlaybackClock } from '@/features/playback/clock';
 

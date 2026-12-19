@@ -4,8 +4,7 @@
 import { useState } from 'react';
 
 import { api, type Config } from '@/core/api';
-import { errMsg } from '@/shared/lib/errors';
-import { toast } from '@/shared/ui';
+import { toast, toastError } from '@/shared/ui';
 
 import { configUpdate, draftErrors, toDraft } from '../../payload-settings.helpers';
 import { type Draft } from '../../payload-settings.types';
@@ -33,7 +32,7 @@ export function PayloadForm({ config, onSaved }: { config: Config; onSaved: () =
       change({ passkey: '' });
       onSaved();
     } catch (e) {
-      toast(errMsg(e), 'err');
+      toastError(e);
     } finally {
       setBusy(false);
     }

@@ -5,10 +5,17 @@
 .body {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   /* --inset-top / --inset-bottom (set inline by App): how much of a view's
-     top/bottom the floating bars cover; 0px below md (bars in the flow). */
+     top/bottom the floating bars cover. */
+  position: relative;
 }
-.top, .bottom { flex: none; display: flex; flex-direction: column; }
-.main { flex: 1; position: relative; overflow: hidden; }
+/* The HUD and tab bar are islands floating over the views at every size;
+   the views fill the window (the map runs edge to edge under them). Only
+   the islands catch the pointer. */
+.top, .bottom { display: flex; flex-direction: column; position: absolute; left: 0; right: 0; z-index: var(--z-chrome); pointer-events: none; }
+.top { top: 0; }
+.bottom { bottom: 0; }
+.top > *, .bottom > * { pointer-events: auto; }
+.main { position: absolute; inset: 0; overflow: hidden; }
 .view { position: absolute; inset: 0; }
 /* Pages (every view but Live) lie on a sheet over the live map. Below md the
    sheet covers it; from md it is a glass column as wide as the page content
@@ -18,10 +25,15 @@
 .page { z-index: 1; }
 .sheet { position: absolute; inset: 0; background: var(--color-bg-base); }
 
+/* The tab bar: a pill-shaped island with a gap below. Below md it spans the
+   window less the side gaps; from md it is as wide as its tabs, centred. */
 .nav {
   position: relative; display: flex; justify-content: center;
-  background: var(--color-bg-window); border-top: 1px solid var(--color-border);
-  padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+  margin: var(--space-3) max(var(--space-3), env(safe-area-inset-right)) max(var(--space-3), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+  padding: var(--space-2); border-radius: var(--radius-pill);
+  background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
+  /* Same height as the other islands; the tabs stretch to fill it. */
+  height: var(--size-island);
 }
 /* A view's bar portalled into the nav (data-covers-tabs, see TabBarContext)
    takes the tabs' place: they are hidden, out of the tab order too. */
@@ -34,29 +46,16 @@
   font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .05em;
 }
 
-/* md and up: the tab bar is a pill-shaped island, as wide as its tabs,
-   centred, with a gap below (the HUD above does the same). */
+/* md and up: the tab bar is as wide as its tabs, centred (the HUD above
+   does the same). */
 @media (min-width: 900px) {
   .nav {
     align-self: center; width: max-content; max-width: calc(100% - 2 * var(--space-5));
     margin: var(--space-4) 0 max(var(--space-4), env(safe-area-inset-bottom));
-    padding: var(--space-2); border-radius: var(--radius-pill);
-    background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
-    /* Same height as the other islands; the tabs stretch to fill it. */
-    height: var(--size-island);
   }
   /* Sized by content: plain 1fr columns of an auto-width grid all take the
      widest tab's width, so every tab matches the widest label + padding. */
   .nav .tabs { --seg-pad-x: var(--space-8); width: max-content; max-width: 100%; grid-auto-columns: 1fr; }
-
-  /* The bars float over the views, which fill the window (the map runs
-     edge to edge under them). Only the islands catch the pointer. */
-  .body { position: relative; }
-  .main { position: absolute; inset: 0; }
-  .top, .bottom { position: absolute; left: 0; right: 0; z-index: var(--z-chrome); pointer-events: none; }
-  .top { top: 0; }
-  .bottom { bottom: 0; }
-  .top > *, .bottom > * { pointer-events: auto; }
 
   .sheet {
     left: 50%; right: auto; width: min(100%, var(--size-content)); transform: translateX(-50%);

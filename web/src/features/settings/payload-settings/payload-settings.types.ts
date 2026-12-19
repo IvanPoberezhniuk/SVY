@@ -1,7 +1,5 @@
 import { type Config } from '@/core/api';
 
-export type Load = { kind: 'usb_only' } | { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; config: Config };
-
 /** The form as edited: text fields stay strings until they are saved. */
 export interface Draft {
   mode: Config['scan_mode'];
@@ -21,5 +19,6 @@ export interface DraftErrors {
 
 export interface ChannelPreset {
   label: string;
+  title: string;
   channels: readonly number[];
 }

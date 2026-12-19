@@ -6,8 +6,17 @@
 .skyArea { grid-area: sky; }
 .eventsArea { grid-area: events; }
 .logArea { grid-area: log; }
+/* Connection and GPS: a good value reads as plain text in the theme's colour,
+   not green; only warnings and errors stand out. Events and the signal scale
+   keep green, where it carries meaning. */
+.conn, .gps { --color-ok: var(--color-text); }
 
 .filter { margin-top: var(--space-4); }
+/* GPS position: tap to copy; looks like the other values, dotted underline. */
+.copy {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: copy;
+  text-decoration: underline dotted var(--color-text-muted); text-underline-offset: 3px;
+}
 .actions { display: flex; gap: var(--space-3); }
 
 .log {
@@ -19,23 +28,24 @@
   list-style: none; margin: var(--space-4) 0 0; padding: 0; max-height: 280px; overflow: auto; scrollbar-gutter: stable;
   font-size: var(--fs-xs); line-height: 1.5;
 }
-.events li { display: flex; gap: var(--space-4); }
+.events li { display: flex; gap: var(--space-4); white-space: pre-wrap; }
 .time { color: var(--color-text-muted); font-variant-numeric: tabular-nums; flex: none; }
 
 @media (min-width: 900px) {
   .page {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
-    grid-template-areas: "conn gps" "sky sky" "events log";
+    grid-template-areas: "conn gps" "sky sky" "events events" "log log";
   }
   /* Connection and GPS side by side: same height, and at least the GPS card's
      usual height (CARD_H.gps), so neither the row nor its skeletons jump as
      rows come and go. The card (or its skeleton) fills the grid cell. */
   .conn, .gps { align-self: stretch; display: flex; flex-direction: column; }
-  .conn > *, .gps > * { flex: 1 0 auto; min-height: 411px; }
+  .conn > *, .gps > * { flex: 1 0 auto; }
+  .conn > :not([data-folded]), .gps > :not([data-folded]) { min-height: 277px; }
   /* Events and device log: one fixed height; the lists fill the card and
      scroll inside it, so new lines never move the page. */
-  .eventsArea > *, .logArea > * { height: 480px; display: flex; flex-direction: column; }
+  .eventsArea > :not([data-folded]), .logArea > :not([data-folded]) { height: 480px; display: flex; flex-direction: column; }
   .eventsArea .events, .logArea .log { flex: 1 1 0; min-height: 0; max-height: none; }
 }
 /* Satellites: at least its usual height (= its skeleton, sky.module.css). */
-@media (min-width: 600px) { .skyArea > * { min-height: 610px; } }
+@media (min-width: 600px) { .skyArea > :not([data-folded]) { min-height: 610px; } }

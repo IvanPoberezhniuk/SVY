@@ -3,7 +3,11 @@
 // applies for this page load. CSS follows through applyTheme (main.tsx
 // subscribes); canvas/MapLibre code reads currentTheme() when it draws.
 
-import { useSyncExternalStore } from 'react';
+import { useStore } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { createStore } from 'zustand/vanilla';
+
+import { followOtherTabs, safeStorage } from '@/shared/lib/safe-storage';
 
 import { ACCENT_IDS, DEFAULT_ACCENT, themeFor, type AccentId } from './accents';
 import type { Theme } from './theme';
@@ -15,47 +19,39 @@ export function parseAccent(text: string | null): AccentId {
   return text !== null && (ACCENT_IDS as string[]).includes(text) ? (text as AccentId) : DEFAULT_ACCENT;
 }
 
-function load(): AccentId {
-  try {
-    return parseAccent(localStorage.getItem(KEY));
-  } catch {
-    return DEFAULT_ACCENT;
-  }
-}
+// Stored as the bare id ("amber"), as before the store moved to zustand.
+const accentStore = createStore<{ accent: AccentId }>()(
+  persist(() => ({ accent: DEFAULT_ACCENT }), {
+    name: KEY,
+    storage: safeStorage((text) => ({ accent: parseAccent(text) }), (s) => s.accent),
+  }),
+);
 
-let current: AccentId | null = null;
-let currentT: Theme | null = null;
-const listeners = new Set<() => void>();
+followOtherTabs(KEY, () => accentStore.persist.rehydrate());
 
-export function getAccent(): AccentId {
-  current ??= load();
-  return current;
-}
+export const getAccent = (): AccentId => accentStore.getState().accent;
+
+let cached: { id: AccentId; theme: Theme } | null = null;
 
 export function currentTheme(): Theme {
-  currentT ??= themeFor(getAccent());
-  return currentT;
+  const id = getAccent();
+  if (cached?.id !== id) cached = { id, theme: themeFor(id) };
+  return cached.theme;
 }
 
-export function setAccent(id: AccentId): void {
-  if (id === getAccent()) return;
-  current = id;
-  currentT = null;
-  try {
-    localStorage.setItem(KEY, id);
-  } catch {
-    // blocked storage: the change still applies for this page load
-  }
-  for (const l of listeners) l();
+export function setAccent(accent: AccentId): void {
+  if (accent !== getAccent()) accentStore.setState({ accent });
 }
 
+/** Calls `fn` after the theme in use changed. */
 export function subscribeAccent(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+  return accentStore.subscribe((s, prev) => {
+    if (s.accent !== prev.accent) fn();
+  });
 }
 
 export function useAccent(): AccentId {
-  return useSyncExternalStore(subscribeAccent, getAccent);
+  return useStore(accentStore, (s) => s.accent);
 }
 
 /** Signal bands, strongest first: at or above `min` dBm gets `color`.

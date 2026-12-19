@@ -45,10 +45,55 @@ export function utcStr(unixS: number): string {
   return new Date(unixS * 1000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, 'Z');
 }
 
+/** UTC calendar date, `YYYY-MM-DD`. */
+export function utcDateStr(unixS: number): string {
+  if (!unixS) return '—';
+  return new Date(unixS * 1000).toISOString().slice(0, 10);
+}
+
+/** UTC time of day, `HH:MM` (no zone suffix: the column header says UTC). */
+export function utcTimeStr(unixS: number): string {
+  if (!unixS) return '—';
+  return new Date(unixS * 1000).toISOString().slice(11, 16);
+}
+
+/** UTC time of day, `HH:MM:SS`, from unix milliseconds. */
+export function utcClockStr(unixMs: number): string {
+  return new Date(unixMs).toISOString().slice(11, 19);
+}
+
+export const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** Whole seconds as hours, minutes and seconds; negative counts as 0. */
+export function hms(totalS: number): { h: number; m: number; s: number } {
+  const t = Math.max(0, Math.floor(totalS));
+  return { h: Math.floor(t / 3600), m: Math.floor((t % 3600) / 60), s: t % 60 };
+}
+
+/** Uptime style: `5m03s`, or `1h05m` from an hour. */
 export function durationStr(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return h > 0 ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m${String(sec).padStart(2, '0')}s`;
+  const { h, m, s } = hms(ms / 1000);
+  return h > 0 ? `${h}h${pad2(m)}m` : `${m}m${pad2(s)}s`;
+}
+
+/** Player style: `m:ss`, or `h:mm:ss` from an hour. */
+export function elapsedStr(ms: number): string {
+  const { h, m, s } = hms(ms / 1000);
+  return h > 0 ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
+}
+
+/** Session clock, `HH:MM:SS` (hours keep counting past 99). */
+export function clockStr(totalS: number): string {
+  const { h, m, s } = hms(totalS);
+  return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+}
+
+/** Local time for file names: `20261218-143205`. */
+export function fileStamp(d = new Date()): string {
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+}
+
+/** A position as `lat, lon` (5 decimals is about 1.1 m). */
+export function latLonStr(lat: number, lon: number, digits = 5, sep = ', '): string {
+  return `${lat.toFixed(digits)}${sep}${lon.toFixed(digits)}`;
 }

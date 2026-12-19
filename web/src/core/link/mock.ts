@@ -7,7 +7,7 @@ import type { ApRow } from '../survey/aggregate';
 import type { GpsSkyRaw, Status } from '../api';
 import type { Device, DeviceEvents, Reply } from './device';
 import { jsonReply } from './device';
-import { toHex } from '../crypto/bytes';
+import { macStr, toHex } from '../crypto/bytes';
 import { parseHeader } from '../crypto/session';
 import sessionUrl from '../../../../Tests/vectors/v1_session.svy?url';
 import openUrl from '../../../../Tests/vectors/v1_open.svy?url';
@@ -52,7 +52,7 @@ class MockDevice implements Device {
     if (this.scanRun) {
       for (let i = 0; i < 3; i++) {
         const id = Math.floor(Math.random() * 120);
-        const bssid = [id < 30 ? 0x02 : 0xa4, 0x5e, 0x60, 0, id >> 8, id & 255].map((b) => b.toString(16).padStart(2, '0')).join(':');
+        const bssid = macStr(Uint8Array.of(id < 30 ? 0x02 : 0xa4, 0x5e, 0x60, 0, id >> 8, id & 255));
         const ap: [number, number] = [this.home[0] + 0.002 * Math.sin(id), this.home[1] + 0.003 * Math.cos(id * 1.7)];
         const d = Math.hypot((ap[0] - la) * 111000, (ap[1] - lo) * 71000);
         const rssi = Math.max(-95, Math.round(-35 - 20 * Math.log10(Math.max(d, 1)) + (Math.random() * 6 - 3)));
@@ -165,7 +165,7 @@ class MockDevice implements Device {
       const raw = Uint8Array.from(atob(pub), (c) => c.charCodeAt(0));
       if (raw.length !== 65) return jsonReply(400, { error: 'bad_request', detail: 'pub: base64 of 65-byte SEC1 key' });
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', raw));
-      this.key = { set: true, kid: [...digest.slice(0, 8)].map((x) => x.toString(16).padStart(2, '0')).join(''), pub };
+      this.key = { set: true, kid: toHex(digest.slice(0, 8)), pub };
       if (this.rec === 'no_key') this.rec = 'recording';
       return jsonReply(200, this.key);
     }

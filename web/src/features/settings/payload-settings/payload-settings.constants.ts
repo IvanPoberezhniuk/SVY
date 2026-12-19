@@ -8,8 +8,8 @@ export const DWELL_MAX_MS = 1500;
 export const PASSKEY_DIGITS = 6;
 
 export const CHANNEL_PRESETS: readonly ChannelPreset[] = [
-  { label: 'All', channels: CHANNELS },
+  { label: 'All', title: 'Scan every channel', channels: CHANNELS },
   /** The three non-overlapping 20 MHz channels: most APs sit on them. */
-  { label: '1 · 6 · 11', channels: [1, 6, 11] },
-  { label: 'None', channels: [] },
+  { label: '1 · 6 · 11', title: 'Scan only channels 1, 6 and 11, where most networks are', channels: [1, 6, 11] },
+  { label: 'None', title: 'Clear all, then pick your own', channels: [] },
 ];

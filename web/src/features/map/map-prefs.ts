@@ -5,8 +5,13 @@
 // Bad or blocked storage -> defaults; a change still applies for this page.
 
 import { create } from 'zustand';
-import { persist, type PersistStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
+
+import * as z from 'zod/mini';
+
+import { oneOf, parseJsonOr } from '@/shared/lib/json';
+import { followOtherTabs, safeStorage } from '@/shared/lib/safe-storage';
 
 export type MapView = '2d' | '3d';
 export type MapTheme = 'dark' | 'light';
@@ -39,25 +44,17 @@ export const DEFAULT_PREFS: MapPrefs = { view: '2d', theme: 'dark', base: 'plain
 
 const KEY = 'svy.mapPrefs';
 
-const pick = <T extends string>(v: unknown, allowed: readonly T[], dflt: T): T =>
-  typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : dflt;
+const PrefsSchema = z.object({
+  view: oneOf<MapView>(['2d', '3d'], DEFAULT_PREFS.view),
+  theme: oneOf<MapTheme>(['dark', 'light'], DEFAULT_PREFS.theme),
+  base: oneOf<MapBase>(['plain', 'satellite'], DEFAULT_PREFS.base),
+  streets: oneOf<MapStreets>(['show', 'hide'], DEFAULT_PREFS.streets),
+  lang: oneOf(LANG_OPTIONS.map((l) => l.value), DEFAULT_PREFS.lang),
+});
 
 /** Any JSON text (or null) -> valid prefs; unknown or missing fields take the default. */
 export function parsePrefs(text: string | null): MapPrefs {
-  let o: Record<string, unknown> = {};
-  try {
-    const v: unknown = text ? JSON.parse(text) : null;
-    if (v && typeof v === 'object') o = v as Record<string, unknown>;
-  } catch {
-    // corrupt -> defaults
-  }
-  return {
-    view: pick(o.view, ['2d', '3d'], DEFAULT_PREFS.view),
-    theme: pick(o.theme, ['dark', 'light'], DEFAULT_PREFS.theme),
-    base: pick(o.base, ['plain', 'satellite'], DEFAULT_PREFS.base),
-    streets: pick(o.streets, ['show', 'hide'], DEFAULT_PREFS.streets),
-    lang: pick(o.lang, LANG_OPTIONS.map((l) => l.value), DEFAULT_PREFS.lang),
-  };
+  return parseJsonOr(PrefsSchema, text, DEFAULT_PREFS);
 }
 
 /** Label language code for the `name:<code>` tile fields, or null for local
@@ -70,32 +67,6 @@ export function resolveLang(pref: LangPref, navLangs: readonly string[]): string
   return sub && /^[a-z]{2,3}$/.test(sub) ? sub : 'en';
 }
 
-/** Same plain-JSON value as before the store moved to zustand, validated on
- *  read (parsePrefs); storage errors are swallowed. */
-const storage: PersistStorage<MapPrefs> = {
-  getItem: (name) => {
-    try {
-      return { state: parsePrefs(localStorage.getItem(name)), version: 0 };
-    } catch {
-      return null;
-    }
-  },
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, JSON.stringify(value.state));
-    } catch {
-      // blocked or full storage: the change still applies for this page load
-    }
-  },
-  removeItem: (name) => {
-    try {
-      localStorage.removeItem(name);
-    } catch {
-      // ignore
-    }
-  },
-};
-
 interface MapPrefsStore extends MapPrefs {
   set: (patch: Partial<MapPrefs>) => void;
 }
@@ -105,23 +76,15 @@ const useStore = create<MapPrefsStore>()(
     (set) => ({ ...DEFAULT_PREFS, set: (patch) => set(patch) }),
     {
       name: KEY,
-      storage,
+      // Same plain-JSON value as before the store moved to zustand, validated on read.
+      storage: safeStorage(parsePrefs, (p) => JSON.stringify(p)),
       partialize: ({ view, theme, base, streets, lang }) => ({ view, theme, base, streets, lang }),
     },
   ),
 );
 
 // Another tab changed the prefs: take them here too.
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY) void useStore.persist.rehydrate();
-  });
-}
-
-export function getMapPrefs(): MapPrefs {
-  const { view, theme, base, streets, lang } = useStore.getState();
-  return { view, theme, base, streets, lang };
-}
+followOtherTabs(KEY, () => useStore.persist.rehydrate());
 
 export function setMapPrefs(patch: Partial<MapPrefs>): void {
   useStore.getState().set(patch);

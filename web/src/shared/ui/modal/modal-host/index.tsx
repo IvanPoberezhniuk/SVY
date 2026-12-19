@@ -2,14 +2,14 @@
 // next to <Toaster/>. A native <dialog> opened with showModal() gives the top
 // layer, an inert background and a focus trap; Escape fires `cancel`.
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { cancelModal, modalState, onModal } from '../modal';
+import { useEffect, useRef } from 'react';
+import { cancelModal, useModalRequest } from '../modal';
 import s from './modal-host.module.css';
 
 import { ModalBody } from './components/modal-body';
 
 export function ModalHost() {
-  const req = useSyncExternalStore(onModal, modalState);
+  const req = useModalRequest();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {

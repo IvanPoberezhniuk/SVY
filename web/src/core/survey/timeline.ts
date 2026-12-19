@@ -3,6 +3,7 @@
 // never spans a reboot); GPS time (unixS/ms) is valid only after a fix, so
 // it is used for the clock display, never for ordering. Pure: no DOM.
 
+import { utcClockStr } from '../format';
 import { lat, lon, posValid, REC_MARK, REC_OBS, REC_TRACK, timeValid, type SvyRecord } from '../crypto/record';
 import { Aggregator, type ApRow, type LatLon } from './aggregate';
 
@@ -160,19 +161,10 @@ export function stepRecord(tl: Timeline, ms: number, dir: -1 | 1): number {
   return lo > 0 ? tl.t[lo - 1]! : 0;
 }
 
-/** m:ss, or h:mm:ss from an hour. */
-export function elapsedStr(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
-}
-
 /** UTC wall clock at `ms` (HH:MM:SSZ), or null without GPS time. */
 export function clockAt(tl: Timeline, ms: number): string | null {
   if (tl.utc0 === null) return null;
-  return `${new Date(tl.utc0 + ms).toISOString().slice(11, 19)}Z`;
+  return `${utcClockStr(tl.utc0 + ms)}Z`;
 }
 
 /** The AP rows as of the first `n` records. Moving forward adds only the new

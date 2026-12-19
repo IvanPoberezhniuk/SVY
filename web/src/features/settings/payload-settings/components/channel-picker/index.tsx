@@ -1,7 +1,9 @@
 // 2.4 GHz channel picker: one compact toggle per channel (13 in a row, 7 + 6
-// in a narrow card) and preset links (All, 1 · 6 · 11, None).
+// in a narrow card) and preset buttons (All, 1 · 6 · 11, None);
+// the preset that matches the picked channels is lit.
 
 import { cx } from '@/shared/lib/cx';
+import { Button } from '@/shared/ui';
 import s from '@/features/settings/settings.module.css';
 
 import { CHANNEL_PRESETS, CHANNELS } from '../../payload-settings.constants';
@@ -40,15 +42,9 @@ export function ChannelPicker({ value, onChange, disabled, labelledBy }: {
         {CHANNEL_PRESETS.map((p) => {
           const on = p.channels.join() === value.join();
           return (
-            <button
-              key={p.label}
-              type="button"
-              disabled={disabled || on}
-              className={cx(s.preset, on && s.presetOn)}
-              onClick={() => onChange([...p.channels])}
-            >
+            <Button key={p.label} size="small" aria-pressed={on} title={p.title} disabled={disabled} onClick={() => onChange([...p.channels])}>
               {p.label}
-            </button>
+            </Button>
           );
         })}
       </div>

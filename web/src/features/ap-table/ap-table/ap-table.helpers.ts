@@ -1,5 +1,5 @@
 import { type MouseEvent } from 'react';
-import { authName } from '@/core/format';
+import { authName, latLonStr } from '@/core/format';
 import { apPos, type ApRow } from '@/core/survey/aggregate';
 import { type SortKey } from './ap-table.types';
 
@@ -12,7 +12,7 @@ export const noTextSelect = (e: MouseEvent): void => {
  *  sighting of it had a GPS fix. Centroid first, else the best sighting. */
 export function posStr(ap: ApRow): string | null {
   const p = apPos(ap);
-  return p ? `${p[0].toFixed(5)}, ${p[1].toFixed(5)}` : null;
+  return p ? latLonStr(p[0], p[1]) : null;
 }
 
 /** Column width in ch: its widest value or its label plus the sort arrow. */

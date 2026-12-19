@@ -68,6 +68,10 @@ export const OVERLAY_SOURCES = { trackAhead: 'svy-track-ahead', track: 'svy-trac
 /** Layers that draw groups of APs and a single AP (click targets). */
 export const GROUP_LAYER = 'svy-ap-groups';
 export const AP_LAYERS = ['svy-aps', 'svy-ap-sel'] as const;
+/** Group counts are images named this + the count text ("12", "1.2k"),
+ *  drawn on demand in the app's mono font (maplibre.ts, styleimagemissing):
+ *  the base style's glyph fonts have no monospace. */
+export const COUNT_ICON_PREFIX = 'svy-count-';
 
 const fc = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features });
 /** [lat, lon] -> GeoJSON [lon, lat]. */
@@ -104,12 +108,7 @@ function bestColorExpr(): unknown[] {
   return ['step', ['get', 'best'], currentTheme().colors.err, ...bands.flatMap((b) => [b.min, b.color])];
 }
 
-/** Font for the group counts: the base style's own, so its glyphs exist. */
-function countFont(base: StyleJson): unknown {
-  return base.layers.find((l) => l.type === 'symbol' && l.layout?.['text-font'] !== undefined)?.layout?.['text-font'] ?? ['Noto Sans Regular'];
-}
-
-function overlayLayers(font: unknown): StyleLayer[] {
+function overlayLayers(): StyleLayer[] {
   const S = OVERLAY_SOURCES;
   const C = currentTheme().colors;
   const isGroup = ['has', 'point_count'];
@@ -132,20 +131,17 @@ function overlayLayers(font: unknown): StyleLayer[] {
         'circle-color': bestColorExpr(),
         'circle-opacity': 0.9,
         'circle-radius': ['step', ['get', 'point_count'], 10, 10, 13, 100, 16],
-        'circle-stroke-width': 1.5,
+        'circle-stroke-width': 2,
         'circle-stroke-color': C.markerEdge,
       },
     },
     {
       id: 'svy-ap-count', type: 'symbol', source: S.aps, filter: isGroup,
       layout: {
-        'text-field': ['get', 'point_count_abbreviated'],
-        'text-font': font,
-        'text-size': 12,
-        'text-allow-overlap': true,
-        'text-ignore-placement': true,
+        'icon-image': ['concat', COUNT_ICON_PREFIX, ['get', 'point_count_abbreviated']],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
-      paint: { 'text-color': C.markerEdge },
     },
     {
       id: 'svy-ap-sel', type: 'circle', source: S.apSel,
@@ -153,7 +149,7 @@ function overlayLayers(font: unknown): StyleLayer[] {
         'circle-color': ['get', 'color'],
         'circle-opacity': 0.9,
         'circle-radius': 9,
-        'circle-stroke-width': 3,
+        'circle-stroke-width': 2,
         'circle-stroke-color': C.markerRing,
       },
     },
@@ -299,7 +295,7 @@ export function buildStyle(base: StyleJson, prefs: MapPrefs, overlay: Overlay, n
       [S.marks]: geo(overlay.marks),
       [S.here]: geo(overlay.here),
     },
-    layers: [...layers, ...overlayLayers(countFont(base))],
+    layers: [...layers, ...overlayLayers()],
   };
   if (prefs.view === '3d') out.terrain = terrainSpec();
   else delete out.terrain;

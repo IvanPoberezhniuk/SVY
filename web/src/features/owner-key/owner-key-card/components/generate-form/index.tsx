@@ -1,8 +1,7 @@
 import { useState } from 'react';
 
 import { type KeyFile } from '@/core/crypto/keyfile';
-import { errMsg } from '@/shared/lib/errors';
-import { Button, Col, PasswordField, Row, Text, toast, useConfirm } from '@/shared/ui';
+import { Button, Col, PasswordField, Row, Text, toast, toastError, useConfirm } from '@/shared/ui';
 import { generateKey } from '@/features/owner-key/owner-key';
 import { useProgressLabel } from '@/features/owner-key/hooks/use-progress-label';
 
@@ -34,7 +33,7 @@ export function GenerateForm({ replacing, onDone, onCancel }: {
       toast('key generated; backup downloaded');
       onDone(doc);
     } catch (e) {
-      toast(errMsg(e), 'err');
+      toastError(e);
     }
   };
   return (

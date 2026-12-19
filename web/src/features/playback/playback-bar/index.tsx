@@ -7,9 +7,9 @@
 
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { clockAt, elapsedStr, seenAt, stepRecord, type Timeline } from '@/core/survey/timeline';
-import { cx } from '@/shared/lib/cx';
-import { Button, Icon, MenuButton, useIconMotion } from '@/shared/ui';
+import { elapsedStr } from '@/core/format';
+import { clockAt, seenAt, stepRecord, type Timeline } from '@/core/survey/timeline';
+import { Button, Count, Icon, MenuButton, useIconMotion } from '@/shared/ui';
 
 import { SPEEDS, type PlaybackClock } from '../clock';
 import { useClockState } from '../hooks/use-playback';
@@ -67,9 +67,9 @@ export function PlaybackBar({ tl, clock, active }: { tl: Timeline; clock: Playba
           {clockStr && <span className={s.utc}>{clockStr}</span>}
           {`${elapsedStr(st.t)} / ${elapsedStr(tl.duration)}`}
         </span>
-        <span className={s.count}>{`${seenAt(tl, st.t)} / ${total} APs`}</span>
+        <Count className={s.count} title="Access points seen so far / in the session">{`${seenAt(tl, st.t)} / ${total}`}</Count>
         <span className={s.spacer} />
-        <Button iconOnly size="small" disabled={!enabled} aria-pressed={st.follow} className={cx(st.follow && s.on)}
+        <Button iconOnly size="small" disabled={!enabled} aria-pressed={st.follow}
           onClick={() => clock.setFollow(!st.follow)} aria-label="follow the drone" title="Follow the drone (f)">
           <Icon name="crosshair" />
         </Button>

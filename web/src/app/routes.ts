@@ -16,8 +16,8 @@ export interface RouteDef {
 
 export const ROUTES: RouteDef[] = [
   { id: 'live', label: 'Live', View: LiveView },
-  { id: 'status', label: 'Status', View: StatusView },
   { id: 'sessions', label: 'Sessions', View: SessionsView },
+  { id: 'status', label: 'Status', View: StatusView },
   { id: 'settings', label: 'Settings', View: SettingsView },
 ];
 

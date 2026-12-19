@@ -3,6 +3,7 @@
 
 import type { ApRow } from '../survey/aggregate';
 import type { GpsStatus, RecState, Status } from '../api';
+import { macStr } from '../crypto/bytes';
 
 export const BLE_SVC = '5f6d0001-8a3c-4b8e-9b6e-2f1c7d5a9e10';
 export const BLE_STATUS = '5f6d0002-8a3c-4b8e-9b6e-2f1c7d5a9e10';
@@ -57,15 +58,13 @@ const utf8 = new TextDecoder('utf-8', { fatal: false });
 
 export function decodeBleAp(v: DataView): ApRow | null {
   if (v.byteLength < 26 || v.getUint8(0) !== 1) return null;
-  const mac: string[] = [];
-  for (let i = 1; i <= 6; i++) mac.push(v.getUint8(i).toString(16).padStart(2, '0'));
   const flags = v.getUint8(10);
   const ssidLen = Math.min(v.getUint8(25), v.byteLength - 26);
   const ssid = utf8.decode(new Uint8Array(v.buffer, v.byteOffset + 26, ssidLen));
   const best: [number, number] | null = (flags & 0x02) !== 0
     ? [v.getInt32(17, true) / 1e7, v.getInt32(21, true) / 1e7] : null;
   return {
-    bssid: mac.join(':'),
+    bssid: macStr(new Uint8Array(v.buffer, v.byteOffset + 1, 6)),
     ssid: (flags & 0x04) !== 0 ? `${ssid}…` : ssid,
     hidden: (flags & 0x01) !== 0,
     ch: v.getUint8(8),

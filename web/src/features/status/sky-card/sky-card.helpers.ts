@@ -19,5 +19,3 @@ export function satCompare(key: SatKey, a: Sat, b: Sat): number {
     case 'azimuth': return (a[key] ?? -1) - (b[key] ?? -1);
   }
 }
-
-export const skyHintTone = (tracked: number, used: number) => (used >= 4 ? 'ok' : tracked > 0 ? 'warn' : 'err') as 'ok' | 'warn' | 'err';

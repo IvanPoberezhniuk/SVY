@@ -5,13 +5,11 @@
 // localStorage (encrypted), never to the payload (CLAUDE.md rule 2).
 // KeyForm is also used inline (a locked #sessions/<id> page).
 
-import { useSyncExternalStore } from 'react';
-
-import { gateState, onGate } from '../key-gate';
+import { useGateRequest } from '../key-gate';
 
 import { KeyPopover } from './components/key-popover';
 
 export function KeyGateHost() {
-  const req = useSyncExternalStore(onGate, gateState);
+  const req = useGateRequest();
   return req ? <KeyPopover key={req.id} req={req} /> : null;
 }

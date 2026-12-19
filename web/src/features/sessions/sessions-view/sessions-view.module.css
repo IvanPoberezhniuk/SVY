@@ -1,17 +1,17 @@
 .view { position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--inset-top) 0 var(--inset-bottom); }
 .actions { margin: 0; }
-.page { max-width: var(--size-content); margin: 0 auto; }
+.page { max-width: var(--size-content); margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+/* The card takes the whole height the page has, empty or not; the page
+   still scrolls when the rows need more. */
+.card { flex: 1 0 auto; display: flex; flex-direction: column; }
 .anchor { display: inline-flex; }
-
-/* Title with the (i) that holds the "files are encrypted" note. */
-.title { display: inline-flex; align-items: center; gap: var(--space-3); }
-.about { display: inline-flex; color: var(--color-text-muted); cursor: help; --size-icon: var(--size-icon-sm); }
 
 /* Compact search on the left, the count at the right. The row never changes
    with the selection: those actions take the tab bar's place instead. */
 .bar { display: flex; gap: var(--space-4); align-items: center; margin-top: var(--space-5); }
 .search { flex: 0 1 320px; min-width: 0; }
-.count { margin-left: auto; white-space: nowrap; }
+.count { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
+.countSpinner { font-size: var(--size-icon-sm); }
 
 /* Selection actions, portalled into the bottom tab bar (App's nav) and laid
    exactly over it. The bar keeps its own surface and the tabs under it are
@@ -31,15 +31,36 @@
    Two classes so this wins over shared/ui/Table whatever the load order. */
 .view .scroll { margin-top: var(--space-4); scrollbar-gutter: auto; }
 .check { width: 1%; padding-right: 0; }
+/* The rest of the card under an empty table: its note or the loader, centred. */
+.fill {
+  flex: 1 0 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4);
+  border-top: 1px solid var(--color-border); color: var(--color-text-muted); text-align: center; padding: var(--space-6) var(--space-3);
+}
+.fillSpinner { font-size: 28px; color: var(--color-accent); }
 .actionsCell { width: 1%; padding-top: var(--space-2); padding-bottom: var(--space-2); }
 .rowActions { display: inline-flex; gap: var(--space-2); }
 /* Icon-sized, in place of the download icon while the file comes. */
 .rowSpinner { width: var(--size-icon); height: var(--size-icon); }
 /* Status glyph, not a control: every closed session on the payload is sealed. */
-.sealed { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-text-dim); }
-.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: var(--space-2); }
+.sealed { color: var(--color-text-dim); }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Phones: the key column goes; the tooltip-only detail is least needed. */
+/* Dots of the YYYY.MM.DD date, pulled into half a mono cell. */
+.dateSep { margin: 0 -0.22em; }
+
+/* Phones: the key and status columns go (every closed session is sealed; the
+   recording one shows a red REC chip in place of its growing size), and so
+   does the eye (tapping the row opens the session). Cells pack tighter. */
+.recChip { display: none; }
 @media (max-width: 599.95px) {
-  .colKey { display: none; }
+  .colKey, .colStatus, .viewBtn { display: none; }
+  .sizeWhileRec { display: none; }
+  .recChip {
+    display: inline-block; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+    background: var(--color-err); color: var(--color-bg-base); font-size: var(--fs-xs); font-weight: 800; letter-spacing: .06em;
+  }
+  .scroll th, .scroll td { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .scroll th:first-child, .scroll td:first-child { padding-left: 0; }
+  .scroll th:last-child, .scroll td:last-child { padding-right: 0; }
 }

@@ -35,7 +35,7 @@ describe('statusEvents', () => {
     const texts = statusEvents(a, b).map((e) => e.text);
     expect(texts).toEqual([
       'GPS no fix -> fix',
-      'satellites 2 -> 5',
+      'satellites  5',
       'GPS time valid (2026-12-17T10:00:00Z)',
       'first position 50.00000, 30.00000',
     ]);
@@ -79,7 +79,7 @@ describe('GPS helpers', () => {
     const fix = gpsView(status({ gps: { status: 'fix', sats: 8, hdop: 7.9 } }));
     expect(fix.label).toBe('');
     expect(fix.sats).toBe('8 sats');
-    expect(fix.acc).toEqual({ text: '±20 m', tone: 'caution' });
+    expect(fix.acc).toBe('±20 m');
     expect(fix.title).toContain('HDOP 7.9 (fair)');
     const noFix = gpsView(status({ gps: { sats: 1, hdop: 3 } }));
     expect(noFix.label).toBe('NO FIX');

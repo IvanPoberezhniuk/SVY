@@ -1,16 +1,15 @@
-// Byte helpers shared by the session reader, key file and exports.
+// Byte helpers shared by the session reader, key file, link and exports.
+// Hex, concat and the constant-time compare come from the noble libraries
+// the crypto already uses; only what they lack is written here.
 
-export function toHex(b: Uint8Array): string {
-  let s = '';
-  for (const x of b) s += x.toString(16).padStart(2, '0');
-  return s;
-}
+import { equalBytes } from '@noble/ciphers/utils.js';
+import { bytesToHex, concatBytes, hexToBytes } from '@noble/hashes/utils.js';
 
-export function fromHex(s: string): Uint8Array {
-  if (s.length % 2 !== 0 || /[^0-9a-f]/i.test(s)) throw new Error('bad hex');
-  const out = new Uint8Array(s.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(s.slice(i * 2, i * 2 + 2), 16);
-  return out;
+export { bytesToHex as toHex, hexToBytes as fromHex, concatBytes as concat, equalBytes as equal };
+
+/** Bytes as lowercase hex pairs joined by `:` (BSSID / MAC form). */
+export function macStr(b: Uint8Array): string {
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(':');
 }
 
 export function b64encode(b: Uint8Array): string {
@@ -24,23 +23,6 @@ export function b64decode(s: string): Uint8Array {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
-}
-
-export function concat(...parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let o = 0;
-  for (const p of parts) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
-}
-
-export function equal(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a[i]! ^ b[i]!;
-  return d === 0;
 }
 
 export function u32le(v: number): Uint8Array {

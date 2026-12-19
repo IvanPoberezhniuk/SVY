@@ -21,6 +21,12 @@ export interface LiveEvent {
 }
 
 const LOG_KEEP = 500;
+
+/** Appends `item`, dropping the oldest entries past `max`. */
+function pushCapped<T>(arr: T[], item: T, max: number): void {
+  arr.push(item);
+  if (arr.length > max) arr.splice(0, arr.length - max);
+}
 const EVENTS_KEEP = 300;
 
 export class Store {
@@ -74,6 +80,10 @@ export class Store {
   /** Must run from a user gesture (the browser shows its device picker). */
   async connect(kind: LinkKind): Promise<void> {
     this.setLink('connecting');
+    // Clear the last connection's data first: the device can push a status
+    // while the link opens, and resetting after that dropped it, so the
+    // next one logged a second "first status".
+    this.reset();
     let dev: Device | null = null;
     try {
       dev = await conn.open(kind, {
@@ -86,7 +96,6 @@ export class Store {
         },
       });
       this.deviceName = dev.name;
-      this.reset();
       this.setLink(kind);
       if (dev.full) this.setStatus(await api.status());
     } catch (e) {
@@ -147,14 +156,12 @@ export class Store {
   }
 
   private addEvent(text: string, tone: EventTone): void {
-    this.events.push({ t: Date.now(), text, tone });
-    if (this.events.length > EVENTS_KEEP) this.events.splice(0, this.events.length - EVENTS_KEEP);
+    pushCapped(this.events, { t: Date.now(), text, tone }, EVENTS_KEEP);
     this.emit('events');
   }
 
   private addLog(line: string): void {
-    this.log.push(line);
-    if (this.log.length > LOG_KEEP) this.log.splice(0, this.log.length - LOG_KEEP);
+    pushCapped(this.log, line, LOG_KEEP);
     this.emit('log');
   }
 

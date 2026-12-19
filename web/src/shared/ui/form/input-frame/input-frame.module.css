@@ -75,7 +75,7 @@
   .frame:not([data-disabled], [data-focused], [data-error]):hover .outline { border-color: var(--color-text-dim); }
 }
 .frame[data-focused] .outline { border-color: var(--color-accent); border-width: 2px; }
-.frame[data-error] .outline { border-color: var(--color-err); }
+.frame[data-error] .outline { border-color: var(--color-err); border-width: 2px; }
 
 .adornment {
   display: inline-flex; align-items: center; flex: none; white-space: nowrap;

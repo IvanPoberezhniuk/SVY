@@ -1,6 +1,6 @@
-// Where the floating HUD and tab bar islands are (md and up), so a view can
-// keep a panel clear of them only where it would actually run under one.
-// Below md the bars are in the flow and both are null.
+// Where the floating HUD and tab bar islands are, so a view can keep a panel
+// clear of them only where it would actually run under one. Null until
+// measured.
 
 import { createContext, useContext } from 'react';
 

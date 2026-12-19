@@ -11,6 +11,8 @@
 
 import type { Placement, VirtualElement } from '@floating-ui/react';
 import type { MouseEvent } from 'react';
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
 
 export type GateMode = 'unlock' | 'payload';
 
@@ -52,33 +54,30 @@ export interface GateOptions {
 
 export interface GateRequest extends GateOptions { id: number }
 
-let current: { req: GateRequest; resolve: (ok: boolean) => void } | null = null;
+let resolveCurrent: ((ok: boolean) => void) | null = null;
 let nextId = 1;
-const listeners = new Set<() => void>();
-const publish = (): void => listeners.forEach((fn) => fn());
+const gateStore = createStore<{ req: GateRequest | null }>()(() => ({ req: null }));
+
+export const gateState = (): GateRequest | null => gateStore.getState().req;
 
 export function openGate(opts: GateOptions): { id: number; result: Promise<boolean> } {
-  if (current) settleGate(current.req.id, false);
+  const open = gateState();
+  if (open) settleGate(open.id, false);
   const id = nextId++;
   const result = new Promise<boolean>((resolve) => {
-    current = { req: { ...opts, id }, resolve };
+    resolveCurrent = resolve;
   });
-  publish();
+  gateStore.setState({ req: { ...opts, id } });
   return { id, result };
 }
 
 /** true: the key is ready; false: cancelled (Escape, outside press, unmount). */
 export function settleGate(id: number, ok: boolean): void {
-  if (current?.req.id !== id) return;
-  const { resolve } = current;
-  current = null;
-  resolve(ok);
-  publish();
+  if (gateState()?.id !== id) return;
+  const resolve = resolveCurrent;
+  resolveCurrent = null;
+  gateStore.setState({ req: null });
+  resolve?.(ok);
 }
 
-export const gateState = (): GateRequest | null => current?.req ?? null;
-
-export function onGate(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+export const useGateRequest = (): GateRequest | null => useStore(gateStore, (s) => s.req);

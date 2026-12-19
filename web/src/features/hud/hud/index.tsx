@@ -1,5 +1,6 @@
 // Top HUD strip (connectionApp DashboardBar look): GPS, scan, AP count,
-// recorder, storage, link. GPS values grey out when the fix is not `fix`.
+// recorder, storage, link. Working = the theme's accent, off = grey (see
+// .hud in hud.module.css); GPS values grey out when the fix is not `fix`.
 
 import { store, useLink, useStatus } from '@/store';
 import { cx } from '@/shared/lib/cx';

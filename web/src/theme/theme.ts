@@ -27,6 +27,8 @@ export const theme = {
     err: '#ff4444',
     /** Resting colour of a destructive icon (turns `err` on hover). */
     iconIdle: '#8a8a8a',
+    /** Grey of what is off in the HUD, on the glass over a light map. */
+    iconIdleGlass: '#c4c4c4',
     hudStrip: 'rgba(0, 0, 0, 0.51)',
     /** Floating controls over the map (HUD, tab bar, AP panel, FABs, zoom,
      *  map settings): the HUD's see-through black, blurred, 1px border.
@@ -98,7 +100,6 @@ export const theme = {
     iconButton: '36px',
     /** HUD status icon: the height of its two text rows (fs-md + fs-xs lines). */
     iconHud: '32px',
-    dot: '10px',
     /** Live view AP table panel width (md and up). */
     sidePanel: '460px',
     /** Max width of page content (MUI Container lg). */
@@ -191,6 +192,9 @@ export const theme = {
     fade: '0.25s',
     /** Connect overlay: the picked card slides to the centre while the other shrinks away. */
     move: '0.4s',
+    /** A live reading gliding to its new value (satellites); under their 1 s poll. */
+    data: '0.6s',
+    dataMs: 600,
     /** Hover/press feedback on anything clickable. */
     hover: '0.18s',
     /** Easing for hover/press feedback. */
@@ -232,4 +236,3 @@ export const theme = {
 type Widen<T> = { readonly [G in keyof T]: { readonly [K in keyof T[G]]: T[G][K] extends string ? string : T[G][K] extends number ? number : T[G][K] } };
 
 export type Theme = Widen<typeof theme>;
-export type ColorToken = keyof Theme['colors'];

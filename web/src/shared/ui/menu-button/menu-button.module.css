@@ -15,6 +15,17 @@
 .check { --size-icon: 14px; color: var(--color-accent); }
 .unchecked { visibility: hidden; }
 .hint { font-size: var(--fs-xs); color: var(--color-text-dim); }
+/* align="end" (button at the screen's right edge): closing slides it off to
+   the right as it shrinks. `translate`, not `transform`: Floating UI owns that.
+   Overrides .pop's close transition (pop.module.css) to add translate. */
+.menu.exitRight[data-status='close'] {
+  translate: var(--space-8) 0;
+  transition: opacity var(--motion-pop-out) ease-in, scale var(--motion-pop-out) ease-in,
+    translate var(--motion-pop-out) ease-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu.exitRight[data-status='close'] { translate: none; transition: opacity var(--motion-fast) ease; }
+}
 .chevron { --size-icon: var(--size-icon-sm); transition: transform var(--motion-hover) var(--motion-ease); }
 .chevronOpen { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

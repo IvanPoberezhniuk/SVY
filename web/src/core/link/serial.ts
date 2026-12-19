@@ -4,6 +4,7 @@
 
 import type { Status } from '../api';
 import type { Device, DeviceEvents, Reply } from './device';
+import { concat } from '../crypto/bytes';
 import { encodeFrame, FRAME, FrameDecoder } from './frame';
 
 export const LINK_BAUD = 921600;
@@ -17,7 +18,6 @@ interface Pending {
   status: number;
   binary: boolean;
   chunks: Uint8Array[];
-  size: number;
   timeoutMs: number;
   timer: ReturnType<typeof setTimeout>;
   resolve(r: Reply): void;
@@ -111,18 +111,11 @@ class SerialDevice implements Device {
       r.binary = p[2] === 1;
     } else if (type === FRAME.RESP_DATA) {
       r.chunks.push(p);
-      r.size += p.length;
       this.arm(r);                                   // data flowing: extend
     } else if (type === FRAME.RESP_END) {
       clearTimeout(r.timer);
       this.pending = null;
-      const data = new Uint8Array(r.size);
-      let o = 0;
-      for (const c of r.chunks) {
-        data.set(c, o);
-        o += c.length;
-      }
-      r.resolve({ status: r.status, binary: r.binary, data });
+      r.resolve({ status: r.status, binary: r.binary, data: concat(...r.chunks) as Uint8Array<ArrayBuffer> });
     }
   }
 
@@ -143,11 +136,9 @@ class SerialDevice implements Device {
       this.nextId = (this.nextId % 0xffff) + 1;
       const head = enc.encode(`${method} ${path}\n`);
       const bodyBytes = body === undefined ? new Uint8Array(0) : enc.encode(JSON.stringify(body));
-      const payload = new Uint8Array(head.length + bodyBytes.length);
-      payload.set(head);
-      payload.set(bodyBytes, head.length);
+      const payload = concat(head, bodyBytes);
       const reply = new Promise<Reply>((resolve, reject) => {
-        const r: Pending = { id, status: 0, binary: false, chunks: [], size: 0, timeoutMs, timer: 0 as never, resolve, reject };
+        const r: Pending = { id, status: 0, binary: false, chunks: [], timeoutMs, timer: 0 as never, resolve, reject };
         this.pending = r;
         this.arm(r);
       });

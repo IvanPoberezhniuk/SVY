@@ -4,8 +4,8 @@ import { type Island } from '@/shared/hooks/use-chrome';
 
 import { sameIsland } from '../app.helpers';
 
-/** The island inside wrapper `el` while it floats (position absolute, md and
- *  up), else null. Height is the wrapper's: the island plus its margins (el
+/** The island inside wrapper `el` while it floats (position absolute), else
+ *  null. Height is the wrapper's: the island plus its margins (el
  *  is a flex column, so they count). */
 export function useIsland(el: RefObject<HTMLElement | null>): Island | null {
   const [island, setIsland] = useState<Island | null>(null);

@@ -1,6 +1,8 @@
 // 80-byte record codec (docs/session-format.md, "Record"). Mirrors
 // firmware/components/svy_record and tools/svy.py Record.
 
+import { macStr } from './bytes';
+
 export const RECORD_SIZE = 80;
 export const REC_OBS = 1;
 export const REC_TRACK = 2;
@@ -79,9 +81,8 @@ export const timeValid = (r: SvyRecord): boolean => (r.flags & F_TIME_VALID) !==
 export const lat = (r: SvyRecord): number => r.latE7 / 1e7;
 export const lon = (r: SvyRecord): number => r.lonE7 / 1e7;
 
-export function bssidStr(b: Uint8Array): string {
-  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(':');
-}
+/** BSSID bytes as aa:bb:cc:dd:ee:ff. */
+export const bssidStr = macStr;
 
 const utf8Lenient = new TextDecoder('utf-8', { fatal: false });
 

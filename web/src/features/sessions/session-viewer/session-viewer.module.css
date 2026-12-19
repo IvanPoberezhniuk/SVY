@@ -2,7 +2,7 @@
   position: absolute; inset: 0; z-index: var(--z-viewer); background: var(--color-bg-base);
   overflow-y: auto; scrollbar-gutter: stable; padding: calc(var(--inset-top) + var(--space-5)) var(--space-5) calc(var(--inset-bottom) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-4);
 }
-/* One header row: back | title + chip over the meta line | Download,
+/* One header row: back | title + chip over the meta line | Download + close,
    all centred on the text block's middle. */
 .top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-5); }
 .heading { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -15,17 +15,59 @@
 }
 .meta { font-size: var(--fs-sm); color: var(--color-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notice { font-size: var(--fs-sm); }
-.actions { display: flex; gap: var(--space-3); }
+.actions { display: flex; align-items: center; gap: var(--space-3); }
 @media (max-width: 599.95px) {
   /* Phones: Download is icon-only, so the title keeps its room. */
   .downloadText { display: none; }
 }
-.body { display: flex; flex-direction: column; gap: var(--space-4); }
-/* Map + its settings FAB (bottom-right, as on the Live map). */
-/* Map with the playback bar under it. */
-.mapCol { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; min-width: 0; }
-.mapBox { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+/* Below md: the map (with the playback bar under it) fills the sheet; the AP
+   table is a drawer over it. */
+.body { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+/* Map with the playback bar under it; the map takes the height left. */
+.mapCol { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; min-width: 0; }
+.mapBox { flex: 1; min-height: 0; position: relative; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+/* Settings FAB bottom right, AP table button bottom left (as on the Live map). */
 .mapSettings { position: absolute; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-fab); }
+.apFab {
+  position: absolute; left: var(--space-4); bottom: var(--space-4); z-index: var(--z-fab);
+  width: var(--size-fab); height: var(--size-fab); border-radius: var(--radius-round);
+  border: 1px solid var(--island-border); background: var(--island-bg); backdrop-filter: var(--island-blur); color: var(--color-text-dim);
+  display: grid; place-items: center; cursor: pointer;
+}
+.apFabHidden { visibility: hidden; }
+
+/* AP drawer: an island over the bottom of the map and playback bar. Closed it
+   is gone (the round button stands in); it grows from the bottom, and
+   visibility flips after the close. Always its full height; max-height
+   clips it, so it never shrinks with the filter result. */
+.drawer {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-drawer);
+  height: 70%; max-height: 0; visibility: hidden; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--island-bg); border: 1px solid var(--island-border); border-radius: var(--radius-lg); backdrop-filter: var(--island-blur);
+  transition: max-height var(--motion-fast) ease, translate var(--motion-fast) ease, visibility 0s linear var(--motion-fast);
+}
+.drawerOpen { max-height: 70%; visibility: visible; transition: max-height var(--motion-fast) ease, translate var(--motion-fast) ease, visibility 0s; }
+/* Following the finger (useSwipeDown): no easing behind it. */
+.dragging { transition: none; }
+/* Grab line centred on the top edge; the header under it can be swiped down
+   (touch-action, so the swipe is not taken for a scroll) or tapped to close. */
+.grabber {
+  position: absolute; top: var(--space-3); left: 50%; translate: -50% 0;
+  width: calc(2 * var(--space-8)); height: var(--space-2); border-radius: var(--radius-pill); background: var(--color-text-muted); opacity: .6;
+}
+/* The map's zoom (top right) stays clear of a 70% drawer; the FABs are under it. */
+.body:has(.drawerOpen) .mapSettings { visibility: hidden; }
+.drawerTop { display: flex; align-items: center; gap: var(--space-4); height: calc(var(--size-island) - 2px); flex: none; padding-right: var(--space-6); touch-action: none; }
+.handle {
+  flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-6);
+  background: none; border: 0; color: var(--color-text); font: inherit; text-transform: uppercase; letter-spacing: .05em; cursor: pointer;
+}
+/* Uppercase title: trim the line box to the cap height, so it centres on the letters. */
+.handle > span { text-box: trim-both cap alphabetic; }
+.drawerTable { flex: 1; min-height: 0; }
+/* Closed (and while it closes) the table box never scrolls: no scrollbar flash. */
+.drawer:not(.drawerOpen) .drawerTable > * { overflow: hidden; }
 
 @media (min-width: 900px) {
   /* A modal card between the HUD and tab bar islands, not a full-window
@@ -37,7 +79,6 @@
   }
   /* AP list on the left, map on the right, split by a draggable separator. */
   .split { flex: 1; min-height: 0; }
-  .mapCol .mapBox { flex: 1; min-height: 0; }
   .pane { display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   .table { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   /* The gap between the cards is the grab area; a short grip line marks it and

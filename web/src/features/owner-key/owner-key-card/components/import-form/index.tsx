@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
-import { errMsg } from '@/shared/lib/errors';
-import { Button, Col, FileButton, Icon, PasswordField, Row, Text, toast } from '@/shared/ui';
+import { Button, Col, FileButton, Icon, PasswordField, Row, Text, toast, toastError } from '@/shared/ui';
 import { importKey } from '@/features/owner-key/owner-key';
 import { useProgressLabel } from '@/features/owner-key/hooks/use-progress-label';
 
@@ -18,7 +17,7 @@ export function ImportForm({ onDone, onCancel }: { onDone: () => void; onCancel:
       toast(`key ${doc.kid} imported`);
       onDone();
     } catch (e) {
-      toast(errMsg(e), 'err');
+      toastError(e);
     }
   };
   return (

@@ -58,7 +58,7 @@ src/
                        useOnLinkSettled, useUnlockedKey
   shared/
     ui/                button/, card/ (Row/Col/Stack), form/*, key-value/, text/ (tone), icon/,
-                       status-dot/, progress-ring/, toast/ (toast() + toaster/), modal/, ...; index.ts barrel
+                       progress-ring/, toast/ (toast() + toaster/), modal/, ...; index.ts barrel
     lib/, hooks/       cx, download, errMsg, use-throttled-value, use-hash, use-chrome
   features/            one folder per screen/widget, public API via index.ts;
                        each component is <name>/index.tsx (layout: docs/code-style.md)
@@ -118,6 +118,10 @@ dim >= 3:1 on bg-base) for every theme: a new theme must pass it.
   space-4 inside, invisible ring keeps the 44px hit target). Give the bar that holds
   one space-4 around it; don't pad icon buttons by hand.
 - Hover/press feedback: transition `var(--motion-hover) var(--motion-ease)` (0.18s ease-in-out) on background/color; hover background `--color-bg-hover`, hover rules inside `@media (hover: hover)` plus `:active`/`:focus-visible`. `danger` buttons rest at `--color-icon-idle` (gray) and turn `--color-err` on hover.
+- Active, selected, open and focused states of a bordered control: a 2px ring in the state's colour
+  (`--size-border-strong`, or the 1px border + `box-shadow: inset 0 0 0 1px` so nothing shifts). `Button` does it
+  itself for `aria-pressed`/`aria-expanded`. Field errors are 2px too. Not for: primary buttons and status chips (1px),
+  the segmented control's pill, table rows and menu items (tint).
 - Fading an item back (e.g. the other connect card while one connects): `fadeClass(out)`
   from `@/shared/ui` (tokens `motion.fade`, `opacity.faded`); don't hand-roll opacity transitions.
 - Form controls: the MUI-style components in `src/shared/ui/form/` (outlined `TextField`/`PasswordField`/`Select`

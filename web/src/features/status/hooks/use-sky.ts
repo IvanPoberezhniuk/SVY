@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { api, ApiError } from '@/core/api';
 import { decodeSky, type Sky } from '@/core/gnss';
@@ -12,34 +12,21 @@ export type SkyState =
   | { kind: 'error'; message: string }
   | { kind: 'ok'; sky: Sky };
 
+/** Firmware older than the sky route answers 404. */
+const unsupported = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
+
 /** Polls GET /api/gps/sky once a second while the view is visible and the
- *  link carries the full API (USB or mock). */
+ *  link carries the full API (USB or mock); stops for good on a 404. */
 export function useSky(active: boolean, periodMs = 1000): SkyState {
   const { full, link } = useLink();
-  const [state, setState] = useState<SkyState>({ kind: 'loading' });
+  const q = useQuery({
+    queryKey: ['gps-sky', link],
+    queryFn: async () => decodeSky(await api.gpsSky()),
+    enabled: full && active,
+    refetchInterval: (query) => (unsupported(query.state.error) ? false : periodMs),
+  });
 
-  useEffect(() => {
-    if (!full || !active) return undefined;
-    let stop = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async (): Promise<void> => {
-      try {
-        const sky = decodeSky(await api.gpsSky());
-        if (!stop) setState({ kind: 'ok', sky });
-      } catch (e) {
-        if (stop) return;
-        // Firmware older than the sky route answers 404: stop polling.
-        if (e instanceof ApiError && e.status === 404) return setState({ kind: 'unsupported' });
-        setState({ kind: 'error', message: errMsg(e) });
-      }
-      if (!stop) timer = setTimeout(() => void poll(), periodMs);
-    };
-    void poll();
-    return () => {
-      stop = true;
-      clearTimeout(timer);
-    };
-  }, [active, full, link, periodMs]);
-
-  return full ? state : { kind: 'usb_only' };
+  if (!full) return { kind: 'usb_only' };
+  if (q.isError) return unsupported(q.error) ? { kind: 'unsupported' } : { kind: 'error', message: errMsg(q.error) };
+  return q.data ? { kind: 'ok', sky: q.data } : { kind: 'loading' };
 }

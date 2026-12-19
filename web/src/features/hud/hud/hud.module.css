@@ -1,14 +1,26 @@
-/* Status cells, then the link button at the right edge. From sm (600px) the
-   cells are centred: 1fr | cells | 1fr, the link sits in the right 1fr.
+/* Status cells, then the link button at the right edge. Below md the
+   cells share the island's width (icon + one short value each); from md the
+   island is as wide as its cells with their full text.
    The island has no padding of its own: the cells carry it, so each cell is
    the full height of the island and a hovered cell fills its whole segment. */
 .hud {
   --hud-pad-y: var(--space-2); --cell-pad-x: var(--space-3);
+  /* In the island what works is in the colour theme's accent, not green, and
+     what is off is grey: the ok and muted tones are remapped here only.
+     Warnings and errors keep their colours, the record ring stays red. */
+  --hud-off: var(--color-icon-idle);
+  --color-ok: var(--color-accent); --color-text-muted: var(--hud-off); --color-strike: var(--hud-off);
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch;
-  padding: 0; padding-top: env(safe-area-inset-top);
-  background: var(--color-hud-strip); border-bottom: 1px solid var(--color-border);
   position: relative; z-index: var(--z-hud);
+  /* A pill-shaped island with a gap above. Below md it spans the window
+     less the side gaps; from md it is as wide as its cells, centred. */
+  margin: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-3), env(safe-area-inset-right)) var(--space-3) max(var(--space-3), env(safe-area-inset-left));
+  padding: 0; border-radius: var(--radius-pill);
+  background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
+  /* Same height as the other islands (content alone is ~47.6px). */
+  height: var(--size-island);
 }
+[data-map-light] .hud { --hud-off: var(--color-icon-idle-glass); }
 /* Not connected / no status yet: the cells keep their layout but are hidden
    (and leave the tab order), and the skeleton fills the island, border included. */
 .waiting { background: transparent; border-color: transparent; backdrop-filter: none; }
@@ -23,6 +35,8 @@
    padding equals the top and bottom padding, so the gap is even all round. */
 .cell:first-child { padding-left: calc(var(--hud-pad-y) + var(--space-1)); }
 .cell:last-child { border-right: 0; }
+/* The first segment follows the pill's rounded left end. */
+.cell:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
 /* The GPS cell opens the Status view, the scan cell the Live view (map +
    AP list). Each is a segment of the island, not a
    button inside it: on hover its background fills the segment edge to edge. */
@@ -39,6 +53,8 @@
 /* The dot between satellites and accuracy in the GPS cell. */
 .sep { color: var(--color-text-dim); font-weight: 400; }
 .sub { font-size: var(--fs-xs); color: var(--color-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A cell whose function is off (scanner, recorder): its second row is grey too. */
+.off .sub { color: var(--hud-off); }
 /* Default colour at zero specificity, so a tone class (ok, err...) wins
    whatever order the CSS modules load in. */
 .icon { display: inline-flex; }
@@ -55,6 +71,8 @@
      icon sits evenly in the island's rounded right end. */
   padding: calc(var(--hud-pad-y) + var(--space-3)) calc(var(--hud-pad-y) + var(--space-3)) calc(var(--hud-pad-y) + var(--space-3)) var(--link-pad-l);
   transition: background-color var(--motion-hover) var(--motion-ease);
+  /* The last segment follows the pill's rounded right end. */
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 @media (hover: hover) { .link:hover { background: var(--color-bg-hover); } }
 .link:active, .link:focus-visible { background: var(--color-bg-hover); }
@@ -75,22 +93,32 @@
   to   { box-shadow: 0 0 var(--space-5) color-mix(in srgb, var(--color-err) 80%, transparent); border-color: var(--color-err); }
 }
 @media (prefers-reduced-motion: reduce) { .recOn { animation: none; } }
-/* Recording: REC large (both text rows tall), the HH:MM:SS clock beside it. */
-.recLive { display: inline-flex; align-items: center; gap: var(--space-3); white-space: nowrap; }
-.recBig { color: var(--color-err); font-size: var(--fs-lg); font-weight: 800; letter-spacing: .06em; line-height: 1; }
+/* Recording: the HH:MM:SS clock under REC, brighter than the other second
+   rows. Below md only the clock shows, at full size (.recClock). */
+.sub.recTime { color: var(--color-text); font-variant-numeric: tabular-nums; }
 .recClock { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text); }
 /* Storage: a ring with % used, the size of the other cells' icons. */
 .ring { --size-ring: var(--size-icon-hud); }
 
-@media (max-width: 599.95px) {
-  .hud { --cell-pad-x: var(--space-2); }
-  .v { font-size: var(--fs-sm); }
-  /* Phones: only the ring. */
-  .storageText { display: none; }
+/* Below md the island spans the window, too narrow for the text columns:
+   each cell is its icon plus one short value (satellites, AP count, the
+   recording clock; storage only its ring), and the cells share the width
+   equally. The full text stays in each cell's tooltip and on Status. */
+.compact { font-weight: 700; font-size: var(--fs-md); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 899.95px) {
+  .gpsText, .scanText, .recText, .storageText { display: none; }
+  .status { flex: 1; }
+  /* Leftover width shared equally; a wider value (the clock) keeps its room. */
+  .cell { flex: 1 1 auto; justify-content: center; }
+  .cell:first-child { padding-left: var(--cell-pad-x); }
 }
 
-@media (min-width: 600px) {
-  .hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+@media (min-width: 600px) and (max-width: 899.95px) {
+  .hud { --cell-pad-x: var(--space-5); }
+}
+
+@media (min-width: 900px) {
+  .compact { display: none; }
   /* Fixed text columns (ch of the 14px base font), sized for the longest
      value of each cell, so the bar keeps one width whatever it shows:
      disconnected, "12 sats · ±100 m" vs "NO FIX 12 sats", "#123 12345 rec"... */
@@ -98,27 +126,16 @@
   .scanText { width: 10ch; }
   .recText { width: 13ch; }
   .storageText { width: 13ch; }
-  .status { grid-column: 2; }
-  .linkCell { grid-column: 3; }
 }
 
-/* md and up: a pill-shaped island, as wide as its cells + the link button, centred,
-   with rounded corners and a gap above (the tab bar below does the same). */
+/* md and up: as wide as its cells + the link button, centred (the tab bar
+   below does the same). */
 @media (min-width: 900px) {
   .hud {
     grid-template-columns: auto auto; align-self: center; width: max-content; max-width: calc(100% - 2 * var(--space-5));
-    margin-top: max(var(--space-4), env(safe-area-inset-top)); margin-bottom: var(--space-4);
-    padding: 0; border-radius: var(--radius-pill);
-    background: var(--island-bg); backdrop-filter: var(--island-blur); border: 1px solid var(--island-border);
-    /* Same height as the other islands (content alone is ~47.6px). */
-    height: var(--size-island);
+    margin: max(var(--space-4), env(safe-area-inset-top)) 0 var(--space-4);
   }
-  /* Repeated after the island look above, which would otherwise win. */
-  .waiting { background: transparent; border-color: transparent; backdrop-filter: none; }
   .status { grid-column: 1; }
-  /* The first segment follows the pill's rounded left end. */
-  .cell:first-child { border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
   .linkCell { grid-column: 2; border-left: 1px solid var(--color-border); }
-  /* The last segment follows the pill's rounded right end. */
-  .link { --link-pad-l: calc(var(--space-2) + var(--space-3)); border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
+  .link { --link-pad-l: calc(var(--space-2) + var(--space-3)); }
 }

@@ -1,0 +1,17 @@
+/* The whole title (chevron, name, summary) is the toggle. Two classes over
+   Card's h2 so the summary is not uppercased like the title. */
+.toggle {
+  display: flex; align-items: center; gap: var(--space-4); min-width: 0; width: 100%;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer;
+}
+.title { flex: none; }
+.summary {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-sm); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--color-text-dim);
+}
+/* Points down open, right closed. */
+.chevron { flex: none; --size-icon: var(--size-icon-sm); color: var(--color-text-muted); transition: transform var(--motion-fast) ease; }
+.chevronClosed { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+/* Card's title takes the row's free width, so the summary can use it. */
+:global(h2):has(> .toggle) { flex: 1; min-width: 0; }

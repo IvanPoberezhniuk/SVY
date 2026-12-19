@@ -1,28 +1,30 @@
 // Device log lines (EVT_LOG over USB): filter, pause, copy, save, clear.
 // Errors and warnings are coloured by their ESP-IDF level letter. Sticks to
-// the bottom unless the user scrolled up.
+// the bottom unless the user scrolled up. Values are padded into columns on
+// screen only: filter, copy and save use the lines as the device sent them.
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
+import { fileStamp } from '@/core/format';
 import { store, useLink, useLive } from '@/store';
+import { useStickToBottom } from '@/shared/hooks/use-stick-to-bottom';
 import { download } from '@/shared/lib/download';
 import {
-  Button, Card, doneClass, InputAdornment, Icon, Text, TextField, toast, toneClass, useDoneMark, useIconMotion,
+  Button, copyText, Count, doneClass, Icon, SearchField, Text, toneClass, useDoneMark, useIconMotion,
 } from '@/shared/ui';
 
+import { FoldCard } from '../fold-card';
+import { type Fold } from '../fold-card/fold-card.types';
 import s from '../status.module.css';
 
-import { lineTone } from './device-log-card.helpers';
+import { alignLines, lineTone } from './device-log-card.helpers';
 
-export function DeviceLogCard() {
+export function DeviceLogCard({ fold }: { fold: Fold }) {
   const { full } = useLink();
   const live = useLive(['log'], (st) => st.log);
-  // store.log is mutated in place: the revision tells when it changed.
-  const rev = useLive(['log'], (st) => st.rev('log'));
   const [frozen, setFrozen] = useState<string[] | null>(null);
   const [filter, setFilter] = useState('');
-  const pre = useRef<HTMLPreElement>(null);
-  const atBottom = useRef(true);
+  const tail = useStickToBottom<HTMLPreElement>();
   const copied = useDoneMark();
   const saved = useDoneMark();
   const shake = useIconMotion('shake');
@@ -31,25 +33,19 @@ export function DeviceLogCard() {
   const f = filter.trim().toLowerCase();
   const lines = f ? all.filter((l) => l.toLowerCase().includes(f)) : all;
 
-  useLayoutEffect(() => {
-    const el = pre.current;
-    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-  }, [lines, rev]);
-
   const copy = (): void => {
-    navigator.clipboard.writeText(lines.join('\n')).then(() => {
-      copied.mark();
-      toast(`copied ${lines.length} lines`);
-    }, () => toast('copy failed', 'err'));
+    void copyText(lines.join('\n'), `copied ${lines.length} lines`).then((ok) => ok && copied.mark());
   };
   const save = (): void => {
-    download(`svy-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`, `${all.join('\n')}\n`, 'text/plain');
+    download(`svy-log-${fileStamp()}.txt`, `${all.join('\n')}\n`, 'text/plain');
     saved.mark();
   };
 
   return (
-    <Card
+    <FoldCard
       title="Device log"
+      fold={fold}
+      summary={full ? <Count>{all.length}</Count> : 'USB only'}
       actions={(
         <div className={s.actions}>
           <Button iconOnly aria-label={frozen ? 'resume' : 'pause'} title={frozen ? 'Resume' : 'Pause'} aria-pressed={!!frozen}
@@ -69,27 +65,17 @@ export function DeviceLogCard() {
       )}
     >
       {!full && <Text as="p" tone="muted">The log comes over USB only.</Text>}
-      <TextField
-        type="search"
-        size="small"
+      <SearchField
         fullWidth
         className={s.filter}
         placeholder="filter, e.g. gps, scan, E ("
         aria-label="filter log lines"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        startAdornment={<InputAdornment position="start"><Icon name="search" /></InputAdornment>}
       />
-      <pre
-        ref={pre}
-        className={s.log}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          atBottom.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-        }}
-      >
-        {lines.map((l, i) => <div key={i} className={toneClass(lineTone(l))}>{l}</div>)}
+      <pre className={s.log} {...tail}>
+        {alignLines(lines).map((l, i) => <div key={i} className={toneClass(lineTone(l))}>{l}</div>)}
       </pre>
-    </Card>
+    </FoldCard>
   );
 }

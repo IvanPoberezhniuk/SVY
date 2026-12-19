@@ -8,6 +8,9 @@ export type GnssSystem = 'GPS' | 'SBAS' | 'GLONASS' | 'Galileo' | 'BeiDou' | 'QZ
 export interface Sat {
   /** Unique within one sky: system + prn + signal. */
   key: string;
+  /** The satellite whatever its signal (the module drops the signal id when it
+   *  loses track): stays the same from one sky to the next. Unique within one sky. */
+  id: string;
   system: GnssSystem;
   /** One-letter RINEX-style prefix: G, S, R, E, C, J, I. */
   letter: string;
@@ -57,6 +60,7 @@ export function decodeSky(r: GpsSkyRaw): Sky {
     if (system === 'GPS' && prn >= 33 && prn <= 64) [system, letter] = ['SBAS', 'S'];
     return {
       key: `${sys}-${prn}-${sig}`,
+      id: `${sys}-${prn}`,
       system,
       letter,
       prn,
@@ -71,6 +75,13 @@ export function decodeSky(r: GpsSkyRaw): Sky {
   // repeat a satellite, but a lost GSV line once did; keep the last copy.
   const unique = [...new Map(all.map((s) => [s.key, s])).values()];
   unique.sort((a, b) => SYSTEM_ORDER.indexOf(a.system) - SYSTEM_ORDER.indexOf(b.system) || a.prn - b.prn || a.key.localeCompare(b.key));
+  // The same satellite on two signals: the second one gets its own id.
+  const copies = new Map<string, number>();
+  for (const s of unique) {
+    const n = (copies.get(s.id) ?? 0) + 1;
+    copies.set(s.id, n);
+    if (n > 1) s.id += `#${n}`;
+  }
   return { seen: r.seen, ageMs: r.age_ms, fixMode: r.fix_mode, pdop: r.pdop, hdop: r.hdop, vdop: r.vdop, dropped: r.dropped, sats: unique };
 }
 
@@ -103,5 +114,3 @@ export function countBySystem(sats: Sat[]): SystemCount[] {
   }
   return SYSTEM_ORDER.flatMap((sys) => m.get(sys) ?? []);
 }
-
-export const FIX_MODE: Record<number, string> = { 0: 'unknown', 1: 'no fix', 2: '2D', 3: '3D' };

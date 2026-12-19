@@ -8,8 +8,7 @@ import { api, type KeyInfo } from '@/core/api';
 import { forgetKeyFileLocal, loadKeyFileLocal, type KeyFile } from '@/core/crypto/keyfile';
 import { setUnlockedKey } from '@/core/keys';
 import { useLink, useOnLinkSettled, useUnlockedKey } from '@/store';
-import { errMsg } from '@/shared/lib/errors';
-import { Button, Card, MenuButton, Row, Spinner, Text, toast, useConfirm, type MenuAction } from '@/shared/ui';
+import { Button, Card, MenuButton, Row, Spinner, Text, toast, toastError, useConfirm, type MenuAction } from '@/shared/ui';
 
 import { downloadBackup } from '../owner-key';
 
@@ -40,7 +39,7 @@ export function OwnerKeyCard() {
   const upload = async (doc: KeyFile): Promise<void> => {
     if (device?.set && device.kid !== doc.kid && !(await confirm({
       title: 'Replace payload key',
-      message: `Replace the payload key ${device.kid} with ${doc.kid}? The open session is closed; old sessions still need the old key.`,
+      message: `Replace the payload key ${device.kid} with ${doc.kid}? The open session is stopped; old sessions still need the old key.`,
       confirmLabel: 'Replace',
       tone: 'danger',
     }))) return;
@@ -49,7 +48,7 @@ export function OwnerKeyCard() {
       setDevice(await api.setKey(doc.pub));
       toast('payload key updated');
     } catch (e) {
-      toast(errMsg(e), 'err');
+      toastError(e);
     } finally {
       setUploading(false);
     }

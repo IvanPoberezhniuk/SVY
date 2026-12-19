@@ -1,17 +1,29 @@
 .live {
   position: absolute; inset: 0; overflow: hidden;
-  /* Panel header: an icon button with space-4 above and below. */
-  --header-h: calc(var(--size-icon-button) + 2 * var(--space-4));
+  /* Panel header: closed, the panel is an island: header + 2px border =
+     --size-island. */
+  --header-h: calc(var(--size-island) - 2px);
+  /* Room the map's zoom capsule takes at the top right (MapLibre: margin
+     space-5, up to 3 buttons in 3D, global.css; the canvas map's is smaller),
+     plus a gap under it. The FAB column stays below it. */
+  --zoom-clear: calc(2 * var(--space-5) + 3 * var(--size-icon-button) + 4 * var(--space-2) + 2px);
 }
 
 /* Under another page (App): only the map shows; the FABs and the AP panel
    are hidden (they would show at the sheet's sides). */
-.idle .fabs, .idle .drawer { visibility: hidden; }
+.idle .fabs, .idle .drawer, .idle .apFab { visibility: hidden; }
 
 /* Floating action buttons */
-/* Bottom right; below md they sit above the closed drawer handle (an open
-   drawer covers them). */
-.fabs { position: absolute; right: var(--space-5); bottom: calc(var(--header-h) + var(--space-5)); display: flex; flex-direction: column; gap: var(--space-5); z-index: var(--z-fab); }
+/* Bottom right, just above the tab bar island (below md the open drawer
+   hides them). */
+.fabs {
+  position: absolute; right: var(--space-5); bottom: calc(var(--inset-bottom, 0px) + var(--space-3)); display: flex; flex-direction: column; gap: var(--space-5); z-index: var(--z-fab);
+  /* A short screen (phone in landscape) has no room for one column between
+     the tab bar and the zoom capsule: the FABs wrap into a second column to
+     the left instead of running up under the zoom and the HUD. */
+  max-height: calc(100% - var(--inset-top, 0px) - var(--inset-bottom, 0px) - var(--space-3) - var(--zoom-clear));
+  flex-wrap: wrap-reverse; align-content: flex-start;
+}
 .fab {
   width: var(--size-fab); height: var(--size-fab); border-radius: var(--radius-round);
   border: 1px solid var(--island-border); background: var(--island-bg); backdrop-filter: var(--island-blur); color: var(--color-text-dim);
@@ -64,17 +76,52 @@
 }
 @media (prefers-reduced-motion: reduce) { .hint { animation-name: fab-hint-fade; } }
 
-/* AP table drawer */
+/* Below md, closed: the AP table is a round button at the bottom left, in
+   line with the FABs on the right. Hidden while the drawer is open. */
+.apFab { position: absolute; left: var(--space-5); bottom: calc(var(--inset-bottom, 0px) + var(--space-3)); z-index: var(--z-fab); }
+.apFabHidden { visibility: hidden; }
+
+/* AP table drawer. Below md an island across the window (less the side
+   gaps) just above the tab bar island, never taller than the room between
+   the HUD and the tab bar. Closed it is gone (the round button stands in);
+   it grows from the bottom, and visibility flips after the close. */
 .drawer {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-drawer);
-  background: var(--island-bg); border-top: 1px solid var(--island-border); backdrop-filter: var(--island-blur);
-  max-height: calc(var(--header-h) + 2px); transition: max-height var(--motion-fast) ease; display: flex; flex-direction: column;
-  /* Always its full open height; max-height clips it down to the header
-     when closed. So the open drawer never shrinks with the filter result. */
-  height: 60%;
+  position: absolute; left: var(--space-3); right: var(--space-3); bottom: calc(var(--inset-bottom, 0px)); z-index: var(--z-drawer);
+  background: var(--island-bg); border: 1px solid var(--island-border); border-radius: var(--radius-lg); overflow: hidden; backdrop-filter: var(--island-blur);
+  display: flex; flex-direction: column;
+  max-height: 0; visibility: hidden;
+  transition: max-height var(--motion-fast) ease, visibility 0s linear var(--motion-fast);
+  /* Always its full open height; max-height clips it when closed. So the
+     open drawer never shrinks with the filter result. */
+  height: min(60%, calc(100% - var(--inset-top, 0px) - var(--inset-bottom, 0px) - var(--space-3)));
 }
-.drawerOpen { max-height: 60%; }
+.drawerOpen {
+  max-height: min(60%, calc(100% - var(--inset-top, 0px) - var(--inset-bottom, 0px) - var(--space-3)));
+  visibility: visible; transition: max-height var(--motion-fast) ease, visibility 0s;
+}
+/* Below md the open drawer spans the window: the FABs and the map's zoom
+   (top right) would show through it, so they hide while it is open. */
+@media (max-width: 899.95px) {
+  .live:has(.drawerOpen) .fabs,
+  .live:has(.drawerOpen) :global(.maplibregl-ctrl-top-right),
+  .live:has(.drawerOpen) [data-map-zoom] { visibility: hidden; }
+}
 .drawerTop { display: flex; align-items: center; gap: var(--space-4); height: var(--header-h); flex: none; padding-right: var(--space-4); }
+/* Below md the drawer is a bottom sheet: a grab line centred on its top edge
+   stands for the chevron, and its header can be swiped down to close it
+   (useSwipeDown; touch-action so the swipe is not taken for a scroll). The
+   sheet follows the finger (translate) and springs back if let go early. */
+.grabber {
+  position: absolute; top: var(--space-3); left: 50%; translate: -50% 0;
+  width: calc(2 * var(--space-8)); height: var(--space-2); border-radius: var(--radius-pill); background: var(--color-text-muted); opacity: .6;
+}
+@media (max-width: 899.95px) {
+  .chevronBtn { display: none; }
+  .drawerTop { touch-action: none; padding-right: var(--space-6); }
+  .drawer { transition: max-height var(--motion-fast) ease, translate var(--motion-fast) ease, visibility 0s linear var(--motion-fast); }
+  .drawerOpen { transition: max-height var(--motion-fast) ease, translate var(--motion-fast) ease, visibility 0s; }
+  .dragging { transition: none; }
+}
 .handle {
   flex: 1; align-self: stretch; display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-6);
   background: none; border: 0; color: var(--color-text); font: inherit; text-transform: uppercase; letter-spacing: .05em; cursor: pointer;
@@ -91,11 +138,15 @@
    drawer is closed (below md the closed drawer is only its header). */
 .clear { position: absolute; right: var(--space-4); bottom: var(--space-4); }
 .drawer:not(.drawerOpen) .clear { visibility: hidden; }
-.count { white-space: nowrap; font-size: var(--fs-sm); }
 /* While the drawer opens or closes, hide the table's scrollbars; they would
    otherwise flash as the height animates. overflow, not scrollbar-width:
    the stable gutter stays, so the width does not jump. */
 .moving .table > * { overflow: hidden; }
+/* The panel is width: max-content, so a vertical scrollbar adds to its
+   width. Closed, the table box is 0 tall and its rows overflow it; with
+   overflow: auto that showed a scrollbar and made the closed bar wider than
+   the open panel. Closed, the box never scrolls, so hide its overflow. */
+.drawer:not(.drawerOpen) .table > * { overflow: hidden; }
 
 /* md and up: the table is a floating panel at the bottom left, as wide as
    its columns; open, it can grow to full height (zoom is top right, FABs
@@ -104,20 +155,20 @@
   /* The FAB column (right edge) never meets the centred islands. The panel
      clears one only where it would run under it: --panel-top/bottom (set by
      LiveView from the islands' positions) are its height, else 0. */
-  .fabs { bottom: var(--space-5); }
-  /* Closed, the panel is an island: header + 2px border = --size-island. */
-  .live { --header-h: calc(var(--size-island) - 2px); }
+  .fabs { bottom: var(--space-5); max-height: calc(100% - var(--space-5) - var(--zoom-clear)); }
+  .apFab, .grabber { display: none; }
+  /* Closed, the panel is a bar (its header), not gone. */
+  .drawer { visibility: visible; max-height: calc(var(--header-h) + 2px); transition: max-height var(--motion-fast) ease; }
   .drawer {
     right: auto; left: var(--space-5); bottom: calc(var(--panel-bottom, 0px) + var(--space-5));
     /* As wide as the table needs (no sideways scroll), at least the side
        panel, and never under the FAB column on the right. */
     width: max-content; min-width: var(--size-side-panel);
     max-width: calc(100% - var(--size-fab) - 3 * var(--space-5));
-    border: 1px solid var(--island-border); border-radius: var(--radius-lg); overflow: hidden;
   }
   .drawer { height: calc(100% - var(--panel-top, 0px) - var(--panel-bottom, 0px) - 2 * var(--space-5)); }
   .drawerOpen { max-height: calc(100% - var(--panel-top, 0px) - var(--panel-bottom, 0px) - 2 * var(--space-5)); }
-  /* Closed, the panel is a bar: pill ends like the HUD islands. Only once
-     the close has finished, so the corners do not snap mid-animation. */
+  /* Closed, the panel is a bar: pill ends like the HUD and tab bar islands.
+     Only once the close has finished, so the corners do not snap mid-animation. */
   .drawer:not(.drawerOpen):not(.moving) { border-radius: var(--radius-pill); }
 }

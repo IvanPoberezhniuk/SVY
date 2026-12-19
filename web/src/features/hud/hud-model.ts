@@ -1,7 +1,7 @@
 // Pure mapping from device status to what the HUD shows (labels + tones).
 
 import type { GpsStatus, Link, RecState, Status } from '@/core/api';
-import { bytesStr } from '@/core/format';
+import { bytesStr, latLonStr } from '@/core/format';
 import { formatAccuracy, hdopAccuracyM, hdopQuality } from '@/core/status-events';
 import type { IconName, Tone } from '@/shared/ui';
 
@@ -34,14 +34,15 @@ export function linkView(link: Link): { icon: IconName; tone: Tone; title: strin
 
 /** GPS cell. With a fix the colour says so and no label is shown; the other
  *  states keep a short label, as colour alone can't tell them apart. The
- *  accuracy (from HDOP) is shown only with a fix. */
+ *  accuracy (from HDOP) is shown only with a fix, in the cell's own colour;
+ *  how good it is stays in the tooltip and on the Status GPS card. */
 export function gpsView(s: Status) {
   const g = s.gps;
   const fix = g.status === 'fix';
   const sats = `${g.sats} ${g.sats === 1 ? 'sat' : 'sats'}`;
   const accM = hdopAccuracyM(g.hdop);
   const hq = hdopQuality(g.hdop);
-  const acc: { text: string; tone: Tone } | null = fix && accM !== null ? { text: formatAccuracy(accM), tone: hq.tone } : null;
+  const acc = fix && accM !== null ? formatAccuracy(accM) : null;
   const hdopText = g.hdop === null ? 'HDOP unknown' : `HDOP ${g.hdop.toFixed(1)} (${hq.label})${accM !== null ? `, about ${formatAccuracy(accM)}` : ''}`;
   return {
     tone: GPS_TONE[g.status],
@@ -49,7 +50,7 @@ export function gpsView(s: Status) {
     sats,
     acc,
     title: `GPS ${GPS_TITLE[g.status]} · ${g.sats} satellite${g.sats === 1 ? '' : 's'} · ${hdopText} · open Status`,
-    sub: g.has_position ? `${g.lat.toFixed(5)} ${g.lon.toFixed(5)}` : 'no position yet',
+    sub: g.has_position ? latLonStr(g.lat, g.lon, 5, ' ') : 'no position yet',
     stale: !fix,
   };
 }
@@ -69,13 +70,6 @@ export function recView(s: Status) {
         ? `new sessions are sealed to owner key ${r.kid} (the key id, not the key); only that key's .svykey file opens them`
         : 'no owner key on the payload: recording is off until one is set',
   };
-}
-
-/** Session clock as HH:MM:SS (hours keep counting past 99). */
-export function clockStr(totalS: number): string {
-  const t = Math.max(0, Math.floor(totalS));
-  const p = (n: number): string => String(n).padStart(2, '0');
-  return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
 }
 
 /** Storage use in percent; BLE sends whole percent only (total = 100). */

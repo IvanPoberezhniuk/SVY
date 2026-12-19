@@ -1,6 +1,9 @@
 // Polar sky plot: centre = straight up (90°), outer ring = horizon (0°),
 // north up, east right. Filled dot = used in the fix, ring = tracked but not
-// used, faint = in view (from the almanac) but no signal.
+// used, faint = in view (from the almanac) but no signal. Changes between two
+// skies (signal, place, coming and going) fade and glide instead of blinking.
+
+import { useState } from 'react';
 
 import type { Sat } from '@/core/gnss';
 import { cx } from '@/shared/lib/cx';
@@ -9,12 +12,11 @@ import { cnoClass } from '../sky-style';
 import s from '../sky.module.css';
 
 import { PAD, R } from './sky-plot.constants';
-import { xy } from './sky-plot.helpers';
+import { mergeSky, xy } from './sky-plot.helpers';
 
 export function SkyPlot({ sats }: { sats: Sat[] }) {
-  const placed = sats.filter((x) => x.elevation !== null && x.azimuth !== null);
-  // Draw untracked first so tracked/used dots sit on top.
-  placed.sort((a, b) => Number(a.cno > 0) - Number(b.cno > 0) || Number(a.used) - Number(b.used));
+  const [plot, setPlot] = useState(() => ({ sats, all: mergeSky([], sats) }));
+  if (plot.sats !== sats) setPlot({ sats, all: mergeSky(plot.all, sats) });
   const v = R + PAD;
   return (
     <svg className={s.plot} viewBox={`${-v} ${-v} ${2 * v} ${2 * v}`} role="img" aria-label="sky plot of satellites in view">
@@ -27,13 +29,14 @@ export function SkyPlot({ sats }: { sats: Sat[] }) {
       <text className={s.axis} x={-R - 4} y={4} textAnchor="end">W</text>
       <text className={s.elev} x={3} y={(-R * 60) / 90 + 9}>30°</text>
       <text className={s.elev} x={3} y={(-R * 30) / 90 + 9}>60°</text>
-      {placed.map((x) => {
+      {plot.all.map(({ sat: x, gone }) => {
         const [cx0, cy0] = xy(x.elevation ?? 0, x.azimuth ?? 0);
         return (
-          <g key={x.key} className={cx(cnoClass(x.cno), x.cno === 0 && s.faint)}>
+          <g key={x.id} className={cx(s.sat, cnoClass(x.cno), x.cno === 0 && s.faint, gone && s.gone)} aria-hidden={gone}
+            style={{ transform: `translate(${cx0}px, ${cy0}px)` }}>
             <title>{`${x.system} ${x.prn}${x.signal ? ` ${x.signal}` : ''}: ${x.cno > 0 ? `${x.cno} dB-Hz` : 'no signal'}, el ${x.elevation}°, az ${x.azimuth}°${x.used ? ', used' : ''}`}</title>
-            <circle cx={cx0} cy={cy0} r={6} className={x.used ? s.used : s.notUsed} />
-            <text x={cx0} y={cy0 - 8} textAnchor="middle" className={s.label}>{`${x.letter}${x.prn}`}</text>
+            <circle r={6} className={cx(s.dot, !x.used && s.notUsed)} />
+            <text y={-8} textAnchor="middle" className={s.label}>{`${x.letter}${x.prn}`}</text>
           </g>
         );
       })}

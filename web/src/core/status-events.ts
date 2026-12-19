@@ -1,9 +1,10 @@
 // Turns two consecutive device statuses into human-readable events ("GPS:
-// no fix -> fix", "satellites 3 -> 5", "device rebooted"), so the Status view
+// no fix -> fix", "satellites  5", "device rebooted"), so the Status view
 // can show a timeline of what changed during a connection. Pure: the store
 // stamps the time.
 
 import type { GpsStatus, RecState, Status } from './api';
+import { latLonStr } from './format';
 
 export type EventTone = 'ok' | 'warn' | 'caution' | 'err' | 'muted';
 
@@ -40,13 +41,14 @@ export function statusEvents(prev: Status | null, next: Status): StatusEvent[] {
     out.push({ text: `GPS ${GPS_NAME[p.status]} -> ${GPS_NAME[g.status]}`, tone: GPS_TONE[g.status] });
   }
   if (g.sats !== p.sats) {
-    out.push({ text: `satellites ${p.sats} -> ${g.sats}`, tone: g.sats > p.sats ? 'ok' : 'warn' });
+    // Only the new count, two wide so the numbers line up; the tone says up or down.
+    out.push({ text: `satellites ${String(g.sats).padStart(2)}`, tone: g.sats > p.sats ? 'ok' : 'warn' });
   }
   if (g.time_valid !== p.time_valid) {
     out.push({ text: g.time_valid ? `GPS time valid (${g.utc ?? '?'})` : 'GPS time lost', tone: g.time_valid ? 'ok' : 'warn' });
   }
   if (g.has_position && !p.has_position) {
-    out.push({ text: `first position ${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`, tone: 'ok' });
+    out.push({ text: `first position ${latLonStr(g.lat, g.lon)}`, tone: 'ok' });
   }
   if (g.err && p.err) {
     // Lines cut by UBX binary are not events (old firmware leaves the
@@ -117,8 +119,10 @@ export function formatAccuracy(m: number): string {
   return `±${m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5} m`;
 }
 
-/** What to do about the GPS right now, given its status and the NMEA rate. */
-export function gpsHint(s: Status, rate: number | null): { text: string; tone: EventTone } {
+/** What to do about the GPS right now, given its status and the NMEA rate.
+ *  `fixMode` (GSA: 2 = 2D, 3 = 3D; USB only) names the fix when known. */
+export function gpsHint(s: Status, rate: number | null, fixMode?: number): { text: string; tone: EventTone } {
+  const dim = fixMode === 2 ? '2D ' : fixMode === 3 ? '3D ' : '';
   const g = s.gps;
   if (g.status === 'not_present' || (rate === 0 && g.sentences === 0)) {
     return {
@@ -137,7 +141,7 @@ export function gpsHint(s: Status, rate: number | null): { text: string; tone: E
     };
   }
   if (g.sats < 6 || (g.hdop !== null && g.hdop > 2)) {
-    return { text: 'Weak fix: few satellites or high HDOP.', tone: 'warn' };
+    return { text: `Weak ${dim}fix: few satellites or high HDOP.`, tone: 'warn' };
   }
-  return { text: 'Good fix.', tone: 'ok' };
+  return { text: `Good ${dim}fix.`, tone: 'ok' };
 }

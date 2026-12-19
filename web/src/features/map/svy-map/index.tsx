@@ -162,7 +162,7 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false,
       {kind === 'canvas' && (
         <>
           <canvas ref={inner} className={s.inner} />
-          <div className={s.zoom}>
+          <div className={s.zoom} data-map-zoom>
             <Button iconOnly aria-label="zoom in" onClick={() => zoomBy(0.5)}>+</Button>
             <Button iconOnly aria-label="zoom out" onClick={() => zoomBy(2)}>−</Button>
           </div>

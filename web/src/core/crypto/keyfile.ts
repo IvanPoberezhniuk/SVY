@@ -6,6 +6,7 @@ import { gcm } from '@noble/ciphers/aes.js';
 import { p256 } from '@noble/curves/nist.js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { randomBytes } from '@noble/hashes/utils.js';
+import * as z from 'zod/mini';
 
 import { b64decode, b64encode, equal, toHex, utf8 } from './bytes';
 import { keyId } from './session';
@@ -13,15 +14,17 @@ import { keyId } from './session';
 const KEYFILE_AAD = utf8.encode('SVY1 key');
 export const SCRYPT = { N: 1 << 15, r: 8, p: 1 } as const;
 
-export interface KeyFile {
-  svy: 'key';
-  v: 1;
-  kid: string;
-  pub: string;
-  kdf: { name: 'scrypt'; N: number; r: number; p: number; salt: string };
-  nonce: string;
-  ct: string;
-}
+const KeyFileSchema = z.object({
+  svy: z.literal('key'),
+  v: z.literal(1),
+  kid: z.string(),
+  pub: z.string(),
+  kdf: z.object({ name: z.literal('scrypt'), N: z.number(), r: z.number(), p: z.number(), salt: z.string() }),
+  nonce: z.string(),
+  ct: z.string(),
+});
+
+export type KeyFile = z.infer<typeof KeyFileSchema>;
 
 export interface OwnerKey {
   priv: Uint8Array;
@@ -71,12 +74,11 @@ export function parseKeyFile(text: string): KeyFile {
   } catch {
     throw new Error('not an SVY key file (bad JSON)');
   }
-  const d = doc as Partial<KeyFile>;
-  if (d?.svy !== 'key' || d.v !== 1 || typeof d.pub !== 'string' || typeof d.ct !== 'string') {
-    throw new Error('not an SVY key file');
-  }
-  if (d.kdf?.name !== 'scrypt') throw new Error('unsupported KDF');
-  return d as KeyFile;
+  const r = KeyFileSchema.safeParse(doc);
+  if (r.success) return r.data;
+  // Only the KDF is off: a newer key file format, not a foreign file.
+  const kdfOnly = r.error.issues.every((i) => i.path[0] === 'kdf' && i.path[1] === 'name');
+  throw new Error(kdfOnly ? 'unsupported KDF' : 'not an SVY key file');
 }
 
 export async function unlockKeyFile(doc: KeyFile, passphrase: string, onProgress?: Progress): Promise<OwnerKey> {

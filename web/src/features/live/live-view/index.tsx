@@ -1,7 +1,9 @@
 // Live view: map (zoom top right) + FABs bottom right (map settings last,
 // its panel opens to the left) + AP table. Below md
-// the table is a bottom drawer; from md a panel at the bottom left, open by
-// default. The view stays mounted under the other pages (App): while one is
+// the table is a drawer above the tab bar, opened by a round button at the
+// bottom left (closed, only that button shows); from md a panel at the
+// bottom left. Open by default only on desktop (md and a mouse); phones
+// and tablets start closed. The view stays mounted under the other pages (App): while one is
 // open (`active` false) only the map shows, its controls are hidden.
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -12,10 +14,12 @@ import { MapSettings, SvyMap, type MapHandle } from '@/features/map';
 import { useKeyGate } from '@/features/owner-key';
 import { store, useStatus } from '@/store';
 import { overlaps, useChrome } from '@/shared/hooks/use-chrome';
+import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { useSwipeDown } from '@/shared/hooks/use-swipe-down';
 import { errMsg } from '@/shared/lib/errors';
 import { cx } from '@/shared/lib/cx';
 import { media, theme } from '@/theme';
-import { Button, Icon, Text, toast, useConfirm, useIconMotion } from '@/shared/ui';
+import { Button, Count, Icon, toast, toastError, useConfirm, useIconMotion } from '@/shared/ui';
 
 import { useLiveMapData } from '../hooks/use-live-map-data';
 import s from './live-view.module.css';
@@ -28,7 +32,7 @@ async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
     await fn();
     toast(ok);
   } catch (e) {
-    toast(errMsg(e), 'err');
+    toastError(e);
   }
 }
 
@@ -37,7 +41,10 @@ export function LiveView({ active }: { active: boolean }) {
   const data = useLiveMapData();
   const map = useRef<MapHandle>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(() => window.matchMedia(media.up('md')).matches);
+  // Open by default only on a desktop-sized screen with a mouse. A phone
+  // (also in landscape, where it can be md wide) or a tablet starts closed,
+  // so the map gets the screen.
+  const [drawerOpen, setDrawerOpen] = useState(() => window.matchMedia(`${media.up('md')} and (hover: hover) and (pointer: fine)`).matches);
   // True while the drawer's height animates: the table's scrollbars are
   // hidden then, so they do not flash for the length of the transition.
   const [moving, setMoving] = useState(false);
@@ -74,6 +81,18 @@ export function LiveView({ active }: { active: boolean }) {
     // Fallback if no transitionend arrives (reduced motion, view hidden).
     window.setTimeout(() => setMoving(false), 1000);
   };
+  // Below md the open drawer is a bottom sheet: a grab line on top instead of
+  // the chevron, and a swipe down on its header closes it.
+  const wide = useMediaQuery(media.up('md'));
+  // Phones start closed; a window that shrinks below md closes it too, so the
+  // sheet never covers the map on a phone-sized screen without a tap.
+  const [wasWide, setWasWide] = useState(wide);
+  if (wide !== wasWide) {
+    setWasWide(wide);
+    if (!wide) setDrawerOpen(false);
+  }
+  const swipe = useSwipeDown(() => openDrawer(false));
+  const sheet = !wide && drawerOpen;
 
   // A scan/record command that succeeded switches its FAB at once; the
   // device's next status (about a second later) then takes over again.
@@ -128,12 +147,12 @@ export function LiveView({ active }: { active: boolean }) {
     openDrawer(true);
   };
   const toggleRec = async (fab: HTMLElement): Promise<void> => {
-    if (recording && !(await confirm({ title: 'Close session', message: 'Close the current session?', confirmLabel: 'Close session' }))) return;
+    if (recording && !(await confirm({ title: 'Stop session', message: 'Stop the current session?', confirmLabel: 'Stop session' }))) return;
     // No owner key on the payload: it cannot seal a session. Ask for one in
     // a popover left of the FAB, then record. (A BLE status has no kid.)
     const noKey = status?.rec.state === 'no_key' || (status !== null && !status.partial && status.rec.kid === null);
     if (!recording && noKey && !(await gate.payload(fab, { placement: 'left-end' }))) return;
-    void switchAct('rec', !recording, () => api.record(!recording), recording ? 'session closed' : 'new session');
+    void switchAct('rec', !recording, () => api.record(!recording), recording ? 'session stopped' : 'new session');
   };
   const clearTable = async (): Promise<void> => {
     if (!(await confirm({
@@ -187,20 +206,25 @@ export function LiveView({ active }: { active: boolean }) {
         </button>
         <MapSettings fabClass={s.fab} openClass={s.open} />
       </div>
+      {/* Below md: the closed AP table is this round button (CSS hides it from md). */}
+      <button type="button" className={cx(s.fab, s.apFab, drawerOpen && s.apFabHidden)} aria-label="show AP table" title="Show AP table" onClick={() => openDrawer(true)}>
+        <Icon name="list" />
+      </button>
       <section
         ref={drawer}
-        style={panelInsets}
-        className={cx(s.drawer, drawerOpen && s.drawerOpen, moving && s.moving)}
+        style={{ ...panelInsets, translate: sheet && swipe.dy ? `0 ${swipe.dy}px` : undefined }}
+        className={cx(s.drawer, drawerOpen && s.drawerOpen, moving && s.moving, swipe.dragging && s.dragging)}
         onTransitionEnd={(e) => { if (e.target === e.currentTarget) setMoving(false); }}
       >
-        <div className={s.drawerTop}>
+        <div className={s.drawerTop} {...(sheet ? swipe.handlers : {})}>
+          <span className={s.grabber} aria-hidden="true" />
           <button type="button" className={s.handle} aria-label="show/hide AP table" title={drawerOpen ? 'Hide AP table' : 'Show AP table'} aria-expanded={drawerOpen} onClick={() => openDrawer(!drawerOpen)}>
             <Icon name="list" />
             <span>Access points</span>
           </button>
-          <Text tone="muted" className={s.count}>{count}</Text>
+          <Count title="Access points shown / in the table">{count}</Count>
           {/* Same toggle as the title; out of the tab order (the title has it). */}
-          <Button iconOnly tabIndex={-1} aria-hidden="true" onClick={() => openDrawer(!drawerOpen)}>
+          <Button iconOnly tabIndex={-1} aria-hidden="true" className={s.chevronBtn} onClick={() => openDrawer(!drawerOpen)}>
             <Icon name="chevronDown" className={cx(s.chevron, !drawerOpen && s.chevronUp)} />
           </Button>
         </div>
