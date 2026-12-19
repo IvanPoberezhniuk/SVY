@@ -102,7 +102,18 @@ channel comes round about twice as often as in even order. A quiet channel
 waits at most 37 visits (about 4.4 s, all 12 others busy; about 66 m at
 15 m/s). A failed scan counts as a visit.
 
-**Not measured yet.** To compare dwell times and orders on the bench, with
+**Measured 2026-12-19, even order** (bench, payload still, Bluetooth off, 3 rounds
+of 60 s each, only 7 APs in range):
+
+| Dwell | Sweep | APs found | Heard per sweep | Heard in 10 s | Sightings per AP per min |
+|---:|---:|---:|---:|---:|---:|
+| 120 ms | 1.60 s | 7 | 36 % | 47 % | 13.5 |
+| 240 ms | 3.20 s | 5 | 41 % | 45 % | 7.6 |
+| 360 ms | 4.93 s | 5 | 43 % | 45 % | 5.3 |
+
+A longer dwell hardly raises the chance per sweep and costs sweeps, so 120 ms
+stays. Few APs: repeat it somewhere busier. **The adaptive order is not measured
+yet** (it needs the new firmware). To compare dwell times and orders, with
 the payload still, Bluetooth off and the web app disconnected from the port:
 
 ```sh

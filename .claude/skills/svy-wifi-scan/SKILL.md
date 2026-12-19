@@ -62,16 +62,15 @@ since removed SoftAP on). The current setup is the 2026-12-17 "Bluetooth off" on
 - 2026-12-17, Bluetooth off by default (BOOT button turns it on): sweep
   **1606 ms** (≈ 1.56 s theoretical), no coexistence warnings, ≈ 5 sightings
   per sweep (13 APs indoors).
-- **Still open:** a longer dwell (fewer misses, longer sweep) or keep 120 ms. Measure the hit rate at 120 / 240 / 360 ms against a
-  phone's AP list before choosing.
+- 2026-12-19: 120 / 240 / 360 ms compared, 120 ms kept (see "Channel order and scan-test").
 
 ## Channel order and scan-test (2026-12-19)
 
 - `svy_scan_sched.c` (pure, `test_scan_sched.c`) picks the next channel. Even order is the
   default; config `adaptive` visits busy channels more often. Rules and bounds:
   `docs/architecture.md`, "Channel order". A sweep = every enabled channel visited at least once.
-- `svy.py device scan-test` compares dwell times and orders. **No bench result yet**; keep
-  120 ms and even order until there is one.
+- `svy.py device scan-test` compares dwell times and orders. Bench 2026-12-19, 7 APs: 120 ms
+  beat 240 and 360 ms (table in `docs/architecture.md`). Adaptive order: no result yet, keep it off.
 
 ## Coexistence
 
