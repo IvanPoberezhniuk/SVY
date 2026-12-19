@@ -58,7 +58,8 @@ CONFIG_ESP_TASK_WDT_PANIC=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 # CONFIG_ESP_COREDUMP_CAPTURE_DRAM is not set
 
-# Phase 6 (approval-gated, docs/crypto.md) - do NOT enable here casually:
+# Phase 6 (approval-gated, docs/crypto.md): lives in sdkconfig.secure, built
+# by tools/build-secure.ps1. Do NOT enable here:
 # CONFIG_NVS_ENCRYPTION=y
 # CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
 # CONFIG_SECURE_FLASH_ENC_ENABLED=y

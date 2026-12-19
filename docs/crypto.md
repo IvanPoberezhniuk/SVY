@@ -79,5 +79,36 @@ from the owner first, for each board.**
 3. **Secure Boot v2** (RSA-3072 or ECDSA-P256 signing key kept off-device).
 4. **Release mode**: disables plaintext serial flashing for good. Last step.
 
+### Prepared build for steps 1 and 2 (2026-12-19)
+
+`tools/build-secure.ps1` compiles NVS encryption and development-mode flash
+encryption into `firmware/build-secure/` (options: `firmware/sdkconfig.secure`,
+layout: `firmware/partitions-secure.csv`). It only compiles, and fails if Secure Boot,
+release mode or a disabled USB download mode got in. **Not flashed or tested on
+any board yet.** The user decided to leave Secure Boot out: nothing to lose or
+forget may stop the board from being updated.
+
+What its first boot changes for good: an HMAC key in KEY5, a flash encryption
+key in the first free key block, one `SPI_BOOT_CRYPT_CNT` bit, JTAG off. There is no
+password; the chip makes both keys and never shows them.
+
+What it does not stop: in development mode, someone with the board can still
+flash their own firmware, and that firmware can read the settings. It protects
+against reading a copied flash chip.
+
+Before flashing (spare board first; approval needed for each board):
+
+1. Download every session and back up the `.svykey`.
+2. Save `espefuse.py summary` and check that KEY5 and at least one other key block are free.
+3. Erase the `nvs` partition: the old plaintext settings cannot be read as
+   encrypted ones. The owner key, settings and Bluetooth pairings must be set again.
+   Sessions in `storage` stay, and the session counter continues above them.
+4. Keep the power on during the first boot: the bootloader encrypts the flash
+   in place, which can take about a minute.
+
+Afterwards the board takes only encrypted images (`idf.py encrypted-flash` with the same
+`-B` folder). A normal `idf.py flash` leaves it unable to boot until it is
+flashed correctly again.
+
 Check the result with `espefuse.py summary`, and check that `esptool.py read_flash` of the
 app region shows no recognizable strings.
