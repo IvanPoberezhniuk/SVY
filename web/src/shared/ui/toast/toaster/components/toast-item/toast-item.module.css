@@ -1,0 +1,58 @@
+/* Below md the stack hangs from the top, from md it stands at the bottom:
+   --dir is the way a toast comes in and the way a pile grows (1 = down). */
+.item {
+  --dir: 1;
+  position: relative; flex: none; max-width: 100%; pointer-events: auto;
+  transition: transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
+  animation: toast-in var(--motion-pop) ease-out;
+}
+/* Glass like the islands, denser: a toast lies over pages full of text. */
+.pill {
+  display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-island);
+  padding: var(--space-4) calc(var(--size-island) / 2) var(--space-4) var(--space-7);
+  /* Half the one-line height: fully round ends on one line, and a long
+     error's corners do not cut into its text. */
+  border-radius: calc(var(--size-island) / 2);
+  background: var(--color-drawer); backdrop-filter: blur(12px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+}
+.pill > svg { flex: none; }
+.text { min-width: 0; color: var(--color-text); font-size: var(--fs-md); overflow-wrap: anywhere; }
+
+/* Badge on the top right corner. An invisible ring makes it a full touch target. */
+.close {
+  position: absolute; top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-1));
+  width: var(--size-toast-badge); height: var(--size-toast-badge); padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  border: 1px solid var(--color-border); border-radius: var(--radius-round);
+  background: var(--color-bg-alt); color: var(--color-text-dim);
+  --size-icon: var(--fs-sm);
+  transition: background-color var(--motion-hover) var(--motion-ease), color var(--motion-hover) var(--motion-ease);
+}
+.close::after { content: ''; position: absolute; inset: calc((var(--size-toast-badge) - var(--size-hit)) / 2); }
+@media (hover: hover) { .close:hover { background: var(--color-bg-hover); color: var(--color-text); } }
+.close:active, .close:focus-visible { background: var(--color-bg-hover); color: var(--color-text); }
+
+/* Collapsed pile: all in one grid cell, the newest in front, the edges of the
+   next ones showing past it. Their content is hidden, or it would show
+   through the glass. */
+.piled { grid-area: 1 / 1; width: 100%; z-index: calc(100 - var(--depth)); }
+.behind {
+  height: var(--size-island); pointer-events: none;
+  transform: translateY(calc(var(--dir) * var(--depth) * var(--space-4))) scaleX(calc(1 - var(--depth) * .06));
+}
+.behind > .pill { height: 100%; overflow: hidden; }
+.behind > .pill > *, .behind > .close { visibility: hidden; }
+.hidden { visibility: hidden; }
+
+.closing { opacity: 0; pointer-events: none; transition-duration: var(--motion-pop-out); }
+
+@keyframes toast-in {
+  from { opacity: 0; translate: 0 calc(var(--dir) * -1 * var(--space-8)); }
+}
+@keyframes toast-fade-in { from { opacity: 0; } }
+
+@media (min-width: 900px) { .item { --dir: -1; } }
+@media (prefers-reduced-motion: reduce) {
+  .item { animation-name: toast-fade-in; transition-property: opacity; }
+}

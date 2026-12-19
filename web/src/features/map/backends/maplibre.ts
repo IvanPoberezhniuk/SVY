@@ -164,6 +164,7 @@ export class MapLibreBackend implements MapBackend {
       base = await fetchBase(STYLE_URL[p.theme]);
     } catch (e) {
       console.warn('map style:', e);
+      if (seq === this.styleSeq) this.events.onStyleError();
       return;
     }
     if (seq !== this.styleSeq) return;

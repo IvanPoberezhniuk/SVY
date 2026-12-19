@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Col, FileButton, Icon, PasswordField, Row, Text, toast, toastError } from '@/shared/ui';
+import { Button, Col, FileButton, Icon, PasswordField, Row, Text, useToast } from '@/shared/ui';
 import { importKey } from '@/features/owner-key/owner-key';
 import { useProgressLabel } from '@/features/owner-key/hooks/use-progress-label';
 
@@ -9,15 +9,16 @@ import s from '../../owner-key-card.module.css';
 export function ImportForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [pass, setPass] = useState('');
+  const toast = useToast();
   const btn = useProgressLabel('Import');
   const run = async (): Promise<void> => {
     if (!file) return;
     try {
       const doc = await btn.run('unlocking', (p) => importKey(file, pass, p));
-      toast(`key ${doc.kid} imported`);
+      toast.success(`key ${doc.kid} imported`);
       onDone();
     } catch (e) {
-      toastError(e);
+      toast.error(e);
     }
   };
   return (

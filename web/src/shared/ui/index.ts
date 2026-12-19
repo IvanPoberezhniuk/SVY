@@ -32,5 +32,5 @@ export { Table, TableBody, TableCell, TableContainer, TableEmptyRow, TableHead, 
 export { sortCellProps, type Sort } from './table/table.sort';
 export { Text } from './text';
 export { staleClass, toneClass, type Tone } from './tone';
-export { copyText, toast, toastError } from './toast/toast';
+export { copyText, toast, useToast, type ToastKind } from './toast/toast';
 export { Toaster } from './toast/toaster';

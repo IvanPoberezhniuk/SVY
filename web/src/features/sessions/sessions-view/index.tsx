@@ -18,7 +18,7 @@ import { errMsg } from '@/shared/lib/errors';
 import { zipStore, type ZipEntry } from '@/shared/lib/zip';
 import {
   Button, Card, Checkbox, Count, FileButton, Icon, ModalBackdrop, Row, SearchField, sortCellProps, Spinner, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Text, toast, toastError, useConfirm, useIconMotion,
+  TableContainer, TableHead, TableRow, Text, useConfirm, useIconMotion, useToast,
 } from '@/shared/ui';
 
 import { sessionFileName, skippedText } from '../session-model';
@@ -55,6 +55,7 @@ export function SessionsView({ active }: { active: boolean }) {
   const opening = useRef(false);
   const gate = useKeyGate();
   const confirm = useConfirm();
+  const toast = useToast();
   const fileAnchor = useRef<HTMLSpanElement>(null);
   const spin = useIconMotion('spin');
 
@@ -83,7 +84,7 @@ export function SessionsView({ active }: { active: boolean }) {
     try {
       parseHeader(data);
     } catch (e) {
-      toastError(e);
+      toast.error(e);
       return;
     }
     if (!anchor || !(await gate.unlock(anchor))) return;
@@ -101,7 +102,7 @@ export function SessionsView({ active }: { active: boolean }) {
         return;
       } catch (e) {
         if (!(e instanceof WrongKeyError)) {
-          toastError(e, 'cannot open');
+          toast.error(e, 'cannot open');
           return;
         }
         if (!(await gate.unlock(anchor, { note: e.message, needFile: true }))) return;
@@ -134,7 +135,7 @@ export function SessionsView({ active }: { active: boolean }) {
     void (async () => {
       const ok = await gate.unlock(anchor, { then: async () => { got.data = await fetchBytes(si); } });
       if (ok && got.data) await open(si.id, sessionFileName(si.id), got.data, anchor);
-    })().catch((e: unknown) => toastError(e)).finally(() => { opening.current = false; });
+    })().catch((e: unknown) => toast.error(e)).finally(() => { opening.current = false; });
   };
 
   // Browser Back, the Sessions tab or another link left #sessions/<id>: close
@@ -197,9 +198,10 @@ export function SessionsView({ active }: { active: boolean }) {
     try {
       const data = await api.sessionBytes(si.id, si.bytes, { signal: abort.signal, onProgress: (n) => showRow(si, n) });
       download(sessionFileName(si.id), data, BIN);
+      toast.success(`session #${si.id} downloaded`);
     } catch (e) {
-      if (abort.signal.aborted) toast('download cancelled');
-      else toastError(e);
+      if (abort.signal.aborted) toast.info('download cancelled');
+      else toast.error(e);
     } finally {
       rowCancel.current.delete(si.id);
       clearRows([si]);
@@ -234,13 +236,14 @@ export function SessionsView({ active }: { active: boolean }) {
     setBusy(null);
     clearRows(pick);
     if (signal.aborted) {
-      toast('download cancelled');
+      toast.info('download cancelled');
       return;
     }
     const only = files.length === 1 && pick.length === 1 ? files[0] : undefined;
     if (only) download(only.name, only.data, BIN);
     else if (files.length > 0) download(`svy-sessions-${fileStamp()}.zip`, zipStore(files), 'application/zip');
-    if (failed.length > 0) toast(`${failed.length} not downloaded: ${failed.join('; ')}`, 'err');
+    if (files.length > 0) toast.success(`${files.length} ${files.length === 1 ? 'session' : 'sessions'} downloaded`);
+    if (failed.length > 0) toast[files.length > 0 ? 'warn' : 'error'](`${failed.length} not downloaded: ${failed.join('; ')}`);
   };
 
   // Fetch and decrypt the selection one by one. What cannot be read is left
@@ -274,14 +277,14 @@ export function SessionsView({ active }: { active: boolean }) {
         doneBytes += si.bytes;
       }
       if (signal.aborted) {
-        toast('cancelled');
+        toast.info('cancelled');
         return;
       }
       const merged = buildSurvey(got);
-      if (merged.parts.length === 0) toast(`no session could be opened: ${skippedText(merged).join('; ')}`, 'err');
+      if (merged.parts.length === 0) toast.error(`no session could be opened: ${skippedText(merged).join('; ')}`);
       else setSurvey(merged);
     } catch (e) {
-      toastError(e);
+      toast.error(e);
     } finally {
       setBusy(null);
       clearRows(pick);
@@ -293,7 +296,7 @@ export function SessionsView({ active }: { active: boolean }) {
     const skip = pick.filter((si) => si.open);
     const del = pick.filter((si) => !si.open);
     if (del.length === 0) {
-      toast('a recording session cannot be deleted; stop recording first', 'err');
+      toast.warn('a recording session cannot be deleted; stop recording first');
       return;
     }
     const what = del.length === 1 ? `session #${del[0]!.id}` : `${del.length} sessions (${idList(del)})`;
@@ -318,8 +321,8 @@ export function SessionsView({ active }: { active: boolean }) {
     setBusy(null);
     setSelected((prev) => new Set([...prev].filter((id) => !gone.includes(id))));
     await refresh();
-    if (failed.length > 0) toast(`deleted ${gone.length}, ${failed.length} failed (${failed.join('; ')})`, 'err');
-    else toast(gone.length === 1 ? 'deleted' : `deleted ${gone.length}`);
+    if (failed.length > 0) toast[gone.length > 0 ? 'warn' : 'error'](`deleted ${gone.length}, ${failed.length} failed (${failed.join('; ')})`);
+    else toast.success(gone.length === 1 ? 'deleted' : `deleted ${gone.length}`);
   };
 
   const sortCell = (key: SortKey, label: string, opts: { left?: boolean; className?: string } = {}) => (

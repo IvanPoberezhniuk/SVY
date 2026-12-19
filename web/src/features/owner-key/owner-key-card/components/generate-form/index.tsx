@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { type KeyFile } from '@/core/crypto/keyfile';
-import { Button, Col, PasswordField, Row, Text, toast, toastError, useConfirm } from '@/shared/ui';
+import { Button, Col, PasswordField, Row, Text, useConfirm, useToast } from '@/shared/ui';
 import { generateKey } from '@/features/owner-key/owner-key';
 import { useProgressLabel } from '@/features/owner-key/hooks/use-progress-label';
 
@@ -18,6 +18,7 @@ export function GenerateForm({ replacing, onDone, onCancel }: {
   const [p2, setP2] = useState('');
   const btn = useProgressLabel('Create key');
   const confirm = useConfirm();
+  const toast = useToast();
   const differ = p2 !== '' && p1 !== p2;
   const ready = p1.length >= MIN_LEN && p1 === p2;
   const generate = async (): Promise<void> => {
@@ -30,10 +31,10 @@ export function GenerateForm({ replacing, onDone, onCancel }: {
     }))) return;
     try {
       const doc = await btn.run('deriving', (p) => generateKey(p1, p));
-      toast('key generated; backup downloaded');
+      toast.success('key generated; backup downloaded');
       onDone(doc);
     } catch (e) {
-      toastError(e);
+      toast.error(e);
     }
   };
   return (

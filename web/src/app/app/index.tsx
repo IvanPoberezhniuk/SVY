@@ -21,12 +21,14 @@ import { ModalHost, Toaster, ToggleButton, ToggleButtonGroup } from '@/shared/ui
 
 import { ROUTES, type RouteId } from '../routes';
 import { useHashRoute } from '../hooks/use-hash-route';
+import { useStatusToasts } from '../hooks/use-status-toasts';
 import s from './app.module.css';
 
 import { useIsland } from './hooks/use-island';
 
 export function App() {
   const route = useHashRoute();
+  useStatusToasts();
   const [visited, setVisited] = useState<ReadonlySet<RouteId>>(() => new Set(['live', route]));
   if (!visited.has(route)) setVisited(new Set([...visited, route]));
   const top = useRef<HTMLDivElement>(null);
@@ -72,7 +74,7 @@ export function App() {
           </nav>
         </div>
       </div>
-      <Toaster />
+      <Toaster besideFabs={route === 'live'} />
       <ModalHost />
       <KeyGateHost />
       </TabBarContext>

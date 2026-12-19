@@ -70,6 +70,8 @@ export interface MapEvents {
   onPick(bssid: string): void;
   /** Overlapping APs (at one spot) were clicked at the deepest zoom. */
   onGroup(bssids: string[]): void;
+  /** The map style for new settings did not load; the old map stays. */
+  onStyleError(): void;
 }
 
 export function boundsPoints(d: MapData, apPos: (ap: ApRow) => LatLon | null): LatLon[] {

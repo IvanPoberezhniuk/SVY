@@ -4,7 +4,7 @@
 import { useState } from 'react';
 
 import { api, type Config } from '@/core/api';
-import { toast, toastError } from '@/shared/ui';
+import { useToast } from '@/shared/ui';
 
 import { configUpdate, draftErrors, toDraft } from '../../payload-settings.helpers';
 import { type Draft } from '../../payload-settings.types';
@@ -14,6 +14,7 @@ import { ScanningCard } from '../scanning-card';
 
 export function PayloadForm({ config, onSaved }: { config: Config; onSaved: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(config));
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const change = (patch: Partial<Draft>): void => setDraft((d) => ({ ...d, ...patch }));
 
@@ -26,13 +27,13 @@ export function PayloadForm({ config, onSaved }: { config: Config; onSaved: () =
     setBusy(true);
     try {
       await api.setConfig(update);
-      toast('saved');
+      toast.success('saved');
       // The passkey is write-only, so a reload cannot clear it (and the config
       // may come back unchanged, which keeps this form mounted).
       change({ passkey: '' });
       onSaved();
     } catch (e) {
-      toastError(e);
+      toast.error(e);
     } finally {
       setBusy(false);
     }

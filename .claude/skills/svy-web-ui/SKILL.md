@@ -61,7 +61,7 @@ src/
                        useOnLinkSettled, useUnlockedKey
   shared/
     ui/                button/, card/ (Row/Col/Stack), form/*, key-value/, text/ (tone), icon/,
-                       progress-ring/, toast/ (toast() + toaster/), modal/, ...; index.ts barrel
+                       progress-ring/, toast/ (useToast() + toaster/), modal/, ...; index.ts barrel
     lib/, hooks/       cx, download, errMsg, zip (fflate), safe-storage (zustand persist), json (zod);
                        use-throttled-value, use-hash, use-chrome, use-media-query,
                        use-swipe-down, use-stick-to-bottom
@@ -133,6 +133,11 @@ dim >= 3:1 on bg-base) for every theme: a new theme must pass it.
   the segmented control's pill, table rows and menu items (tint).
 - Fading an item back (e.g. the other connect card while one connects): `fadeClass(out)`
   from `@/shared/ui` (tokens `motion.fade`, `opacity.faded`); don't hand-roll opacity transitions.
+- Toasts: `const toast = useToast()` -> `toast.info/success/warn(text)`, `toast.error(textOrError, prefix?)` (outside
+  components import `toast`). `<Toaster>` in App stacks them: under the HUD below md, bottom right from md (left of the
+  FABs on Live); over 3 become a pile that opens on hover, focus or tap, which also holds the timers.
+  `app/status-toasts.ts` picks the payload's own news worth one (recording stopped by itself, fix lost while recording,
+  reboot, AP table full); routine changes stay in Status > Events. FAB results and field errors are shown in place.
 - Form controls: the MUI-style components in `src/shared/ui/form/` (outlined `TextField`/`PasswordField`/`Select`
   with floating label, `Checkbox`, `Switch`, `FormControlLabel`, `FormGroup`, `ToggleButtonGroup`, `FileButton`).
   No raw `<input>`/`<select>` in features (ESLint). Select's list is a Floating UI popup (`zIndex.popover`),

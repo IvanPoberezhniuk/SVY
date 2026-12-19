@@ -1,0 +1,22 @@
+/* Only the toasts catch the pointer, so what is under the stack stays usable.
+   The padding (space-5) leaves room for the close badges when the list scrolls. */
+.stack {
+  position: fixed; z-index: var(--z-toast); pointer-events: none;
+  top: max(var(--toast-top), env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: min(100%, calc(var(--size-toast) + 2 * var(--space-5))); padding: var(--space-5);
+  max-height: calc(100dvh - var(--toast-top));
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-5);
+}
+/* The gaps too, so crossing one does not collapse the list. */
+.engaged { pointer-events: auto; overflow-y: auto; scrollbar-width: none; }
+.pile { display: grid; justify-items: center; align-items: start; }
+
+@media (min-width: 900px) {
+  .stack {
+    top: auto; left: auto; transform: none;
+    right: var(--toast-right); bottom: max(var(--toast-bottom), env(safe-area-inset-bottom));
+    max-height: calc(100dvh - var(--toast-bottom));
+    flex-direction: column-reverse; align-items: flex-end;
+  }
+  .pile { justify-items: end; align-items: end; }
+}

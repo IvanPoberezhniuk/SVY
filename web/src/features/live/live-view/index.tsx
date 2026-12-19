@@ -19,7 +19,7 @@ import { useSwipeDown } from '@/shared/hooks/use-swipe-down';
 import { errMsg } from '@/shared/lib/errors';
 import { cx } from '@/shared/lib/cx';
 import { media, theme } from '@/theme';
-import { Button, Count, Icon, toast, toastError, useConfirm, useIconMotion } from '@/shared/ui';
+import { Button, Count, Icon, toast, useConfirm, useIconMotion } from '@/shared/ui';
 
 import { useLiveMapData } from '../hooks/use-live-map-data';
 import s from './live-view.module.css';
@@ -30,9 +30,9 @@ import { type FabId, type Hint } from './live-view.types';
 async function act(fn: () => Promise<unknown>, ok: string): Promise<void> {
   try {
     await fn();
-    toast(ok);
+    toast.success(ok);
   } catch (e) {
-    toastError(e);
+    toast.error(e);
   }
 }
 

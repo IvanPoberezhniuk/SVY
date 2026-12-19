@@ -8,7 +8,7 @@ import { api, type KeyInfo } from '@/core/api';
 import { forgetKeyFileLocal, loadKeyFileLocal, type KeyFile } from '@/core/crypto/keyfile';
 import { setUnlockedKey } from '@/core/keys';
 import { useLink, useOnLinkSettled, useUnlockedKey } from '@/store';
-import { Button, Card, MenuButton, Row, Spinner, Text, toast, toastError, useConfirm, type MenuAction } from '@/shared/ui';
+import { Button, Card, MenuButton, Row, Spinner, Text, useConfirm, useToast, type MenuAction } from '@/shared/ui';
 
 import { downloadBackup } from '../owner-key';
 
@@ -29,6 +29,7 @@ export function OwnerKeyCard() {
   const local = loadKeyFileLocal();
   const bumpLocal = (): void => setLocalRev((n) => n + 1);
   const confirm = useConfirm();
+  const toast = useToast();
   const [uploading, setUploading] = useState(false);
 
   useOnLinkSettled(() => {
@@ -46,9 +47,9 @@ export function OwnerKeyCard() {
     setUploading(true);
     try {
       setDevice(await api.setKey(doc.pub));
-      toast('payload key updated');
+      toast.success('payload key updated');
     } catch (e) {
-      toastError(e);
+      toast.error(e);
     } finally {
       setUploading(false);
     }
@@ -64,6 +65,17 @@ export function OwnerKeyCard() {
     forgetKeyFileLocal();
     setUnlockedKey(null);
     bumpLocal();
+    toast.success('key removed from this phone');
+  };
+
+  const lock = (): void => {
+    setUnlockedKey(null);
+    toast.info('key locked');
+  };
+
+  const backup = (doc: KeyFile): void => {
+    downloadBackup(doc);
+    toast.success('backup download started');
   };
 
   const close = (): void => setPanel('none');
@@ -71,7 +83,7 @@ export function OwnerKeyCard() {
   const canUpload = local !== null && full && device !== null && device.kid !== local.kid;
 
   const menu: MenuAction[] = local === null ? [] : [
-    { key: 'backup', label: 'Download backup', hint: '.svykey, sealed with your passphrase', onSelect: () => downloadBackup(local) },
+    { key: 'backup', label: 'Download backup', hint: '.svykey, sealed with your passphrase', onSelect: () => backup(local) },
     { key: 'new', label: 'Create new key…', hint: 'Replaces the key on this phone', onSelect: () => setPanel('generate') },
     { key: 'import', label: 'Import key file…', hint: 'A .svykey backup or one from svy.py', onSelect: () => setPanel('import') },
     { key: 'forget', label: 'Forget on this phone', hint: 'Sessions stay sealed; keep a backup', onSelect: () => void forget() },
@@ -113,7 +125,7 @@ export function OwnerKeyCard() {
             </Text>
           )}
           <div className={s.actions}>
-            {key ? <Button onClick={() => setUnlockedKey(null)}>Lock</Button> : <UnlockForm />}
+            {key ? <Button onClick={lock}>Lock</Button> : <UnlockForm />}
             {canUpload && (
               <Button variant="primary" disabled={uploading} aria-busy={uploading} onClick={() => void upload(local)}>
                 {uploading ? <><Spinner />Uploading…</> : 'Use on payload'}

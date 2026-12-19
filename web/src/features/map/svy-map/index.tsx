@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 
 import { apPos } from '@/core/survey/aggregate';
 
-import { Button } from '@/shared/ui';
+import { Button, toast } from '@/shared/ui';
 import { cx } from '@/shared/lib/cx';
 import { useAccent } from '@/theme';
 
@@ -84,6 +84,7 @@ export function SvyMap({ data, selected, onPick, variant = 'fill', idle = false,
         pickRef.current(bssid);
       },
       onGroup: (ids) => setGroup({ ids, sel: selRef.current }),
+      onStyleError: () => { if (alive) toast.warn('map style not loaded, no internet?'); },
     };
     const attach = (x: MapBackend): void => {
       b = x;

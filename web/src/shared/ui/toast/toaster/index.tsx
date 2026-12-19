@@ -1,12 +1,13 @@
-import { cx } from '@/shared/lib/cx';
-import { useToastState } from '../toast';
-import s from './toaster.module.css';
+// The toast stack. Mounted once in App, next to <ModalHost/>: under the HUD
+// below md, in the bottom right corner from md.
 
-export function Toaster() {
-  const t = useToastState();
-  return (
-    <div role="status" className={cx(s.toast, t.visible && s.show, t.kind === 'err' && s.err)}>
-      {t.text}
-    </div>
-  );
+import { useToasts } from '../toast';
+
+import { ToastStack } from './components/toast-stack';
+import { type ToasterProps } from './toaster.types';
+
+/** The stack is mounted only while it has toasts, so being held open ends with it. */
+export function Toaster({ besideFabs }: ToasterProps) {
+  const toasts = useToasts();
+  return toasts.length > 0 ? <ToastStack toasts={toasts} besideFabs={besideFabs} /> : null;
 }

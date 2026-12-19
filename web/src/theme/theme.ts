@@ -121,6 +121,9 @@ export const theme = {
     /** Switch track. */
     switchWidth: '40px',
     switchHeight: '24px',
+    /** Toast max width, and its close badge. */
+    toast: '360px',
+    toastBadge: '22px',
   },
   zIndex: {
     map: 500,
@@ -232,6 +235,9 @@ export const theme = {
     spinMs: 700,
     /** How long Copy/Save show a check mark after they worked. */
     doneMs: 1200,
+    /** Time on screen of an info/success toast, and of a warning/error one. */
+    toastMs: 4000,
+    toastLongMs: 8000,
   },
   opacity: {
     /** An item pushed back while another is picked (shared/ui/fade). */

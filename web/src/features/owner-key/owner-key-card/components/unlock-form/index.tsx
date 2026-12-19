@@ -1,14 +1,15 @@
 import { useState } from 'react';
 
-import { Button, PasswordField, toast, toastError } from '@/shared/ui';
+import { Button, PasswordField, useToast } from '@/shared/ui';
 import { unlockStored } from '@/features/owner-key/owner-key';
 import { useProgressLabel } from '@/features/owner-key/hooks/use-progress-label';
 
 export function UnlockForm() {
   const [pass, setPass] = useState('');
+  const toast = useToast();
   const btn = useProgressLabel('Unlock');
   const unlock = (): void => {
-    btn.run('unlocking', (p) => unlockStored(pass, p)).then(() => toast('key unlocked'), (e) => toastError(e));
+    btn.run('unlocking', (p) => unlockStored(pass, p)).then(() => toast.success('key unlocked'), (e) => toast.error(e));
   };
   return (
     <>
