@@ -9,15 +9,14 @@ import { oneOf, parseJsonOr } from '@/shared/lib/json';
 
 import { sessionFileName } from './session-model';
 
-export type SortKey = 'id' | 'created' | 'bytes' | 'key' | 'status';
+const SORT_KEYS = ['id', 'created', 'bytes', 'key', 'status'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 
 /** Search and sort of the table (saved by hooks/use-table-view.ts). */
 /** Search and sort of the table (saved by hooks/use-table-view.ts). */
 export interface TableView { query: string; key: SortKey; desc: boolean }
 
 export const DEFAULT_VIEW: TableView = { query: '', key: 'id', desc: true };
-
-const SORT_KEYS: readonly SortKey[] = ['id', 'created', 'bytes', 'key', 'status'];
 
 const ViewSchema = z.object({
   query: z.catch(z.pipe(z.string(), z.transform((q) => q.slice(0, 100))), DEFAULT_VIEW.query),

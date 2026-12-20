@@ -7,6 +7,7 @@ import type { RequestOptions } from './link/device';
 
 export type GpsStatus = 'not_present' | 'no_fix' | 'fix' | 'stale';
 export type RecState = 'off' | 'recording' | 'no_key' | 'no_time' | 'full' | 'error';
+type ScanMode = 'passive' | 'active';
 
 export interface Status {
   fw: string;
@@ -23,7 +24,7 @@ export interface Status {
     last_bad?: string;
   };
   scan: {
-    run: boolean; mode: 'passive' | 'active'; channel: number; sweeps: number; obs: number;
+    run: boolean; mode: ScanMode; channel: number; sweeps: number; obs: number;
     last_sweep_ms: number; errors: number; overflow: number;
   };
   survey: { aps: number; seq: number; capacity: number; dropped: number; full: boolean };
@@ -72,7 +73,7 @@ export interface SessionInfo {
 }
 
 export interface Config {
-  scan_mode: 'passive' | 'active';
+  scan_mode: ScanMode;
   dwell_ms: number;
   channels: number[];
   /** Scan busy channels more often (newer firmware; absent before). */

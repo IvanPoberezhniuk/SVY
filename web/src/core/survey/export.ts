@@ -2,7 +2,7 @@
 // tools/svy.py so files from the phone and the PC tool match.
 
 import { aggregate, apPos } from './aggregate';
-import { authName, CIPHER_NAMES, cipherStr, phyStr, PHY_WPS, utcStr } from '../format';
+import { AUTH, authName, CIPHER_NAMES, cipherStr, phyStr, PHY_WPS, utcStr } from '../format';
 import {
   bssidStr, F_HIDDEN, F_POS_INTERP, HDOP_UNKNOWN, isoTime, lat, lon, posValid, REC_MARK, REC_OBS,
   REC_TRACK, ssidStr, timeValid, type SvyRecord,
@@ -111,7 +111,7 @@ export function exportKml(records: SvyRecord[], parts?: ExportPart[]): string {
 
 function wigleAuth(r: SvyRecord): string {
   const pair = CIPHER_NAMES[r.cipher & 0xf] ?? '';
-  const base = r.auth === 0 ? '' : r.auth === 1 ? '[WEP]' : `[${authName(r.auth) === '?' ? 'UNKNOWN' : authName(r.auth)}-${pair}]`;
+  const base = r.auth === AUTH.OPEN ? '' : r.auth === AUTH.WEP ? '[WEP]' : `[${authName(r.auth) === '?' ? 'UNKNOWN' : authName(r.auth)}-${pair}]`;
   return base + ((r.phy & PHY_WPS) !== 0 ? '[WPS]' : '') + '[ESS]';
 }
 

@@ -13,11 +13,16 @@ import * as z from 'zod/mini';
 import { oneOf, parseJsonOr } from '@/shared/lib/json';
 import { followOtherTabs, safeStorage } from '@/shared/lib/safe-storage';
 
-export type MapView = '2d' | '3d';
-export type MapTheme = 'dark' | 'light';
-export type MapBase = 'plain' | 'satellite';
+const VIEWS = ['2d', '3d'] as const;
+const THEMES = ['dark', 'light'] as const;
+const BASES = ['plain', 'satellite'] as const;
+const STREETS = ['show', 'hide'] as const;
+
+export type MapView = (typeof VIEWS)[number];
+export type MapTheme = (typeof THEMES)[number];
+export type MapBase = (typeof BASES)[number];
 /** Street-name labels; place names (cities, villages) and road numbers always show. */
-export type MapStreets = 'show' | 'hide';
+export type MapStreets = (typeof STREETS)[number];
 /** `auto` follows the browser language; `local` is each place's own name. */
 export type LangPref = 'auto' | 'local' | 'en' | 'uk' | 'de' | 'fr' | 'es' | 'pl';
 
@@ -45,10 +50,10 @@ export const DEFAULT_PREFS: MapPrefs = { view: '2d', theme: 'dark', base: 'plain
 const KEY = 'svy.mapPrefs';
 
 const PrefsSchema = z.object({
-  view: oneOf<MapView>(['2d', '3d'], DEFAULT_PREFS.view),
-  theme: oneOf<MapTheme>(['dark', 'light'], DEFAULT_PREFS.theme),
-  base: oneOf<MapBase>(['plain', 'satellite'], DEFAULT_PREFS.base),
-  streets: oneOf<MapStreets>(['show', 'hide'], DEFAULT_PREFS.streets),
+  view: oneOf(VIEWS, DEFAULT_PREFS.view),
+  theme: oneOf(THEMES, DEFAULT_PREFS.theme),
+  base: oneOf(BASES, DEFAULT_PREFS.base),
+  streets: oneOf(STREETS, DEFAULT_PREFS.streets),
   lang: oneOf(LANG_OPTIONS.map((l) => l.value), DEFAULT_PREFS.lang),
 });
 

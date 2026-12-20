@@ -20,6 +20,11 @@ const F_USB_HOST = 0x04;
 const F_KEY_SET = 0x08;
 const F_SURVEY_FULL = 0x10;
 
+// AP feed record flags: a separate byte that reuses the status bit values.
+const AP_F_HIDDEN = 0x01;
+const AP_F_HAS_BEST = 0x02;
+const AP_F_SSID_CUT = 0x04;
+
 export function decodeBleStatus(v: DataView): Status | null {
   if (v.byteLength < 20 || v.getUint8(0) !== 1) return null;
   const flags = v.getUint8(3);
@@ -61,12 +66,12 @@ export function decodeBleAp(v: DataView): ApRow | null {
   const flags = v.getUint8(10);
   const ssidLen = Math.min(v.getUint8(25), v.byteLength - 26);
   const ssid = utf8.decode(new Uint8Array(v.buffer, v.byteOffset + 26, ssidLen));
-  const best: [number, number] | null = (flags & 0x02) !== 0
+  const best: [number, number] | null = (flags & AP_F_HAS_BEST) !== 0
     ? [v.getInt32(17, true) / 1e7, v.getInt32(21, true) / 1e7] : null;
   return {
     bssid: macStr(new Uint8Array(v.buffer, v.byteOffset + 1, 6)),
-    ssid: (flags & 0x04) !== 0 ? `${ssid}…` : ssid,
-    hidden: (flags & 0x01) !== 0,
+    ssid: (flags & AP_F_SSID_CUT) !== 0 ? `${ssid}…` : ssid,
+    hidden: (flags & AP_F_HIDDEN) !== 0,
     ch: v.getUint8(8),
     auth: v.getUint8(9),
     cipher: 0,

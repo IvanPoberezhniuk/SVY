@@ -4,11 +4,12 @@
 // Tests/vectors/v1_owner.svykey, passphrase "svy-test-passphrase").
 
 import type { ApRow } from '../survey/aggregate';
-import type { GpsSkyRaw, Status } from '../api';
+import type { Config, GpsSkyRaw, RecState, Status } from '../api';
 import type { Device, DeviceEvents, Reply } from './device';
 import { jsonReply } from './device';
 import { macStr, toHex } from '../crypto/bytes';
 import { parseHeader } from '../crypto/session';
+import { AUTH } from '../format';
 import sessionUrl from '../../../../Tests/vectors/v1_session.svy?url';
 import openUrl from '../../../../Tests/vectors/v1_open.svy?url';
 
@@ -17,15 +18,20 @@ export async function openMock(ev: DeviceEvents): Promise<Device> {
   return new MockDevice(ev, files);
 }
 
+/** Auth mix of the fake APs. */
+const MOCK_AUTH = [
+  AUTH.OPEN, AUTH.WPA2_PSK, AUTH.WPA2_PSK, AUTH.WPA_WPA2_PSK, AUTH.WPA2_WPA3_PSK, AUTH.WEP, AUTH.WPA3_PSK,
+];
+
 class MockDevice implements Device {
   readonly kind = 'mock' as const;
   readonly full = true;
   readonly name = 'mock payload';
   private t0 = Date.now();
-  private cfg = { scan_mode: 'passive', dwell_ms: 120, channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], adaptive: false, autostart: true };
+  private cfg: Config = { scan_mode: 'passive', dwell_ms: 120, channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], adaptive: false, autostart: true };
   private key: { set: boolean; kid: string | null; pub: string | null } = { set: false, kid: null, pub: null };
   private scanRun = true;
-  private rec = 'no_key';
+  private rec: RecState = 'no_key';
   private recStart = 0;
   private seq = 0;
   private aps = new Map<string, ApRow & { seq: number }>();
@@ -60,7 +66,7 @@ class MockDevice implements Device {
         this.seq += 1;
         this.aps.set(bssid, {
           bssid, ssid: id % 9 === 0 ? '' : `Net-${id}${id % 7 === 0 ? ' Café' : ''}`, hidden: id % 9 === 0,
-          ch: 1 + (id % 13), auth: [0, 3, 3, 4, 7, 1, 6][id % 7], cipher: 0x44, phy: 0x07,
+          ch: 1 + (id % 13), auth: MOCK_AUTH[id % MOCK_AUTH.length], cipher: 0x44, phy: 0x07,
           rssi: Math.max(prev?.rssi ?? -127, rssi), n: (prev?.n ?? 0) + 1, first: prev?.first ?? now, last: now,
           seq: this.seq, best: [ap[0] + 0.0001, ap[1]], est: ap,
         });
@@ -79,10 +85,10 @@ class MockDevice implements Device {
       gps: { status: 'fix', has_position: true, lat: la, lon: lo, alt_m: 120.5, sats: 11, hdop: 0.8, speed_kmh: 41.5,
         course_deg: 84.4, utc: new Date().toISOString().slice(0, 19) + 'Z', time_valid: true, sentences: Math.floor(t * 20), errors: Math.floor(t / 3), overflows: 0,
         err: { binary: Math.floor(t / 3), long: 0, checksum: 0, format: 0 }, last_bad: '' },
-      scan: { run: this.scanRun, mode: this.cfg.scan_mode as 'passive', channel: 1 + (Math.floor(t * 8) % 13), sweeps: Math.floor(t / 2),
+      scan: { run: this.scanRun, mode: this.cfg.scan_mode, channel: 1 + (Math.floor(t * 8) % 13), sweeps: Math.floor(t / 2),
         obs: this.seq, last_sweep_ms: 1980, errors: 0, overflow: 0 },
       survey: { aps: this.aps.size, seq: this.seq, capacity: 12288, dropped: 0, full: false },
-      rec: { state: this.rec as Status['rec']['state'], session: recording ? 3 : 0, records: recording ? this.seq : 0,
+      rec: { state: this.rec, session: recording ? 3 : 0, records: recording ? this.seq : 0,
         bytes: this.seq * 80, chunks: Math.floor(this.seq / 51), kid: this.key.kid,
         elapsed_s: recording ? Math.floor((Date.now() - this.recStart) / 1000) : 0 },
       storage: { total: 10354688, used: 2097152 },

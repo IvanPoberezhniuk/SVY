@@ -3,7 +3,9 @@
 
 import type { GpsSkyRaw } from './api';
 
-export type GnssSystem = 'GPS' | 'SBAS' | 'GLONASS' | 'Galileo' | 'BeiDou' | 'QZSS' | 'NavIC' | '?';
+/** Every constellation, in display order. */
+export const SYSTEM_ORDER = ['GPS', 'Galileo', 'BeiDou', 'GLONASS', 'QZSS', 'SBAS', 'NavIC', '?'] as const;
+export type GnssSystem = (typeof SYSTEM_ORDER)[number];
 
 export interface Sat {
   /** Unique within one sky: system + prn + signal. */
@@ -49,9 +51,6 @@ const SIGNALS: Partial<Record<GnssSystem, Record<number, string>>> = {
   BeiDou: { 1: 'B1I', 3: 'B1C', 5: 'B2a', 11: 'B2I' },
   QZSS: { 1: 'L1 C/A', 4: 'L1S', 5: 'L2 CM' },
 };
-
-/** Display order of the constellations. */
-export const SYSTEM_ORDER: GnssSystem[] = ['GPS', 'Galileo', 'BeiDou', 'GLONASS', 'QZSS', 'SBAS', 'NavIC', '?'];
 
 export function decodeSky(r: GpsSkyRaw): Sky {
   const all = r.sats.map(([sys, prn, sig, el, az, cno, used]): Sat => {

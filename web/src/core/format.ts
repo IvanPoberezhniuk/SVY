@@ -1,7 +1,15 @@
 // Display names for the numeric codes in records and /api/live/aps
 // (docs/session-format.md). Same tables as tools/svy.py.
 
-export const AUTH_NAMES: Record<number, string> = {
+/** Auth codes; names match SVY_AUTH_* in svy_record.h. */
+export const AUTH = {
+  OPEN: 0, WEP: 1, WPA_PSK: 2, WPA2_PSK: 3, WPA_WPA2_PSK: 4, WPA2_ENT: 5, WPA3_PSK: 6,
+  WPA2_WPA3_PSK: 7, WAPI_PSK: 8, OWE: 9, WPA3_ENT: 10, WPA2_WPA3_ENT: 11, WPA_ENT: 12,
+  DPP: 13, OTHER: 255,
+} as const;
+type AuthCode = (typeof AUTH)[keyof typeof AUTH];
+
+export const AUTH_NAMES: Record<AuthCode, string> = {
   0: 'OPEN', 1: 'WEP', 2: 'WPA-PSK', 3: 'WPA2-PSK', 4: 'WPA/WPA2-PSK', 5: 'WPA2-EAP',
   6: 'WPA3-SAE', 7: 'WPA2-PSK/WPA3-SAE', 8: 'WAPI-PSK', 9: 'OWE', 10: 'WPA3-EAP',
   11: 'WPA2/WPA3-EAP', 12: 'WPA-EAP', 13: 'DPP', 255: 'UNKNOWN',
@@ -17,7 +25,8 @@ const PHY_BITS: [number, string][] = [
 ];
 export const PHY_WPS = 0x20;
 
-export const authName = (a: number): string => AUTH_NAMES[a] ?? '?';
+/** `a` comes from the device: newer firmware may send a code not listed here. */
+export const authName = (a: number): string => (AUTH_NAMES as Record<number, string>)[a] ?? '?';
 
 export function cipherStr(c: number): string {
   return `${CIPHER_NAMES[c & 0xf] ?? '?'}/${CIPHER_NAMES[c >> 4] ?? '?'}`;
@@ -29,8 +38,8 @@ export function phyStr(phy: number): string {
 
 /** Security class for colouring: open < weak (WEP/WPA1) < ok. */
 export function authClass(a: number): 'open' | 'weak' | 'ok' {
-  if (a === 0) return 'open';
-  if (a === 1 || a === 2) return 'weak';
+  if (a === AUTH.OPEN) return 'open';
+  if (a === AUTH.WEP || a === AUTH.WPA_PSK) return 'weak';
   return 'ok';
 }
 

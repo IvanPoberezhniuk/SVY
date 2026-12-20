@@ -1,1 +1,1 @@
-export interface Busy { verb: string; done: number; total: number; pct: number }
+export interface Busy { verb: 'Downloading' | 'Opening' | 'Deleting'; done: number; total: number; pct: number }
