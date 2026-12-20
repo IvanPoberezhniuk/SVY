@@ -1,6 +1,7 @@
 # Code style (C firmware, host tools, web)
 
 This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The firmware is C11 on ESP-IDF, as the UGV ESP32 node is.
+To write or audit firmware against these rules, use the `svy-code-style` skill.
 
 ## Firmware (C)
 
@@ -10,16 +11,45 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
 - Fixed-width integers (`uint32_t`, `int32_t`, ...) for state, protocol and
   storage fields. Never use a plain `int` in a serialized structure.
 - Enums are typedef'd with explicit values when they are stored or sent.
+- **Constants.** No magic numbers: sizes, periods and limits have a name, with
+  the unit in it (`_MS`, `_LEN`, `_BYTES`). One size has one name; don't repeat `65u`.
+- **Static asserts.** `_Static_assert` record layouts, buffer limits, and any
+  constants in two modules that must stay equal.
 - **Explicit serialization.** Never `memcpy`/`fwrite` a struct. Use the
   `svy_le_put_u32()` / `svy_le_get_u32()` helpers and offsets from
-  `docs/session-format.md`. `_Static_assert` sizes and offsets.
-- **Memory.** No heap after init in the scan/record path. Large tables
-  (survey, track ring) are allocated once in PSRAM at startup. Small fixed
-  buffers live in the module's static storage. `cJSON` (heap) is allowed only
-  in the `svy_api` request handlers.
-- **Timing.** Wrap-safe: `(uint32_t)(now_ms - last_ms) >= PERIOD_MS`.
+  `docs/session-format.md`. Offsets are named, not bare numbers.
+- **Memory.** Our code does not use the heap after startup, in any task;
+  allocating on the first request counts as after startup. Large tables
+  (survey, track ring) are allocated once in PSRAM. Small fixed buffers live in
+  the module's static storage. Two exceptions, both with the failure handled:
+  `cJSON` in the `svy_api` request handlers, and what ESP-IDF libraries
+  allocate themselves (PSA, stdio/LittleFS files, the Wi-Fi scan list, NimBLE start).
+- **Stacks.** No recursion, variable-length arrays or `alloca`. Objects over
+  ~256 B are static, with a comment naming the task that owns them. Buffers handed to
+  a driver or DMA are static too: they must outlive the call.
+- **Parameters.** A buffer is a pointer plus its length or capacity, and the
+  function checks it. `const` wherever the data is not changed; structs by pointer.
+- **Strings.** `snprintf` and bounded copies only, never `strcpy`, `strcat` or
+  `sprintf`. If truncation would break the output (JSON, a path), check for it.
+- **Timing.** Wrap-safe: `(uint32_t)(now_ms - last_ms) >= PERIOD_MS`. A
+  periodic loop that fell behind skips the missed periods where a burst would do harm.
+- **Waiting.** A task that waits must sleep. `uart_write_bytes()` spins while its TX
+  ring is full, so check `uart_get_tx_buffer_free_size()` and `vTaskDelay()` first.
+  Resetting your own watchdog does not help the lower-priority tasks you starve.
+- **Shared state.** Each file-static is owned by one task or covered by one
+  lock, and a comment says which. `volatile` is only for a single aligned flag
+  or counter; values that belong together are copied under a lock. Inside a
+  `portMUX` section: no logging, no blocking call, only short copies. Clear a "dirty" flag
+  before recomputing the value, not after, or a change made meanwhile is lost.
 - **ISRs/callbacks.** Event handlers only set bits or post to queues. No
-  logging, no file I/O, no locking in the Wi-Fi event handler path.
+  logging, no file I/O, no locking in the Wi-Fi event handler path. The project has no
+  ISR of its own; a new one captures, queues and returns, and is `IRAM_ATTR` if
+  it must run while the flash cache is off.
+- **Errors.** `esp_err_t` in ESP-IDF code, `bool` or an enum in pure C. Ignoring a
+  result on purpose is written `(void)call()`. `ESP_ERROR_CHECK` only at boot or
+  task start, for things the payload cannot run without. A failure never looks
+  like success: tell a read error from end of file (`ferror`), and a missing key
+  from an NVS error.
 - **Pure vs platform.** A module that can avoid ESP-IDF headers must avoid
   them and get a host test in `Tests/esp32/`. Platform glue lives in
   separate `*_esp.c` / task files.
@@ -27,9 +57,16 @@ This adapts `F:\ugv\embedded_cpp_code_style_for_agent.md` to this project. The f
   `mbedtls_platform_zeroize`). Never log keys, passwords or passkeys.
 - **Comments** explain why: timing assumptions, hardware behavior, protocol
   edge cases, lifetime. They don't narrate the code.
-- **Failure behavior** is documented in the module header.
-- Warnings: `-Wall -Wextra -Werror` on host tests. Component code builds
-  warning-free.
+- **Headers.** `SVY_<MODULE>_H` include guards and only the includes the
+  header itself needs. The top comment states the failure behavior and who may call it
+  (thread-safe, one task, or under which lock).
+- Warnings: `-Wall -Wextra -Werror -Wshadow -Wconversion` on host tests.
+  Component code builds warning-free.
+
+Not taken from the UGV guide: the C++ parts (`std::` types, classes, templates,
+namespaces, exceptions/RTTI), PascalCase/camelCase names, the `src/` layout and
+STM32 HAL notes do not apply to C on ESP-IDF. Its `-Os`/`-flto` flags are not
+adopted either: they change timing and need their own bench check.
 
 ## Python (`tools/`)
 

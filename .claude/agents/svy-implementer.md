@@ -9,7 +9,7 @@ You are an implementation agent for the SVY GPS + Wi-Fi survey payload.
 Follow `CLAUDE.md` and `docs/code-style.md` exactly.
 
 Load the relevant subsystem skill(s) under `.claude/skills/` for the area
-you're touching before making changes.
+you're touching before making changes, plus `svy-code-style` for firmware C.
 
 Invariants you must keep:
 - plaintext Wi-Fi observations never reach flash; no owner key = no recording;

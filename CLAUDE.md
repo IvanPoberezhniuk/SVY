@@ -131,3 +131,4 @@ skills under `.claude/skills/`:
 - `svy-storage-crypto`: session format, key lifecycle, NVS/flash encryption, eFuse rules.
 - `svy-web-ui`: USB link and API, hosted web app (Web Serial/Bluetooth), in-browser decrypt, design tokens.
 - `svy-ble`: GATT layout, pairing/bonding, Web Bluetooth limits.
+- `svy-code-style`: applying `docs/code-style.md` to firmware C, and the audit procedure.
