@@ -115,32 +115,43 @@ esp_err_t svy_config_set(const svy_config_t *cfg)
     return err;
 }
 
-esp_err_t svy_config_get_owner_pub(uint8_t pub[65])
+esp_err_t svy_config_get_owner_pub(uint8_t pub[SVY_CFG_OWNER_PUB_LEN])
 {
     nvs_handle_t h;
     esp_err_t err = nvs_open(NS, NVS_READONLY, &h);
     if (err != ESP_OK) {
         return err == ESP_ERR_NVS_NOT_FOUND ? ESP_ERR_NOT_FOUND : err;
     }
-    size_t len = 65u;
+    size_t len = SVY_CFG_OWNER_PUB_LEN;
     err = nvs_get_blob(h, "owner_pub", pub, &len);
     nvs_close(h);
     if (err == ESP_ERR_NVS_NOT_FOUND) {
         return ESP_ERR_NOT_FOUND;
     }
-    return err == ESP_OK && len == 65u ? ESP_OK : ESP_ERR_INVALID_SIZE;
+    return err == ESP_OK && len == SVY_CFG_OWNER_PUB_LEN ? ESP_OK : ESP_ERR_INVALID_SIZE;
 }
 
-esp_err_t svy_config_set_owner_pub(const uint8_t pub[65])
+esp_err_t svy_config_set_owner_pub(const uint8_t pub[SVY_CFG_OWNER_PUB_LEN])
 {
     nvs_handle_t h;
     esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
     if (err != ESP_OK) {
         return err;
     }
-    err = nvs_set_blob(h, "owner_pub", pub, 65u);
+    err = nvs_set_blob(h, "owner_pub", pub, SVY_CFG_OWNER_PUB_LEN);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
+    return err;
+}
+
+/* The stored counter, or 1 when there is none yet. */
+static esp_err_t read_session_counter(nvs_handle_t h, uint32_t *next)
+{
+    const esp_err_t err = nvs_get_u32(h, "next_sess", next);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        *next = 1u;
+        return ESP_OK;
+    }
     return err;
 }
 
@@ -151,9 +162,9 @@ esp_err_t svy_config_next_session_id(uint32_t *id)
     if (err != ESP_OK) {
         return err;
     }
-    uint32_t next = 1u;
-    (void)nvs_get_u32(h, "next_sess", &next);
-    err = nvs_set_u32(h, "next_sess", next + 1u);
+    uint32_t next = 0u;
+    err = read_session_counter(h, &next);
+    if (err == ESP_OK) err = nvs_set_u32(h, "next_sess", next + 1u);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     if (err == ESP_OK) {
@@ -169,9 +180,9 @@ esp_err_t svy_config_ensure_session_floor(uint32_t floor)
     if (err != ESP_OK) {
         return err;
     }
-    uint32_t next = 1u;
-    (void)nvs_get_u32(h, "next_sess", &next);
-    if (next < floor) {
+    uint32_t next = 0u;
+    err = read_session_counter(h, &next);
+    if (err == ESP_OK && next < floor) {
         ESP_LOGW(TAG, "session counter %lu below files on storage; raised to %lu",
                  (unsigned long)next, (unsigned long)floor);
         err = nvs_set_u32(h, "next_sess", floor);

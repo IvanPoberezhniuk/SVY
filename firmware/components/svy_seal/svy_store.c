@@ -20,10 +20,20 @@ static const char *TAG = "store";
 static const char *PARTITION = "storage";
 
 static bool s_mounted;
+/* Guards everything below: the main, link and writer tasks all use it. */
 static portMUX_TYPE s_usage_lock = portMUX_INITIALIZER_UNLOCKED;
 static size_t s_total;
 static size_t s_used;
-static volatile bool s_usage_dirty = true;
+static size_t s_added;          /* bytes appended since the newest walk started */
+static uint32_t s_walk;         /* number of the newest walk */
+static bool s_usage_dirty = true;
+
+static void usage_mark_dirty(void)
+{
+    taskENTER_CRITICAL(&s_usage_lock);
+    s_usage_dirty = true;
+    taskEXIT_CRITICAL(&s_usage_lock);
+}
 
 /* True when the partition holds a LittleFS superblock (possibly damaged).
  * A read error counts as "has data": never format what we could not read. */
@@ -71,7 +81,7 @@ esp_err_t svy_store_mount(void)
         ESP_LOGE(TAG, "storage unavailable: %s", esp_err_to_name(err));
         return err;
     }
-    s_usage_dirty = true;
+    usage_mark_dirty();
     size_t total = 0u, used = 0u;
     svy_store_usage(&total, &used);
     ESP_LOGI(TAG, "mounted %s: %u / %u KB used", SVY_STORE_BASE, (unsigned)(used / 1024u),
@@ -90,10 +100,16 @@ bool svy_store_mounted(void)
  * mount/close/delete or a write error, never on a timer while recording;
  * appended bytes are added in between. Between walks `used` can be low by
  * about one block per open file plus metadata (a few KB), far below the 2 %
- * full margin. */
+ * full margin.
+ *
+ * The dirty flag is cleared before the walk, so a delete or close during it
+ * triggers another one; bytes appended meanwhile are added to the result
+ * (possibly twice, at most a chunk: an overestimate is the safe side). Other
+ * callers get the previous value while a walk runs. */
 static void usage_add(size_t bytes)
 {
     taskENTER_CRITICAL(&s_usage_lock);
+    s_added += bytes;
     s_used += bytes;
     if (s_used > s_total) {
         s_used = s_total;
@@ -111,6 +127,12 @@ void svy_store_usage(size_t *total, size_t *used)
     const int64_t now_us = esp_timer_get_time();
     taskENTER_CRITICAL(&s_usage_lock);
     const bool resync = s_usage_dirty;
+    uint32_t walk = 0u;
+    if (resync) {
+        s_usage_dirty = false;
+        s_added = 0u;
+        walk = ++s_walk;
+    }
     taskEXIT_CRITICAL(&s_usage_lock);
     if (resync) {
         size_t t = 0u, u = 0u;
@@ -120,10 +142,13 @@ void svy_store_usage(size_t *total, size_t *used)
                 ESP_LOGI(TAG, "usage scan took %lu ms", (unsigned long)(took_us / 1000));
             }
             taskENTER_CRITICAL(&s_usage_lock);
-            s_total = t;
-            s_used = u;
-            s_usage_dirty = false;
+            if (walk == s_walk) {           /* else a newer walk has the better result */
+                s_total = t;
+                s_used = s_added < t - u ? u + s_added : t;
+            }
             taskEXIT_CRITICAL(&s_usage_lock);
+        } else {
+            usage_mark_dirty();             /* retry on the next call */
         }
     }
     taskENTER_CRITICAL(&s_usage_lock);
@@ -165,7 +190,7 @@ esp_err_t svy_store_append(FILE *f, const uint8_t *data, size_t len)
 {
     if (fwrite(data, 1, len, f) != len || fflush(f) != 0 || fsync(fileno(f)) != 0) {
         ESP_LOGE(TAG, "write failed: errno %d", errno);
-        s_usage_dirty = true;
+        usage_mark_dirty();
         return ESP_FAIL;
     }
     usage_add(len);
@@ -176,7 +201,7 @@ void svy_store_close(FILE *f)
 {
     if (f != NULL) {
         fclose(f);
-        s_usage_dirty = true;
+        usage_mark_dirty();
     }
 }
 
@@ -253,7 +278,7 @@ esp_err_t svy_store_delete(uint32_t id)
     if (unlink(path) != 0) {
         return ESP_ERR_NOT_FOUND;
     }
-    s_usage_dirty = true;
+    usage_mark_dirty();
     return ESP_OK;
 }
 

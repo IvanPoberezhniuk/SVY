@@ -149,5 +149,7 @@ the header, or damaged; `created` is then `0`).
 ## Status codes
 
 `400 bad_request`, `404 not_found`, `409 busy` (deleting an open session, starting a recording after a failed seal self-test,
-marking a point while not recording), `413 too_large` (body > 1 KB), `500 internal`,
-`503 unavailable` (storage not mounted).
+marking a point while not recording, starting a scan when Wi-Fi failed to start), `413 too_large` (body > 1 KB), `500 internal`,
+`503 unavailable` (storage not mounted, or no memory for the AP page).
+
+If reading a session file fails during a download, the answer stops without `RESP_END` and the host times out.

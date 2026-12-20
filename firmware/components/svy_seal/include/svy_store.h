@@ -34,8 +34,8 @@ typedef struct {
 
 esp_err_t svy_store_mount(void);
 bool svy_store_mounted(void);
-/* Cached: a full LittleFS walk runs after mount/close/delete and at most
- * every 30 s; appended bytes are added in between. */
+/* Cached: a full LittleFS walk runs only after mount/close/delete or a write
+ * error; appended bytes are added in between. Any task may call it. */
 void svy_store_usage(size_t *total, size_t *used);
 uint8_t svy_store_used_pct(void);
 

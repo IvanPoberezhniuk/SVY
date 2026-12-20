@@ -20,6 +20,7 @@
 #define SVY_CFG_DWELL_MAX_MS 1500u
 #define SVY_CFG_DWELL_DEFAULT_MS 120u
 #define SVY_CFG_PASSKEY_MAX 999999u        /* six digits */
+#define SVY_CFG_OWNER_PUB_LEN 65u          /* = SVY_SEAL_PUB_LEN (asserted in svy_app.c) */
 
 typedef struct {
     bool scan_active;                      /* false = passive (default) */
@@ -39,11 +40,12 @@ bool svy_config_validate(const svy_config_t *cfg);
 /* Validates and persists. ESP_ERR_INVALID_ARG on a bad field. */
 esp_err_t svy_config_set(const svy_config_t *cfg);
 
-esp_err_t svy_config_get_owner_pub(uint8_t pub[65]);      /* ESP_ERR_NOT_FOUND if unset */
-esp_err_t svy_config_set_owner_pub(const uint8_t pub[65]);
+esp_err_t svy_config_get_owner_pub(uint8_t pub[SVY_CFG_OWNER_PUB_LEN]);   /* ESP_ERR_NOT_FOUND if unset */
+esp_err_t svy_config_set_owner_pub(const uint8_t pub[SVY_CFG_OWNER_PUB_LEN]);
 
 /* Returns a new id and persists the counter before returning, so a power
- * cut never reuses an id. */
+ * cut never reuses an id. An NVS read error is returned, never taken as "no
+ * counter yet": restarting at 1 would collide with stored files. */
 esp_err_t svy_config_next_session_id(uint32_t *id);
 /* Raises the session counter to at least `floor`. Called at boot with
  * (highest id on storage + 1): after NVS is erased (incompatible layout, or

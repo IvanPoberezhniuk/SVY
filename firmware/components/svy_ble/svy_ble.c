@@ -43,6 +43,8 @@ static volatile bool s_feed_reset;    /* (re)subscribed: send the whole table */
 static uint32_t s_feed_since;         /* survey seq of the last AP sent */
 static volatile uint16_t s_mtu = BLE_ATT_MTU_DFLT;
 static uint8_t s_own_addr_type;
+/* Written by the main task, read by the NimBLE host task. */
+static portMUX_TYPE s_status_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint8_t s_status[SVY_BLE_STATUS_LEN];
 static QueueHandle_t s_ops;
 static char s_name[33];
@@ -69,7 +71,11 @@ static int status_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ct
     if (ctxt->op != BLE_GATT_ACCESS_OP_READ_CHR) {
         return BLE_ATT_ERR_UNLIKELY;
     }
-    return os_mbuf_append(ctxt->om, s_status, sizeof(s_status)) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    uint8_t status[SVY_BLE_STATUS_LEN];
+    taskENTER_CRITICAL(&s_status_lock);
+    memcpy(status, s_status, sizeof(status));
+    taskEXIT_CRITICAL(&s_status_lock);
+    return os_mbuf_append(ctxt->om, status, sizeof(status)) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
 }
 
 static int control_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
@@ -152,13 +158,15 @@ static int gap_event(struct ble_gap_event *event, void *arg)
             svy_app_set_ble_state(true, true);
             /* Ask for security right away; the phone shows the passkey prompt. */
             (void)ble_gap_security_initiate(s_conn);
-        } else {
+        } else if (!s_stopping) {
             advertise();
         }
         return 0;
     case BLE_GAP_EVENT_DISCONNECT:
-        reset_conn_state();
+        /* Time first: the main task turns Bluetooth off when it sees no
+         * connection together with an old s_idle_since. */
         s_idle_since = svy_uptime_ms();
+        reset_conn_state();
         if (!s_stopping) {
             svy_app_set_ble_state(true, false);
             advertise();
@@ -356,13 +364,17 @@ void svy_ble_notify_status(const svy_status_t *st)
                          (st->key_set ? SVY_BLE_F_KEY_SET : 0u) |
                          (st->survey_full ? SVY_BLE_F_SURVEY_FULL : 0u) |
                          (in.storage_pct >= 90u ? SVY_BLE_F_STORAGE_HIGH : 0u));
-    svy_ble_status_encode(&in, s_status);
+    uint8_t status[SVY_BLE_STATUS_LEN];
+    svy_ble_status_encode(&in, status);
+    taskENTER_CRITICAL(&s_status_lock);
+    memcpy(s_status, status, sizeof(s_status));
+    taskEXIT_CRITICAL(&s_status_lock);
 
     const uint16_t conn = s_conn;
     if (!s_on || conn == BLE_HS_CONN_HANDLE_NONE || !s_subscribed || !link_is_secure(conn)) {
         return;
     }
-    struct os_mbuf *om = ble_hs_mbuf_from_flat(s_status, sizeof(s_status));
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(status, sizeof(status));
     if (om != NULL) {
         (void)ble_gatts_notify_custom(conn, s_status_handle, om);
     }
@@ -427,13 +439,12 @@ void svy_ble_process(void)
     uint8_t op;
     while (xQueueReceive(s_ops, &op, 0) == pdTRUE) {
         ESP_LOGI(TAG, "control opcode 0x%02x", op);
-        switch (op) {
-        case SVY_BLE_OP_SCAN_START: svy_app_scan(true); break;
-        case SVY_BLE_OP_SCAN_STOP: svy_app_scan(false); break;
-        case SVY_BLE_OP_NEW_SESS: svy_app_record(true); break;
-        case SVY_BLE_OP_CLOSE_SESS: svy_app_record(false); break;
+        switch ((svy_ble_op_t)op) {
+        case SVY_BLE_OP_SCAN_START: (void)svy_app_scan(true); break;
+        case SVY_BLE_OP_SCAN_STOP: (void)svy_app_scan(false); break;
+        case SVY_BLE_OP_NEW_SESS: (void)svy_app_record(true); break;
+        case SVY_BLE_OP_CLOSE_SESS: (void)svy_app_record(false); break;
         case SVY_BLE_OP_MARK: (void)svy_app_mark(); break;
-        default: break;
         }
     }
     feed_step();

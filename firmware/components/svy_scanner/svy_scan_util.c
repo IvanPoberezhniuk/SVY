@@ -1,5 +1,9 @@
 #include "svy_scan_util.h"
 
+/* svy_scan_apply_fix copies position flags into the record unchanged. */
+_Static_assert(SVY_POS_VALID == SVY_REC_F_POS_VALID, "position flag values match");
+_Static_assert(SVY_POS_INTERP == SVY_REC_F_POS_INTERP, "position flag values match");
+
 uint8_t svy_scan_next_channel(uint8_t current, uint16_t mask)
 {
     for (uint8_t i = 1u; i <= SVY_CHANNEL_MAX; ++i) {

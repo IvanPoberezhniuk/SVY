@@ -20,6 +20,8 @@
 
 static const char *TAG = "app";
 
+_Static_assert(SVY_CFG_OWNER_PUB_LEN == SVY_SEAL_PUB_LEN, "stored owner key size");
+
 #define TRACK_LEN 3600u                 /* 1 h at 1 Hz */
 #define TICK_MS 1000u
 /* Records waiting for the writer. A chunk seal + fsync takes ~30-300 ms
@@ -165,8 +167,6 @@ static void op_event(void *ctx, svy_rec_event_t ev, uint32_t session, uint32_t v
     case SVY_REC_EV_FAIL_WRITE:
         ESP_LOGE(TAG, "recorder error: seal/write after %lu chunks; session %lu closed",
                  (unsigned long)value, (unsigned long)session);
-        break;
-    default:
         break;
     }
 }
@@ -358,8 +358,7 @@ void svy_app_tick(void)
 
 esp_err_t svy_app_scan(bool run)
 {
-    svy_scanner_set_running(run);
-    return ESP_OK;
+    return svy_scanner_set_running(run);
 }
 
 esp_err_t svy_app_record(bool run)
@@ -395,7 +394,7 @@ void svy_app_survey_clear(void)
     xSemaphoreGive(s_survey_lock);
 }
 
-esp_err_t svy_app_set_owner_key(const uint8_t pub[65])
+esp_err_t svy_app_set_owner_key(const uint8_t pub[SVY_SEAL_PUB_LEN])
 {
     if (!svy_seal_pub_is_valid(pub)) {
         return ESP_ERR_INVALID_ARG;
@@ -462,6 +461,18 @@ void svy_app_status(svy_status_t *out)
     out->ble_on = s_ble_on;
     out->ble_connected = s_ble_connected;
     svy_crash_get(&out->crash);
+}
+
+void svy_app_log_status(const svy_status_t *st)
+{
+    /* Tag and text are parsed by the web app's device log (STATUS_TEXT in
+     * device-log-card.constants.ts): change both together. */
+    ESP_LOGI("main", "gps %s sats %u | scan %s ch %u sweeps %lu obs %lu | aps %lu | rec %s sess %lu recs %lu",
+             svy_gps_status_name(st->gps.status), (unsigned)st->gps.sats, st->scan.running ? "on" : "off",
+             (unsigned)st->scan.channel, (unsigned long)st->scan.sweeps,
+             (unsigned long)st->scan.sightings, (unsigned long)st->survey_aps,
+             svy_rec_state_name(st->rec.state), (unsigned long)st->rec.session,
+             (unsigned long)st->rec.records);
 }
 
 bool svy_app_session_is_open(uint32_t id)

@@ -7,7 +7,7 @@ export const lineTone = (line: string): Tone | undefined => (line[1] === ' ' ? L
 /**
  * Pads log lines for display so they read as a table: the uptime in every
  * line, and each value of the periodic status line (log_status() in the
- * firmware's main.c). Numbers align right, words left; a column is as wide as
+ * firmware's svy_app.c). Numbers align right, words left; a column is as wide as
  * its widest value in `lines`. Any other text is left as it is.
  */
 export function alignLines(lines: readonly string[]): string[] {

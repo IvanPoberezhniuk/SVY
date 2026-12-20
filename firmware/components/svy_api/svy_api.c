@@ -32,6 +32,13 @@ typedef struct {
 } request_t;
 
 static char s_out[4096];       /* response buffer (one request at a time) */
+static svy_ap_t *s_aps_copy;   /* PSRAM, APS_PAGE_MAX; link task only */
+
+esp_err_t svy_api_init(void)
+{
+    s_aps_copy = heap_caps_malloc(APS_PAGE_MAX * sizeof(svy_ap_t), MALLOC_CAP_SPIRAM);
+    return s_aps_copy != NULL ? ESP_OK : ESP_ERR_NO_MEM;
+}
 
 /* ---- output helpers ----------------------------------------------------- */
 
@@ -62,6 +69,12 @@ static void send_error(svy_api_out_t *out, uint16_t status, const char *code, co
     svy_json_raw(&j, ",\"detail\":");
     svy_json_cstr(&j, detail);
     svy_json_raw(&j, "}");
+    if (j.overflow) {              /* a long escaped detail: keep the JSON valid */
+        svy_json_init(&j, buf, sizeof(buf));
+        svy_json_raw(&j, "{\"error\":");
+        svy_json_cstr(&j, code);
+        svy_json_raw(&j, ",\"detail\":\"\"}");
+    }
     send_buf(out, status, buf, j.len);
 }
 
@@ -340,16 +353,12 @@ static void h_live_aps(const request_t *r, svy_api_out_t *out)
     }
     /* The page is copied under the survey lock and sent after it is
      * released: streaming 200 APs takes ~0.7 s at 921600 baud, which must
-     * not stall the scanner, the writer or the status. One-time PSRAM
-     * buffer (~20 KB), allocated on the first request. */
+     * not stall the scanner, the writer or the status. */
     static const svy_ap_t *page[APS_PAGE_MAX];
-    static svy_ap_t *copy;
+    svy_ap_t *const copy = s_aps_copy;
     if (copy == NULL) {
-        copy = heap_caps_malloc(APS_PAGE_MAX * sizeof(svy_ap_t), MALLOC_CAP_SPIRAM);
-        if (copy == NULL) {
-            send_error(out, 503u, "unavailable", "out of memory");
-            return;
-        }
+        send_error(out, 503u, "unavailable", "out of memory");
+        return;
     }
     svy_app_survey_lock();
     const svy_survey_t *sv = svy_app_survey();
@@ -447,7 +456,14 @@ static void h_session_get(uint32_t id, svy_api_out_t *out)
     while (err == ESP_OK && (n = fread(s_out, 1, sizeof(s_out), f)) > 0u) {
         err = out->data(out, s_out, n);
     }
+    const bool read_ok = ferror(f) == 0;
     fclose(f);
+    if (!read_ok) {
+        /* The head is already sent, so there is no way to send an error. No
+         * end marker: the host times out instead of keeping a cut file. */
+        ESP_LOGE(TAG, "read error in session %lu; download aborted", (unsigned long)id);
+        return;
+    }
     if (err == ESP_OK) {
         (void)out->end(out);
     }
@@ -581,8 +597,8 @@ static void h_config_post(const request_t *r, svy_api_out_t *out)
 
 static void h_key_get(svy_api_out_t *out)
 {
-    uint8_t pub[65];
-    uint8_t kid[8];
+    uint8_t pub[SVY_SEAL_PUB_LEN];
+    uint8_t kid[SVY_SEAL_KID_LEN];
     svy_json_t j;
     svy_json_init(&j, s_out, sizeof(s_out));
     if (svy_config_get_owner_pub(pub) == ESP_OK && svy_seal_key_id(pub, kid) == ESP_OK) {
@@ -604,7 +620,7 @@ static void h_key_post(const request_t *r, svy_api_out_t *out)
         return;
     }
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(doc, "pub");
-    uint8_t pub[65];
+    uint8_t pub[SVY_SEAL_PUB_LEN];
     size_t n = SIZE_MAX;
     if (cJSON_IsString(v)) {
         n = svy_base64_decode(v->valuestring, strlen(v->valuestring), pub, sizeof(pub));

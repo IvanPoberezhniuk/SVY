@@ -40,7 +40,9 @@ typedef struct {
 } svy_scanner_stats_t;
 
 esp_err_t svy_scanner_start(svy_scanner_sink_t sink);
-void svy_scanner_set_running(bool run);
+/* ESP_ERR_INVALID_STATE when asked to run without a scanner task (Wi-Fi init
+ * failed, or still booting): the status must not show a scan that is not there. */
+esp_err_t svy_scanner_set_running(bool run);
 /* adaptive: visit channels with APs more often (svy_scan_sched.h). */
 void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask, bool adaptive);
 void svy_scanner_get_stats(svy_scanner_stats_t *out);

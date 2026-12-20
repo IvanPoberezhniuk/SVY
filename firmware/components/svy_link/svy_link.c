@@ -248,6 +248,9 @@ esp_err_t svy_link_start(void)
     if (err != ESP_OK) {
         return err;
     }
+    if (svy_api_init() != ESP_OK) {
+        ESP_LOGE(TAG, "no memory for the AP page; live AP list over USB unavailable");
+    }
     svy_frame_decoder_init(&s_dec, s_rx_buf, sizeof(s_rx_buf));
     s_logs = xRingbufferCreate(LOG_RING_BYTES, RINGBUF_TYPE_NOSPLIT);
     if (s_logs == NULL) {

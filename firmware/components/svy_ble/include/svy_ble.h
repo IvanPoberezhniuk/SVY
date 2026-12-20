@@ -17,7 +17,7 @@
  * block the NimBLE host task.
  *
  * Failure behaviour: if the controller or host fails to start,
- * svy_ble_start returns the error and the rest of the payload runs without
+ * svy_ble_set_enabled returns the error and the rest of the payload runs without
  * BLE. Pairing failures disconnect the peer. */
 
 #include "svy_app.h"

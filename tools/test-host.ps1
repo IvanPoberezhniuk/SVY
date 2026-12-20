@@ -68,6 +68,10 @@ try {
         "-I$rec/include", "-I$seal/include", "-I$app/include",
         "Tests/esp32/test_recorder.c", "$app/svy_recorder.c", "$rec/svy_record.c"
     ))
+    Build-And-Run "test_led_color" ($common + @(
+        "-I$rec/include", "-I$seal/include", "-I$app/include",
+        "Tests/esp32/test_led_color.c", "$app/svy_led_color.c"
+    ))
     Build-And-Run "test_scan_util" ($common + @(
         "-I$gps/include", "-I$rec/include", "-I$scan/include", "-isystem", $minmeaDir,
         "Tests/esp32/test_scan_util.c", "$scan/svy_scan_util.c"

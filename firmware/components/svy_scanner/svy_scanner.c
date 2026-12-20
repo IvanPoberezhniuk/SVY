@@ -111,8 +111,8 @@ static void to_record(const wifi_ap_record_t *ap, uint32_t t_ms, bool active, sv
                          (ap->phy_11n ? SVY_PHY_11N : 0u) | (ap->phy_lr ? SVY_PHY_LR : 0u) |
                          (ap->phy_11ax ? SVY_PHY_11AX : 0u) | (ap->wps ? SVY_PHY_WPS : 0u) |
                          (ap->phy_11a ? SVY_PHY_11A : 0u) | (ap->phy_11ac ? SVY_PHY_11AC : 0u));
-    rec->second = ap->second == WIFI_SECOND_CHAN_ABOVE ? 1u :
-                  ap->second == WIFI_SECOND_CHAN_BELOW ? 2u : 0u;
+    rec->second = ap->second == WIFI_SECOND_CHAN_ABOVE ? SVY_SECOND_ABOVE :
+                  ap->second == WIFI_SECOND_CHAN_BELOW ? SVY_SECOND_BELOW : SVY_SECOND_NONE;
     memcpy(rec->bssid, ap->bssid, 6u);
     /* ssid is NUL-terminated by IDF; a 32-byte SSID fills ssid[0..31]. */
     rec->ssid_len = (uint8_t)strnlen((const char *)ap->ssid, SVY_SSID_MAX);
@@ -287,14 +287,18 @@ esp_err_t svy_scanner_start(svy_scanner_sink_t sink)
     return ESP_OK;
 }
 
-void svy_scanner_set_running(bool run)
+esp_err_t svy_scanner_set_running(bool run)
 {
+    if (run && s_task == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
     taskENTER_CRITICAL(&s_lock);
     s_stats.running = run;
     taskEXIT_CRITICAL(&s_lock);
-    if (run && s_task != NULL) {
+    if (run) {
         xTaskNotifyGive(s_task);
     }
+    return ESP_OK;
 }
 
 void svy_scanner_set_params(bool active, uint16_t dwell_ms, uint16_t channel_mask, bool adaptive)

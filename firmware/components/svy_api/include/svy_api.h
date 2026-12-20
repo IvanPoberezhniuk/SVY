@@ -13,7 +13,8 @@
  * request bodies of at most 1 KB).
  *
  * Failure behaviour: handler errors produce JSON errors and never stop the
- * scanner or recorder. A sink error (host gone) aborts the response. */
+ * scanner or recorder. A sink error (host gone) or a file read error in a
+ * download aborts the response without an end marker. */
 
 #include "svy_api_json.h"
 #include "svy_app.h"
@@ -40,7 +41,12 @@ typedef struct svy_api_out {
     void *ctx;
 } svy_api_out_t;
 
-/* Handles one request. Always ends with out->end() unless the sink failed. */
+/* Allocates the AP page buffer (PSRAM, once). Call before svy_api_handle. On
+ * failure GET /api/live/aps answers 503; everything else works. */
+esp_err_t svy_api_init(void);
+
+/* Handles one request. Always ends with out->end() unless the sink or a
+ * session file read failed. */
 void svy_api_handle(const char *req, size_t len, svy_api_out_t *out);
 
 /* The GET /api/status JSON (also pushed as EVT_STATUS). */

@@ -37,7 +37,7 @@ typedef struct {
     svy_recorder_status_t rec;
     uint32_t rec_dropped;     /* records lost to a full writer queue, since boot */
     bool key_set;
-    uint8_t key_id[8];
+    uint8_t key_id[SVY_SEAL_KID_LEN];
     uint32_t storage_total;
     uint32_t storage_used;
     uint8_t storage_pct;      /* used / total; 0 when storage is not mounted */
@@ -66,6 +66,7 @@ void svy_app_on_sighting(const svy_record_t *obs);
  * track record and runs the recorder on its own 1 Hz tick). */
 void svy_app_tick(void);
 
+/* ESP_ERR_INVALID_STATE when scanning cannot run (Wi-Fi init failed). */
 esp_err_t svy_app_scan(bool run);
 /* true: close any open session; a new one opens on the writer's next tick
  * (<= 1 s). The change shows in the status snapshot right away. */
@@ -76,11 +77,13 @@ esp_err_t svy_app_record(bool run);
 void svy_app_set_recording_allowed(bool allowed);
 esp_err_t svy_app_mark(void);
 void svy_app_survey_clear(void);
-esp_err_t svy_app_set_owner_key(const uint8_t pub[65]);
+esp_err_t svy_app_set_owner_key(const uint8_t pub[SVY_SEAL_PUB_LEN]);
 void svy_app_set_ble_state(bool on, bool connected);
 void svy_app_set_usb_state(bool attached, uint32_t rx_frames, uint32_t rx_errors);
 
 void svy_app_status(svy_status_t *out);
+/* One-line summary to the log. */
+void svy_app_log_status(const svy_status_t *st);
 bool svy_app_session_is_open(uint32_t id);
 
 /* Survey access for serialisers: hold the lock while using the pointers. */
