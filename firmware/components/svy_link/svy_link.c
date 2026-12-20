@@ -25,6 +25,9 @@ static const char *TAG = "link";
 #define LINK_RX_GPIO     44
 #define RX_BUF_BYTES     2048
 #define TX_BUF_BYTES     8192
+#define TX_CHUNK_BYTES   1024u     /* ~11 ms at 921600 baud, about one tick */
+#define TX_ITEM_OVERHEAD 64u       /* driver's ring items around one write */
+#define TX_STALL_MS      1000u     /* 8 KB drains in ~89 ms: longer = UART dead */
 #define REQ_WIRE_MAX     1536u     /* "<METHOD> <PATH>\n" + 1 KB body, COBS'd */
 #define ATTACH_MS        5000u
 #define STATUS_MS        1000u
@@ -50,15 +53,39 @@ static uint32_t s_last_rx_ms;
 
 /* ---- sending ------------------------------------------------------------ */
 
-static esp_err_t send_frame(uint8_t type, uint16_t id, const void *payload, size_t len)
+/* uart_write_bytes() spins while its TX ring is full (IDF uart_tx_all), which
+ * starves every lower-priority task on this core: a download of more than
+ * ~10 s tripped the task watchdog (bench 2026-12-20). So sleep until the ring
+ * has room, then write a piece that fits. */
+static esp_err_t tx_write(const uint8_t *data, size_t len)
+{
+    while (len > 0u) {
+        const size_t n = len < TX_CHUNK_BYTES ? len : TX_CHUNK_BYTES;
+        const uint32_t start = svy_uptime_ms();
+        size_t room = 0u;
+        while (uart_get_tx_buffer_free_size(LINK_UART, &room) == ESP_OK && room < n + TX_ITEM_OVERHEAD) {
+            if ((uint32_t)(svy_uptime_ms() - start) >= TX_STALL_MS) {
+                return ESP_ERR_TIMEOUT;
+            }
+            vTaskDelay(1);
+        }
+        if (uart_write_bytes(LINK_UART, data, n) != (int)n) {
+            return ESP_FAIL;
+        }
+        data += n;
+        len -= n;
+    }
+    return ESP_OK;
+}
+
+static esp_err_t send_frame(svy_frame_type_t type, uint16_t id, const void *payload, size_t len)
 {
     const size_t n = svy_frame_encode(type, id, payload, len, s_tx, sizeof(s_tx));
     if (n == 0u) {
         return ESP_ERR_INVALID_SIZE;
     }
     esp_task_wdt_reset();
-    /* Blocks while the TX ring is full: ~89 ms per 8 KB at 921600 baud. */
-    return uart_write_bytes(LINK_UART, s_tx, n) == (int)n ? ESP_OK : ESP_FAIL;
+    return tx_write(s_tx, n);      /* ~45 ms for a full frame at 921600 baud */
 }
 
 typedef struct {

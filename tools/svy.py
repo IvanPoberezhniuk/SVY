@@ -690,9 +690,12 @@ class Link:
     def close(self) -> None:
         self.ser.close()
 
-    def frames(self, deadline: float):
+    def frames(self, deadline):
+        """Yields frames until `deadline` (monotonic seconds, or a function
+        returning it, so the caller can extend it while data flows)."""
         import time
-        while time.monotonic() < deadline:
+        limit = deadline if callable(deadline) else lambda: deadline
+        while time.monotonic() < limit():
             chunk = self.ser.read(4096)
             if chunk:
                 self.buf += chunk
@@ -721,7 +724,7 @@ class Link:
         status = kind = None
         data = bytearray()
         deadline = time.monotonic() + timeout
-        for ftype, rid, p in self.frames(deadline):
+        for ftype, rid, p in self.frames(lambda: deadline):
             if ftype in (FRAME_EVT_STATUS, FRAME_EVT_LOG):
                 if self.on_event:
                     self.on_event(ftype, p)

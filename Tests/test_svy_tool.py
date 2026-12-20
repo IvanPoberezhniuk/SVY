@@ -10,6 +10,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -140,6 +141,42 @@ class LinkFrameTest(unittest.TestCase):
             svy.frame_decode(bytes(bad))
         with self.assertRaises(ValueError):
             svy.frame_encode(1, 1, bytes(4097))
+
+
+class LinkTimeoutTests(unittest.TestCase):
+    """The timeout counts from the last data, not from the request."""
+
+    def call(self, gaps):
+        """One response frame per entry, each arriving `gap` seconds later."""
+        clock = [0.0]
+        due = [0.0]                    # when the previous frame arrived
+        frames = [svy.frame_encode(svy.FRAME_RESP_HEAD, 1, bytes([200, 0, 1]) + b"\xff" * 4)]
+        frames += [svy.frame_encode(svy.FRAME_RESP_DATA, 1, b"abc")] * (len(gaps) - 2)
+        frames.append(svy.frame_encode(svy.FRAME_RESP_END, 1, b""))
+        pending = list(zip(gaps, frames))
+
+        class FakeSerial:
+            def write(self, _data):
+                pass
+
+            def read(self, _n):
+                clock[0] += 0.5        # a read waits briefly, then returns
+                if not pending or clock[0] < due[0] + pending[0][0]:
+                    return b""
+                due[0] = clock[0]
+                return pending.pop(0)[1]
+
+        link = svy.Link.__new__(svy.Link)
+        link.ser, link.buf, link.next_id, link.on_event, link.errors = FakeSerial(), bytearray(), 1, None, 0
+        with mock.patch("time.monotonic", lambda: clock[0]):
+            return link.call("GET", "/api/sessions/1", timeout=10.0)
+
+    def test_long_download_completes(self):
+        self.assertEqual(self.call([1.0] + [4.0] * 20 + [1.0]), (200, 1, b"abc" * 20))
+
+    def test_stall_times_out(self):
+        with self.assertRaises(svy.LinkError):
+            self.call([1.0, 4.0, 11.0, 4.0, 1.0])
 
 
 if __name__ == "__main__":
