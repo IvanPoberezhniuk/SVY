@@ -68,6 +68,13 @@ typedef enum {
     SVY_CIPHER_UNKNOWN = 15,
 } svy_cipher_t;
 
+/* Secondary channel of a 40 MHz AP, relative to the primary. */
+typedef enum {
+    SVY_SECOND_NONE = 0,
+    SVY_SECOND_ABOVE = 1,
+    SVY_SECOND_BELOW = 2,
+} svy_second_t;
+
 typedef struct {
     int32_t lat_e7;
     int32_t lon_e7;
@@ -88,7 +95,7 @@ typedef struct {
     uint8_t phy;
     uint8_t sats;
     uint8_t ssid_len;
-    uint8_t second;            /* 0 none, 1 above, 2 below */
+    uint8_t second;            /* svy_second_t */
     uint8_t bssid[6];
     uint8_t ssid[SVY_SSID_MAX];
 } svy_record_t;

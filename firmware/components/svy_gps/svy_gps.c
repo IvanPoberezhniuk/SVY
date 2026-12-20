@@ -124,11 +124,12 @@ svy_gps_status_t svy_gps_status(const svy_gps_t *gps, uint32_t now_ms)
 const char *svy_gps_status_name(svy_gps_status_t s)
 {
     switch (s) {
+    case SVY_GPS_NOT_PRESENT: return "not_present";
     case SVY_GPS_NO_FIX: return "no_fix";
     case SVY_GPS_FIX: return "fix";
     case SVY_GPS_STALE: return "stale";
-    default: return "not_present";
     }
+    return "not_present";
 }
 
 static void copy_fix(const svy_fix_t *f, svy_position_t *out)

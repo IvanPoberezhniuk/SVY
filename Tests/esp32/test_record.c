@@ -26,7 +26,7 @@ static void test_vector_fields(void)
     assert(svy_record_decode(v1_record1, &rec));
     assert(rec.type == SVY_REC_OBS);
     assert(rec.flags == (SVY_REC_F_POS_VALID | SVY_REC_F_POS_INTERP | SVY_REC_F_TIME_VALID));
-    assert(rec.channel == 6u && rec.rssi == -58 && rec.second == 1u);
+    assert(rec.channel == 6u && rec.rssi == -58 && rec.second == SVY_SECOND_ABOVE);
     assert(rec.unix_s == 1797408000u && rec.ms == 560u);
     assert(rec.auth == SVY_AUTH_WPA2_PSK && rec.cipher == 0x44u && rec.phy == 0x07u);
     assert(rec.lat_e7 == 504501300 && rec.lon_e7 == 305234700 && rec.alt_dm == 1790);

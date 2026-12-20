@@ -15,22 +15,24 @@
 /* COBS adds one byte per 254 plus one, then the 0x00 delimiter. */
 #define SVY_FRAME_WIRE_MAX    (SVY_FRAME_DECODED_MAX + SVY_FRAME_DECODED_MAX / 254u + 2u)
 
-#define SVY_FRAME_REQ        0x01u
-#define SVY_FRAME_RESP_HEAD  0x02u
-#define SVY_FRAME_RESP_DATA  0x03u
-#define SVY_FRAME_RESP_END   0x04u
-#define SVY_FRAME_EVT_STATUS 0x10u
-#define SVY_FRAME_EVT_LOG    0x11u
+typedef enum {
+    SVY_FRAME_REQ = 0x01,
+    SVY_FRAME_RESP_HEAD = 0x02,
+    SVY_FRAME_RESP_DATA = 0x03,
+    SVY_FRAME_RESP_END = 0x04,
+    SVY_FRAME_EVT_STATUS = 0x10,
+    SVY_FRAME_EVT_LOG = 0x11,
+} svy_frame_type_t;
 
 uint16_t svy_crc16_ccitt(const uint8_t *data, size_t len);
 
 /* Writes the wire form (COBS + trailing 0x00) of one frame into out.
  * Returns the byte count, or 0 if the payload is too long or cap is short. */
-size_t svy_frame_encode(uint8_t type, uint16_t id, const uint8_t *payload, size_t len,
+size_t svy_frame_encode(svy_frame_type_t type, uint16_t id, const uint8_t *payload, size_t len,
                         uint8_t *out, size_t cap);
 
 typedef struct {
-    uint8_t type;
+    uint8_t type;              /* svy_frame_type_t; unchecked, the peer can send any byte */
     uint16_t id;
     const uint8_t *payload;    /* points into the decoder buffer */
     size_t len;

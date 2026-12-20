@@ -77,13 +77,13 @@ static size_t cobs_finish(cobs_enc_t *e)
     return e->pos;
 }
 
-size_t svy_frame_encode(uint8_t type, uint16_t id, const uint8_t *payload, size_t len,
+size_t svy_frame_encode(svy_frame_type_t type, uint16_t id, const uint8_t *payload, size_t len,
                         uint8_t *out, size_t cap)
 {
     if (len > SVY_FRAME_PAYLOAD_MAX) {
         return 0u;
     }
-    const uint8_t hdr[3] = {type, (uint8_t)id, (uint8_t)(id >> 8)};
+    const uint8_t hdr[3] = {(uint8_t)type, (uint8_t)id, (uint8_t)(id >> 8)};
     cobs_enc_t e;
     cobs_start(&e, out, cap);
     /* CRC computed incrementally over header + payload. */

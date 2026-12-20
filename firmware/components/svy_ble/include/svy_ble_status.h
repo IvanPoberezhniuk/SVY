@@ -21,11 +21,13 @@
 #define SVY_BLE_F_STORAGE_HIGH 0x20u
 
 /* Control opcodes. 0x03/0x04 (SoftAP on/off) are retired and rejected. */
-#define SVY_BLE_OP_SCAN_START 0x01u
-#define SVY_BLE_OP_SCAN_STOP  0x02u
-#define SVY_BLE_OP_NEW_SESS   0x05u
-#define SVY_BLE_OP_CLOSE_SESS 0x06u
-#define SVY_BLE_OP_MARK       0x07u
+typedef enum {
+    SVY_BLE_OP_SCAN_START = 0x01,
+    SVY_BLE_OP_SCAN_STOP = 0x02,
+    SVY_BLE_OP_NEW_SESS = 0x05,
+    SVY_BLE_OP_CLOSE_SESS = 0x06,
+    SVY_BLE_OP_MARK = 0x07,
+} svy_ble_op_t;
 
 typedef struct {
     int32_t lat_e7;
