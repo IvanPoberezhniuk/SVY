@@ -1,0 +1,435 @@
+{
+  "duration_frames": 12400,
+  "audio_pieces": [
+    {
+      "section": "Вступ",
+      "timeline_frame": 0,
+      "source_in": 32,
+      "source_out": 462
+    },
+    {
+      "section": "Вступ",
+      "timeline_frame": 436,
+      "source_in": 974,
+      "source_out": 1193
+    },
+    {
+      "section": "Вступ",
+      "timeline_frame": 661,
+      "source_in": 1216,
+      "source_out": 1399
+    },
+    {
+      "section": "Вступ",
+      "timeline_frame": 850,
+      "source_in": 1740,
+      "source_out": 2073
+    },
+    {
+      "section": "Підключення",
+      "timeline_frame": 1246,
+      "source_in": 2510,
+      "source_out": 2942
+    },
+    {
+      "section": "Підключення",
+      "timeline_frame": 1684,
+      "source_in": 3218,
+      "source_out": 3727
+    },
+    {
+      "section": "Live",
+      "timeline_frame": 2256,
+      "source_in": 3861,
+      "source_out": 4131
+    },
+    {
+      "section": "Live",
+      "timeline_frame": 2532,
+      "source_in": 4801,
+      "source_out": 4930
+    },
+    {
+      "section": "Live",
+      "timeline_frame": 2667,
+      "source_in": 5430,
+      "source_out": 5557
+    },
+    {
+      "section": "Панель стану",
+      "timeline_frame": 2857,
+      "source_in": 5865,
+      "source_out": 6023
+    },
+    {
+      "section": "Панель стану",
+      "timeline_frame": 3021,
+      "source_in": 6046,
+      "source_out": 7063
+    },
+    {
+      "section": "Мапа",
+      "timeline_frame": 4101,
+      "source_in": 7086,
+      "source_out": 8700
+    },
+    {
+      "section": "Точки доступу",
+      "timeline_frame": 5778,
+      "source_in": 8920,
+      "source_out": 9050
+    },
+    {
+      "section": "Точки доступу",
+      "timeline_frame": 5914,
+      "source_in": 9187,
+      "source_out": 9214
+    },
+    {
+      "section": "Точки доступу",
+      "timeline_frame": 5947,
+      "source_in": 9238,
+      "source_out": 9731
+    },
+    {
+      "section": "Точки доступу",
+      "timeline_frame": 6446,
+      "source_in": 9815,
+      "source_out": 9977
+    },
+    {
+      "section": "Точки доступу",
+      "timeline_frame": 6614,
+      "source_in": 10160,
+      "source_out": 10474
+    },
+    {
+      "section": "Status",
+      "timeline_frame": 6991,
+      "source_in": 15488,
+      "source_out": 15540
+    },
+    {
+      "section": "Status",
+      "timeline_frame": 7049,
+      "source_in": 15781,
+      "source_out": 16669
+    },
+    {
+      "section": "Sessions",
+      "timeline_frame": 8000,
+      "source_in": 10782,
+      "source_out": 11235
+    },
+    {
+      "section": "Sessions",
+      "timeline_frame": 8459,
+      "source_in": 11244,
+      "source_out": 11377
+    },
+    {
+      "section": "Sessions",
+      "timeline_frame": 8598,
+      "source_in": 11420,
+      "source_out": 11531
+    },
+    {
+      "section": "Sessions",
+      "timeline_frame": 8715,
+      "source_in": 11932,
+      "source_out": 12154
+    },
+    {
+      "section": "Перегляд запису",
+      "timeline_frame": 9000,
+      "source_in": 12672,
+      "source_out": 12973
+    },
+    {
+      "section": "Перегляд запису",
+      "timeline_frame": 9307,
+      "source_in": 13178,
+      "source_out": 13431
+    },
+    {
+      "section": "Перегляд запису",
+      "timeline_frame": 9566,
+      "source_in": 13484,
+      "source_out": 13688
+    },
+    {
+      "section": "Playback",
+      "timeline_frame": 9833,
+      "source_in": 13826,
+      "source_out": 14748
+    },
+    {
+      "section": "Playback",
+      "timeline_frame": 10761,
+      "source_in": 14936,
+      "source_out": 15122
+    },
+    {
+      "section": "Settings",
+      "timeline_frame": 11010,
+      "source_in": 17290,
+      "source_out": 17512
+    },
+    {
+      "section": "Settings",
+      "timeline_frame": 11238,
+      "source_in": 17854,
+      "source_out": 18225
+    },
+    {
+      "section": "Settings",
+      "timeline_frame": 11615,
+      "source_in": 18256,
+      "source_out": 18395
+    },
+    {
+      "section": "Завершення",
+      "timeline_frame": 11817,
+      "source_in": 18439,
+      "source_out": 18891
+    },
+    {
+      "section": "Завершення",
+      "timeline_frame": 12275,
+      "source_in": 19161,
+      "source_out": 19277
+    }
+  ],
+  "sections": [
+    {
+      "section": "Вступ",
+      "start": 0,
+      "voice_start": 0,
+      "end": 1192,
+      "source_ranges": [
+        [
+          1.05,
+          15.43
+        ],
+        [
+          32.48,
+          39.8
+        ],
+        [
+          40.52,
+          46.68
+        ],
+        [
+          58.0,
+          69.12
+        ]
+      ],
+      "pieces": 4
+    },
+    {
+      "section": "Підключення",
+      "start": 1192,
+      "voice_start": 1246,
+      "end": 2202,
+      "source_ranges": [
+        [
+          83.65,
+          98.1
+        ],
+        [
+          107.27,
+          124.25
+        ]
+      ],
+      "pieces": 2
+    },
+    {
+      "section": "Live",
+      "start": 2202,
+      "voice_start": 2256,
+      "end": 2803,
+      "source_ranges": [
+        [
+          128.7,
+          137.75
+        ],
+        [
+          160.02,
+          164.36
+        ],
+        [
+          181.0,
+          185.26
+        ]
+      ],
+      "pieces": 3
+    },
+    {
+      "section": "Панель стану",
+      "start": 2803,
+      "voice_start": 2857,
+      "end": 4047,
+      "source_ranges": [
+        [
+          195.49,
+          200.81
+        ],
+        [
+          201.54,
+          235.46
+        ]
+      ],
+      "pieces": 2
+    },
+    {
+      "section": "Мапа",
+      "start": 4047,
+      "voice_start": 4101,
+      "end": 5724,
+      "source_ranges": [
+        [
+          236.19,
+          290.02
+        ]
+      ],
+      "pieces": 1
+    },
+    {
+      "section": "Точки доступу",
+      "start": 5724,
+      "voice_start": 5778,
+      "end": 6937,
+      "source_ranges": [
+        [
+          297.34,
+          301.71
+        ],
+        [
+          306.24,
+          324.39
+        ],
+        [
+          327.18,
+          332.59
+        ],
+        [
+          338.68,
+          349.18
+        ]
+      ],
+      "pieces": 5
+    },
+    {
+      "section": "Status",
+      "start": 6937,
+      "voice_start": 6991,
+      "end": 7946,
+      "source_ranges": [
+        [
+          516.26,
+          518.02
+        ],
+        [
+          526.02,
+          555.67
+        ]
+      ],
+      "pieces": 2
+    },
+    {
+      "section": "Sessions",
+      "start": 7946,
+      "voice_start": 8000,
+      "end": 8946,
+      "source_ranges": [
+        [
+          359.4,
+          374.53
+        ],
+        [
+          374.8,
+          384.4
+        ],
+        [
+          397.74,
+          405.16
+        ]
+      ],
+      "pieces": 4
+    },
+    {
+      "section": "Перегляд запису",
+      "start": 8946,
+      "voice_start": 9000,
+      "end": 9779,
+      "source_ranges": [
+        [
+          422.39,
+          432.48
+        ],
+        [
+          439.28,
+          447.72
+        ],
+        [
+          449.48,
+          456.31
+        ]
+      ],
+      "pieces": 3
+    },
+    {
+      "section": "Playback",
+      "start": 9779,
+      "voice_start": 9833,
+      "end": 10956,
+      "source_ranges": [
+        [
+          460.86,
+          491.62
+        ],
+        [
+          497.88,
+          504.1
+        ]
+      ],
+      "pieces": 2
+    },
+    {
+      "section": "Settings",
+      "start": 10956,
+      "voice_start": 11010,
+      "end": 11763,
+      "source_ranges": [
+        [
+          576.35,
+          583.78
+        ],
+        [
+          595.14,
+          613.2
+        ]
+      ],
+      "pieces": 3
+    },
+    {
+      "section": "Завершення",
+      "start": 11763,
+      "voice_start": 11817,
+      "end": 12400,
+      "source_ranges": [
+        [
+          614.64,
+          629.75
+        ],
+        [
+          638.7,
+          642.6
+        ]
+      ],
+      "pieces": 2
+    }
+  ],
+  "selected_seconds": 386.8333333333333,
+  "holds": 20
+}

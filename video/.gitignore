@@ -1,0 +1,17 @@
+# Local media, project files, and generated artifacts.
+/audio/**/*
+/footage/**/*
+/assets/**/*
+/kdenlive/**/*
+/cache/**/*
+/exports/**/*
+!/audio/**/
+!/footage/**/
+!/assets/**/
+!/kdenlive/**/
+!/cache/**/
+!/exports/**/
+!**/.gitkeep
+
+# Local MCP runtime state and render jobs.
+/.kdenlive-mcp/

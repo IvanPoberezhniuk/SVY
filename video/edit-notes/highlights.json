@@ -1,0 +1,1217 @@
+{
+  "duration_frames": 10963,
+  "opacity": 0.55,
+  "padding_4k": 16,
+  "fade_frames": 7,
+  "highlights": [
+    {
+      "start": 1242,
+      "end": 1333,
+      "label": "USB and Bluetooth",
+      "file": "assets/overlays/highlights/1001-usb-and-bluetooth.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          337,
+          205,
+          478,
+          332,
+          7
+        ],
+        [
+          "rect",
+          482,
+          205,
+          623,
+          332,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 1348,
+      "end": 1392,
+      "label": "USB full access",
+      "file": "assets/overlays/highlights/1002-usb-full-access.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          337,
+          205,
+          478,
+          332,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 1801,
+      "end": 1908,
+      "label": "USB connection",
+      "file": "assets/overlays/highlights/1003-usb-connection.png",
+      "source_clip": "hold45",
+      "shapes_960": [
+        [
+          "rect",
+          409,
+          205,
+          551,
+          332,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 2061,
+      "end": 2118,
+      "label": "Live map",
+      "file": "assets/overlays/highlights/1004-live-map.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          327,
+          23,
+          959,
+          512,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 2118,
+      "end": 2177,
+      "label": "Live status bar",
+      "file": "assets/overlays/highlights/1005-live-status-bar.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          350,
+          2,
+          607,
+          22,
+          9
+        ]
+      ]
+    },
+    {
+      "start": 2177,
+      "end": 2202,
+      "label": "Live status bar",
+      "file": "assets/overlays/highlights/1005-live-status-bar.png",
+      "source_clip": "hold46",
+      "shapes_960": [
+        [
+          "rect",
+          350,
+          2,
+          607,
+          22,
+          9
+        ]
+      ]
+    },
+    {
+      "start": 2209,
+      "end": 2316,
+      "label": "Live access point table",
+      "file": "assets/overlays/highlights/1006-live-access-point-table.png",
+      "source_clip": "hold46",
+      "shapes_960": [
+        [
+          "rect",
+          4,
+          4,
+          325,
+          536,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 2329,
+      "end": 2389,
+      "label": "Live map controls",
+      "file": "assets/overlays/highlights/1007-live-map-controls.png",
+      "source_clip": "hold46",
+      "shapes_960": [
+        [
+          "rect",
+          938,
+          4,
+          958,
+          49,
+          10
+        ],
+        [
+          "rect",
+          935,
+          429,
+          958,
+          537,
+          11
+        ]
+      ]
+    },
+    {
+      "start": 2465,
+      "end": 2583,
+      "label": "Status bar",
+      "file": "assets/overlays/highlights/1005-live-status-bar.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          350,
+          2,
+          607,
+          22,
+          9
+        ]
+      ]
+    },
+    {
+      "start": 2590,
+      "end": 2667,
+      "label": "GPS indicator",
+      "file": "assets/overlays/highlights/1008-gps-indicator.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          351,
+          3,
+          419,
+          20,
+          8
+        ]
+      ]
+    },
+    {
+      "start": 2667,
+      "end": 2873,
+      "label": "GPS indicator",
+      "file": "assets/overlays/highlights/1008-gps-indicator.png",
+      "source_clip": "hold47",
+      "shapes_960": [
+        [
+          "rect",
+          351,
+          3,
+          419,
+          20,
+          8
+        ]
+      ]
+    },
+    {
+      "start": 2889,
+      "end": 2979,
+      "label": "Scan indicator",
+      "file": "assets/overlays/highlights/1009-scan-indicator.png",
+      "source_clip": "hold47",
+      "shapes_960": [
+        [
+          "rect",
+          420,
+          3,
+          470,
+          20,
+          8
+        ]
+      ]
+    },
+    {
+      "start": 2991,
+      "end": 3131,
+      "label": "Recording indicator",
+      "file": "assets/overlays/highlights/1010-recording-indicator.png",
+      "source_clip": "hold47",
+      "shapes_960": [
+        [
+          "rect",
+          471,
+          3,
+          530,
+          20,
+          8
+        ]
+      ]
+    },
+    {
+      "start": 3149,
+      "end": 3246,
+      "label": "Memory and link",
+      "file": "assets/overlays/highlights/1011-memory-and-link.png",
+      "source_clip": "hold47",
+      "shapes_960": [
+        [
+          "rect",
+          531,
+          3,
+          607,
+          20,
+          8
+        ]
+      ]
+    },
+    {
+      "start": 3253,
+      "end": 3386,
+      "label": "Status color indications",
+      "file": "assets/overlays/highlights/1005-live-status-bar.png",
+      "source_clip": "hold47",
+      "shapes_960": [
+        [
+          "rect",
+          350,
+          2,
+          607,
+          22,
+          9
+        ]
+      ]
+    },
+    {
+      "start": 3571,
+      "end": 3782,
+      "label": "Map and observations",
+      "file": "assets/overlays/highlights/1004-live-map.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          327,
+          23,
+          959,
+          512,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 3840,
+      "end": 3948,
+      "label": "Signal marker colors",
+      "file": "assets/overlays/highlights/1012-signal-marker-colors.png",
+      "source_clip": "hold48",
+      "shapes_960": [
+        [
+          "ellipse",
+          464,
+          254,
+          495,
+          286,
+          0
+        ]
+      ]
+    },
+    {
+      "start": 4515,
+      "end": 4574,
+      "label": "Map and recording buttons",
+      "file": "assets/overlays/highlights/1007-live-map-controls.png",
+      "source_clip": "hold49",
+      "shapes_960": [
+        [
+          "rect",
+          938,
+          4,
+          958,
+          49,
+          10
+        ],
+        [
+          "rect",
+          935,
+          429,
+          958,
+          537,
+          11
+        ]
+      ]
+    },
+    {
+      "start": 4574,
+      "end": 4614,
+      "label": "Map and recording buttons",
+      "file": "assets/overlays/highlights/1007-live-map-controls.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          938,
+          4,
+          958,
+          49,
+          10
+        ],
+        [
+          "rect",
+          935,
+          429,
+          958,
+          537,
+          11
+        ]
+      ]
+    },
+    {
+      "start": 4666,
+      "end": 4734,
+      "label": "Fit map and view controls",
+      "file": "assets/overlays/highlights/1013-fit-map-and-view-controls.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          935,
+          429,
+          958,
+          537,
+          11
+        ]
+      ]
+    },
+    {
+      "start": 4740,
+      "end": 4808,
+      "label": "Map style and 2D/3D options",
+      "file": "assets/overlays/highlights/1014-map-style-and-2d-3d-options.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          837,
+          367,
+          934,
+          537,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 4866,
+      "end": 4998,
+      "label": "Resulting 3D map view",
+      "file": "assets/overlays/highlights/1004-live-map.png",
+      "source_clip": "hold50",
+      "shapes_960": [
+        [
+          "rect",
+          327,
+          23,
+          959,
+          512,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5238,
+      "end": 5433,
+      "label": "Access point table",
+      "file": "assets/overlays/highlights/1006-live-access-point-table.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          4,
+          4,
+          325,
+          536,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 5478,
+      "end": 5618,
+      "label": "Access point fields",
+      "file": "assets/overlays/highlights/1015-access-point-fields.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          4,
+          38,
+          325,
+          244,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5618,
+      "end": 5624,
+      "label": "Access point fields",
+      "file": "assets/overlays/highlights/1015-access-point-fields.png",
+      "source_clip": "hold51",
+      "shapes_960": [
+        [
+          "rect",
+          4,
+          38,
+          325,
+          244,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5631,
+      "end": 5707,
+      "label": "Sort and search",
+      "file": "assets/overlays/highlights/1016-sort-and-search.png",
+      "source_clip": "hold51",
+      "shapes_960": [
+        [
+          "rect",
+          4,
+          21,
+          325,
+          52,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5724,
+      "end": 5781,
+      "label": "Select AP from session table",
+      "file": "assets/overlays/highlights/1017-select-ap-from-session-table.png",
+      "source_clip": "apDoubleVideo",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          48,
+          230,
+          513,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5781,
+      "end": 5820,
+      "label": "Selected AP and point card",
+      "file": "assets/overlays/highlights/1018-selected-ap-and-point-card.png",
+      "source_clip": "apDoubleVideo",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          193,
+          229,
+          206,
+          2
+        ],
+        [
+          "rect",
+          546,
+          181,
+          633,
+          256,
+          5
+        ],
+        [
+          "ellipse",
+          578,
+          254,
+          599,
+          276,
+          0
+        ]
+      ]
+    },
+    {
+      "start": 5820,
+      "end": 5887,
+      "label": "Selected AP and point card",
+      "file": "assets/overlays/highlights/1018-selected-ap-and-point-card.png",
+      "source_clip": "apSelectedHold",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          193,
+          229,
+          206,
+          2
+        ],
+        [
+          "rect",
+          546,
+          181,
+          633,
+          256,
+          5
+        ],
+        [
+          "ellipse",
+          578,
+          254,
+          599,
+          276,
+          0
+        ]
+      ]
+    },
+    {
+      "start": 5887,
+      "end": 5990,
+      "label": "Double-click map focus",
+      "file": "assets/overlays/highlights/1019-double-click-map-focus.png",
+      "source_clip": "apDoubleVideo",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          193,
+          229,
+          206,
+          2
+        ],
+        [
+          "rect",
+          230,
+          48,
+          944,
+          483,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 5990,
+      "end": 6049,
+      "label": "Focused AP and details",
+      "file": "assets/overlays/highlights/1018-selected-ap-and-point-card.png",
+      "source_clip": "apFocusedHold",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          193,
+          229,
+          206,
+          2
+        ],
+        [
+          "rect",
+          546,
+          181,
+          633,
+          256,
+          5
+        ],
+        [
+          "ellipse",
+          578,
+          254,
+          599,
+          276,
+          0
+        ]
+      ]
+    },
+    {
+      "start": 6163,
+      "end": 6255,
+      "label": "Detailed status view",
+      "file": "assets/overlays/highlights/1020-detailed-status-view.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          256,
+          26,
+          704,
+          510,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 6357,
+      "end": 6420,
+      "label": "GPS detail panel",
+      "file": "assets/overlays/highlights/1021-gps-detail-panel.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          482,
+          27,
+          703,
+          132,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 6539,
+      "end": 6543,
+      "label": "Visible satellite table",
+      "file": "assets/overlays/highlights/1022-visible-satellite-table.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          415,
+          0,
+          699,
+          137,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 6543,
+      "end": 6613,
+      "label": "Visible satellite table",
+      "file": "assets/overlays/highlights/1022-visible-satellite-table.png",
+      "source_clip": "hold52",
+      "shapes_960": [
+        [
+          "rect",
+          415,
+          0,
+          699,
+          137,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 6793,
+      "end": 6852,
+      "label": "Events and device log",
+      "file": "assets/overlays/highlights/1023-events-and-device-log.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          257,
+          144,
+          703,
+          324,
+          6
+        ],
+        [
+          "rect",
+          257,
+          330,
+          703,
+          513,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 7155,
+      "end": 7271,
+      "label": "Sessions list and tab",
+      "file": "assets/overlays/highlights/1024-sessions-list-and-tab.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          256,
+          27,
+          704,
+          539,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 7290,
+      "end": 7297,
+      "label": "Open and download actions",
+      "file": "assets/overlays/highlights/1025-open-and-download-actions.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          650,
+          76,
+          682,
+          533,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 7297,
+      "end": 7351,
+      "label": "Open and download actions",
+      "file": "assets/overlays/highlights/1025-open-and-download-actions.png",
+      "source_clip": "hold54",
+      "shapes_960": [
+        [
+          "rect",
+          650,
+          76,
+          682,
+          533,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 7351,
+      "end": 7423,
+      "label": "Open and download actions",
+      "file": "assets/overlays/highlights/1025-open-and-download-actions.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          650,
+          76,
+          682,
+          533,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 7482,
+      "end": 7524,
+      "label": "Encrypted key and status columns",
+      "file": "assets/overlays/highlights/1026-encrypted-key-and-status-columns.png",
+      "source_clip": "hold55",
+      "shapes_960": [
+        [
+          "rect",
+          475,
+          65,
+          601,
+          536,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 7524,
+      "end": 7537,
+      "label": "Encrypted key and status columns",
+      "file": "assets/overlays/highlights/1026-encrypted-key-and-status-columns.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          475,
+          65,
+          601,
+          536,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 7831,
+      "end": 7886,
+      "label": "Opened session",
+      "file": "assets/overlays/highlights/1027-opened-session.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          26,
+          945,
+          47,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 8100,
+      "end": 8113,
+      "label": "Session AP table before resizing",
+      "file": "assets/overlays/highlights/1017-select-ap-from-session-table.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          48,
+          230,
+          513,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 8146,
+      "end": 8168,
+      "label": "Session AP table resized",
+      "file": "assets/overlays/highlights/1028-session-ap-table-resized.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          6,
+          48,
+          424,
+          513,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 8172,
+      "end": 8196,
+      "label": "Session map route",
+      "file": "assets/overlays/highlights/1029-session-map-route.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          445,
+          140,
+          780,
+          400,
+          18
+        ]
+      ]
+    },
+    {
+      "start": 8196,
+      "end": 8221,
+      "label": "Session map route",
+      "file": "assets/overlays/highlights/1029-session-map-route.png",
+      "source_clip": "hold57",
+      "shapes_960": [
+        [
+          "rect",
+          445,
+          140,
+          780,
+          400,
+          18
+        ]
+      ]
+    },
+    {
+      "start": 8221,
+      "end": 8236,
+      "label": "Session map route",
+      "file": "assets/overlays/highlights/1029-session-map-route.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          445,
+          140,
+          780,
+          400,
+          18
+        ]
+      ]
+    },
+    {
+      "start": 8360,
+      "end": 8386,
+      "label": "Export button",
+      "file": "assets/overlays/highlights/1030-export-button.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          880,
+          29,
+          932,
+          45,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 8386,
+      "end": 8431,
+      "label": "Export menu",
+      "file": "assets/overlays/highlights/1031-export-menu.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          846,
+          29,
+          934,
+          123,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 8730,
+      "end": 8864,
+      "label": "Playback controls",
+      "file": "assets/overlays/highlights/1032-playback-controls.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          488,
+          945,
+          513,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 8877,
+      "end": 8914,
+      "label": "Play button",
+      "file": "assets/overlays/highlights/1033-play-button.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          231,
+          494,
+          279,
+          512,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 8914,
+      "end": 8987,
+      "label": "Playback map and timeline",
+      "file": "assets/overlays/highlights/1034-playback-map-and-timeline.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          48,
+          945,
+          483,
+          4
+        ],
+        [
+          "rect",
+          230,
+          488,
+          945,
+          513,
+          4
+        ]
+      ]
+    },
+    {
+      "start": 8999,
+      "end": 9034,
+      "label": "Playback timeline",
+      "file": "assets/overlays/highlights/1035-playback-timeline.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          485,
+          945,
+          505,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 9034,
+      "end": 9135,
+      "label": "Playback timeline",
+      "file": "assets/overlays/highlights/1035-playback-timeline.png",
+      "source_clip": "hold59",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          485,
+          945,
+          505,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 9135,
+      "end": 9143,
+      "label": "Playback timeline",
+      "file": "assets/overlays/highlights/1035-playback-timeline.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          485,
+          945,
+          505,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 9155,
+      "end": 9225,
+      "label": "Seek timeline",
+      "file": "assets/overlays/highlights/1035-playback-timeline.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          230,
+          485,
+          945,
+          505,
+          5
+        ]
+      ]
+    },
+    {
+      "start": 9225,
+      "end": 9267,
+      "label": "Pause controls",
+      "file": "assets/overlays/highlights/1033-play-button.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          231,
+          494,
+          279,
+          512,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 9267,
+      "end": 9314,
+      "label": "Playback speed",
+      "file": "assets/overlays/highlights/1036-playback-speed.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          902,
+          494,
+          943,
+          512,
+          7
+        ]
+      ]
+    },
+    {
+      "start": 9632,
+      "end": 9686,
+      "label": "Settings tab",
+      "file": "assets/overlays/highlights/1037-settings-tab.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          520,
+          518,
+          565,
+          536,
+          10
+        ]
+      ]
+    },
+    {
+      "start": 9843,
+      "end": 9945,
+      "label": "Owner encryption key",
+      "file": "assets/overlays/highlights/1038-owner-encryption-key.png",
+      "source_clip": "clip4",
+      "shapes_960": [
+        [
+          "rect",
+          258,
+          28,
+          477,
+          104,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 9945,
+      "end": 10056,
+      "label": "Owner encryption key",
+      "file": "assets/overlays/highlights/1038-owner-encryption-key.png",
+      "source_clip": "hold61",
+      "shapes_960": [
+        [
+          "rect",
+          258,
+          28,
+          477,
+          104,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 10068,
+      "end": 10126,
+      "label": "Appearance",
+      "file": "assets/overlays/highlights/1039-appearance.png",
+      "source_clip": "hold61",
+      "shapes_960": [
+        [
+          "rect",
+          258,
+          110,
+          477,
+          138,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 10126,
+      "end": 10156,
+      "label": "Scanning",
+      "file": "assets/overlays/highlights/1040-scanning.png",
+      "source_clip": "hold61",
+      "shapes_960": [
+        [
+          "rect",
+          483,
+          28,
+          701,
+          187,
+          6
+        ]
+      ]
+    },
+    {
+      "start": 10156,
+      "end": 10185,
+      "label": "Bluetooth settings",
+      "file": "assets/overlays/highlights/1041-bluetooth-settings.png",
+      "source_clip": "hold61",
+      "shapes_960": [
+        [
+          "rect",
+          483,
+          191,
+          701,
+          249,
+          6
+        ]
+      ]
+    }
+  ]
+}

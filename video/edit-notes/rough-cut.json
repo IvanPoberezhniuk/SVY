@@ -1,0 +1,242 @@
+{
+  "id": "b30487ff-df3b-4597-b6b0-d1636f0b021a",
+  "revision": 4,
+  "duration": 214.9,
+  "sections": [
+    {
+      "section": "Вступ",
+      "chapterStart": 0,
+      "footageStart": 0,
+      "end": 17.4,
+      "sourceSegments": [
+        [
+          "hardware",
+          1.5,
+          6,
+          "ESP32"
+        ],
+        [
+          "hardware",
+          10.4,
+          17.3,
+          "GPS"
+        ],
+        [
+          "intro",
+          0,
+          6,
+          "Огляд UI: стоп-кадр"
+        ]
+      ]
+    },
+    {
+      "section": "Підключення",
+      "chapterStart": 17.4,
+      "footageStart": 19.2,
+      "end": 29.8,
+      "sourceSegments": [
+        [
+          "screen",
+          0.3,
+          10.9,
+          "Діалог підключення"
+        ]
+      ]
+    },
+    {
+      "section": "Live",
+      "chapterStart": 29.8,
+      "footageStart": 31.6,
+      "end": 38.5,
+      "sourceSegments": [
+        [
+          "screen",
+          18.5,
+          25.4,
+          "Головний екран"
+        ]
+      ]
+    },
+    {
+      "section": "Панель стану",
+      "chapterStart": 38.5,
+      "footageStart": 40.3,
+      "end": 47.8,
+      "sourceSegments": [
+        [
+          "screen",
+          30,
+          37.5,
+          "Огляд стану"
+        ]
+      ]
+    },
+    {
+      "section": "Мапа",
+      "chapterStart": 47.8,
+      "footageStart": 49.6,
+      "end": 75.1,
+      "sourceSegments": [
+        [
+          "screen",
+          42,
+          51.5,
+          "Рух мапи"
+        ],
+        [
+          "screen",
+          57,
+          65,
+          "Зміна стилів"
+        ],
+        [
+          "screen",
+          76,
+          84,
+          "Повернення до темного вигляду"
+        ]
+      ]
+    },
+    {
+      "section": "Точки доступу",
+      "chapterStart": 75.1,
+      "footageStart": 76.9,
+      "end": 94.9,
+      "sourceSegments": [
+        [
+          "screen",
+          97,
+          115,
+          "Робота зі списком"
+        ]
+      ]
+    },
+    {
+      "section": "Sessions",
+      "chapterStart": 94.9,
+      "footageStart": 96.7,
+      "end": 115,
+      "sourceSegments": [
+        [
+          "screen",
+          116.5,
+          123.5,
+          "Список сесій"
+        ],
+        [
+          "screen",
+          228,
+          232.7,
+          "Дії зі списком"
+        ],
+        [
+          "screen",
+          232.7,
+          239.3,
+          "Вибір сесій"
+        ]
+      ]
+    },
+    {
+      "section": "Перегляд запису",
+      "chapterStart": 115,
+      "footageStart": 116.8,
+      "end": 136.3,
+      "sourceSegments": [
+        [
+          "screen",
+          151.3,
+          163.8,
+          "Відкритий запис"
+        ],
+        [
+          "screen",
+          165.8,
+          172.8,
+          "Перегляд та меню"
+        ]
+      ]
+    },
+    {
+      "section": "Playback",
+      "chapterStart": 136.3,
+      "footageStart": 138.1,
+      "end": 167.6,
+      "sourceSegments": [
+        [
+          "screen",
+          181.3,
+          198.8,
+          "Відтворення"
+        ],
+        [
+          "screen",
+          199.5,
+          211.5,
+          "Перемотування і перегляд"
+        ]
+      ]
+    },
+    {
+      "section": "Status",
+      "chapterStart": 167.6,
+      "footageStart": 169.4,
+      "end": 190.5,
+      "sourceSegments": [
+        [
+          "screen",
+          294,
+          308.7,
+          "GPS, супутники, події"
+        ],
+        [
+          "screen",
+          309,
+          315.4,
+          "Логи"
+        ]
+      ]
+    },
+    {
+      "section": "Settings",
+      "chapterStart": 190.5,
+      "footageStart": 192.3,
+      "end": 203.1,
+      "sourceSegments": [
+        [
+          "screen",
+          316.4,
+          327.2,
+          "Налаштування"
+        ]
+      ]
+    },
+    {
+      "section": "Завершення",
+      "chapterStart": 203.1,
+      "footageStart": 204.9,
+      "end": 214.9,
+      "sourceSegments": [
+        [
+          "hardware",
+          0,
+          1.5,
+          "ESP32"
+        ],
+        [
+          "hardware",
+          17.3,
+          18.8,
+          "GPS"
+        ],
+        [
+          "outro",
+          0,
+          7,
+          "Загальний вигляд: стоп-кадр"
+        ]
+      ]
+    }
+  ],
+  "validation": []
+}
