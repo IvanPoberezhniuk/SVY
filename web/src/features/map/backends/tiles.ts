@@ -10,14 +10,10 @@ let tilesOk: Promise<boolean> | null = null;
 
 export function probeTiles(): Promise<boolean> {
   tilesOk ??= (async () => {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), PROBE_MS);
     try {
-      return (await fetch(STYLE_URL.dark, { signal: ctl.signal })).ok;
+      return (await fetch(STYLE_URL.dark, { signal: AbortSignal.timeout(PROBE_MS) })).ok;
     } catch {
       return false;
-    } finally {
-      clearTimeout(t);
     }
   })();
   return tilesOk;

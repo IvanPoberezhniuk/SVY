@@ -19,14 +19,6 @@ static void count_error(svy_nmea_parser_t *parser, uint32_t *reason)
     bump(reason);
 }
 
-static int hex_value(char c)
-{
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    return -1;
-}
-
 /* minmea_float (value / scale) -> integer scaled by 10^decimals, extra digits
  * truncated. False for an empty field (scale 0). */
 static bool scaled(struct minmea_float f, unsigned decimals, int64_t *out)
@@ -412,17 +404,7 @@ static svy_nmea_event_t finish_line(svy_nmea_parser_t *parser)
     /* line = "$GPGGA,...*hh"; body = line + 1. */
     const char *body = &parser->line[1];
     const char *star = memchr(body, '*', parser->length);
-    if (star == NULL || (size_t)(star - body) + 3u != parser->length) {
-        count_error(parser, &parser->err_checksum);
-        return SVY_NMEA_ERROR;
-    }
-    const int hi = hex_value(star[1]);
-    const int lo = hex_value(star[2]);
-    uint8_t sum = 0u;
-    for (const char *p = body; p < star; ++p) {
-        sum ^= (uint8_t)*p;
-    }
-    if (hi < 0 || lo < 0 || sum != (uint8_t)((hi << 4) | lo)) {
+    if (star == NULL || !minmea_check(parser->line, true)) {
         count_error(parser, &parser->err_checksum);
         return SVY_NMEA_ERROR;
     }

@@ -9,10 +9,12 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "mbedtls/base64.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static const char *TAG = "api";
 
@@ -231,13 +233,12 @@ void svy_api_status_json(const svy_status_t *st, svy_json_t *j)
     svy_json_raw(j, ",\"course_deg\":");
     svy_json_fixed(j, g->course_cdeg, 2u);
     if (g->time_valid) {
-        int32_t y;
-        uint32_t m, d;
-        svy_civil_from_days((int32_t)(g->unix_s / 86400u), &y, &m, &d);
-        const uint32_t sod = g->unix_s % 86400u;
-        svy_json_printf(j, ",\"utc\":\"%04ld-%02lu-%02luT%02lu:%02lu:%02luZ\",\"time_valid\":true",
-                        (long)y, (unsigned long)m, (unsigned long)d, (unsigned long)(sod / 3600u),
-                        (unsigned long)((sod / 60u) % 60u), (unsigned long)(sod % 60u));
+        const time_t t = (time_t)g->unix_s;
+        struct tm utc;
+        (void)gmtime_r(&t, &utc);   /* cannot fail: 32-bit seconds are 1970..2106 */
+        svy_json_printf(j, ",\"utc\":\"%04d-%02d-%02dT%02d:%02d:%02dZ\",\"time_valid\":true",
+                        utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday,
+                        utc.tm_hour, utc.tm_min, utc.tm_sec);
     } else {
         svy_json_raw(j, ",\"utc\":null,\"time_valid\":false");
     }
@@ -602,11 +603,15 @@ static void h_key_get(svy_api_out_t *out)
     svy_json_t j;
     svy_json_init(&j, s_out, sizeof(s_out));
     if (svy_config_get_owner_pub(pub) == ESP_OK && svy_seal_key_id(pub, kid) == ESP_OK) {
-        char b64[96];
-        (void)svy_base64_encode(pub, sizeof(pub), b64, sizeof(b64));
+        unsigned char b64[96];
+        size_t n = 0u;
+        if (mbedtls_base64_encode(b64, sizeof(b64), &n, pub, sizeof(pub)) != 0) {
+            send_error(out, 500u, "internal", "base64 encode failed");
+            return;
+        }
         svy_json_raw(&j, "{\"set\":true,\"kid\":");
         svy_json_kid(&j, kid);
-        svy_json_printf(&j, ",\"pub\":\"%s\"}", b64);
+        svy_json_printf(&j, ",\"pub\":\"%s\"}", (const char *)b64);
     } else {
         svy_json_raw(&j, "{\"set\":false,\"kid\":null,\"pub\":null}");
     }
@@ -621,12 +626,12 @@ static void h_key_post(const request_t *r, svy_api_out_t *out)
     }
     const cJSON *v = cJSON_GetObjectItemCaseSensitive(doc, "pub");
     uint8_t pub[SVY_SEAL_PUB_LEN];
-    size_t n = SIZE_MAX;
-    if (cJSON_IsString(v)) {
-        n = svy_base64_decode(v->valuestring, strlen(v->valuestring), pub, sizeof(pub));
-    }
+    size_t n = 0u;
+    const bool decoded = cJSON_IsString(v) &&
+        mbedtls_base64_decode(pub, sizeof(pub), &n, (const unsigned char *)v->valuestring,
+                              strlen(v->valuestring)) == 0;
     cJSON_Delete(doc);
-    if (n != sizeof(pub)) {
+    if (!decoded || n != sizeof(pub)) {
         send_error(out, 400u, "bad_request", "pub: base64 of 65-byte SEC1 key");
         return;
     }

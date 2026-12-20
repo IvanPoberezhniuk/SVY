@@ -1,4 +1,4 @@
-/* Host tests for svy_api_json.c: escaping, fixed-point, AP object, base64. */
+/* Host tests for svy_api_json.c: escaping, fixed-point, AP object. */
 #include "svy_api_json.h"
 
 #include <assert.h>
@@ -107,28 +107,6 @@ static void test_kid_latlon_dop(void)
     assert(strcmp(buf, "\"0123456789abcdef\",[50.4501233,-30.5234700],1.23,null") == 0);
 }
 
-static void test_base64(void)
-{
-    const uint8_t data[] = {'f', 'o', 'o', 'b', 'a', 'r'};
-    static const char *const enc[] = {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"};
-    for (size_t n = 0u; n <= sizeof(data); ++n) {
-        char out[16];
-        assert(svy_base64_encode(data, n, out, sizeof(out)) == strlen(enc[n]));
-        assert(strcmp(out, enc[n]) == 0);
-        uint8_t back[8];
-        assert(svy_base64_decode(enc[n], strlen(enc[n]), back, sizeof(back)) == n);
-        assert(memcmp(back, data, n) == 0);
-    }
-    uint8_t back[8];
-    assert(svy_base64_decode("Zm9", 3u, back, sizeof(back)) == SIZE_MAX);
-    assert(svy_base64_decode("Zg=a", 4u, back, sizeof(back)) == SIZE_MAX);
-    assert(svy_base64_decode("Zg==Zg==", 8u, back, sizeof(back)) == SIZE_MAX);
-    assert(svy_base64_decode("Z!==", 4u, back, sizeof(back)) == SIZE_MAX);
-    assert(svy_base64_decode("Zm9vYmFy", 8u, back, 5u) == SIZE_MAX);
-    char small[4];
-    assert(svy_base64_encode(data, 3u, small, sizeof(small)) == SIZE_MAX);
-}
-
 int main(void)
 {
     test_escaping();
@@ -137,7 +115,6 @@ int main(void)
     test_overflow_keeps_nul();
     test_ap_object();
     test_kid_latlon_dop();
-    test_base64();
     puts("test_api_json: OK");
     return 0;
 }

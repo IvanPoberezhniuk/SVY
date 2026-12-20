@@ -107,8 +107,6 @@ bool svy_gps_unix_at(const svy_gps_t *gps, uint32_t t_ms, uint32_t *unix_s, uint
 
 /* Days since 1970-01-01 for a proleptic Gregorian date (H. Hinnant). */
 int32_t svy_days_from_civil(int32_t y, uint32_t m, uint32_t d);
-/* Inverse of svy_days_from_civil: date of day `days` since 1970-01-01. */
-void svy_civil_from_days(int32_t days, int32_t *y, uint32_t *m, uint32_t *d);
 
 /* NMEA ddmmyy + hhmmss -> unix seconds. Two-digit years are 2000..2099. */
 uint32_t svy_nmea_to_unix(uint32_t ddmmyy, uint32_t hhmmss);

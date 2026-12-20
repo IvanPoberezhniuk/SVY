@@ -38,10 +38,4 @@ void svy_json_dop(svy_json_t *j, uint16_t centi);
 /* One AP object as in GET /api/live/aps. */
 void svy_json_ap(svy_json_t *j, const svy_ap_t *ap);
 
-/* Standard base64 (RFC 4648, padding required). Returns the decoded length,
- * or SIZE_MAX on bad input or insufficient capacity. */
-size_t svy_base64_decode(const char *in, size_t in_len, uint8_t *out, size_t cap);
-/* Returns the encoded length (NUL-terminated), or SIZE_MAX if cap is short. */
-size_t svy_base64_encode(const uint8_t *in, size_t len, char *out, size_t cap);
-
 #endif /* SVY_API_JSON_H */
